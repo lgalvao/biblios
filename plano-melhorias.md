@@ -97,6 +97,8 @@ Há 28 lidos sem conclusão e nenhum início registrado. Dos 19 casos anteriores
 
 ## Engenharia e critérios de conclusão
 
+- [ ] **Segurança prioritária.** O GitHub sinalizou 41 alertas de dependências no push de 17/12, incluindo um crítico e 14 altos. Conferir o estado atual no [Dependabot](https://github.com/lgalvao/biblios/security/dependabot), comparar com npm audit no lockfile atual e separar dependências de produção e desenvolvimento. Priorizar exposição real e gravidade, atualizar em lotes pequenos e verificar testes, build e alertas restantes.
+
 - [ ] **Próximas atualizações do catálogo.** Criar identidade persistente independente de posição, título e ID sequencial. Guardar versão de origem e correspondências. Comparar em três vias a última semente, o SQLite e a nova semente. Exibir inclusões, renomeações, divisões, remoções, repetições e conflitos por campo. Nunca apagar automaticamente. Testar reordenação total, homônimos, leituras privadas e reaplicação sem efeito.
 - [ ] **Persistência.** Em `server/library.js`, esquema v1, `books` ordenada por position e `library` com mappings e revision. Ampliar testes de migrações, rollback, IDs reutilizados e concorrência. Centralizar validações de datas, páginas e Atlas. Validar substituições antes do backup e garantir recuperação de falhas.
 - [ ] **API e interface.** `server/api.js` atende GET/POST /api/books e GET /api/regions em dev e preview. Distribuição estática sozinha é insuficiente. Em `src/useLibrary.js` e `src/App.jsx`, testar duas abas, revisão obsoleta com HTTP 409, falha de rede e preservação de rascunho. Extrair lógica de BookTable, BookModal, MappingsEditor, WorldMap e Dashboard em passos pequenos com testes.
