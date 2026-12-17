@@ -1,12 +1,14 @@
 # Biblios
 
+[Plano de melhorias e retomada](./plano-melhorias.md)
+
 Biblioteca local em React e SQLite. Use Node 24.12 ou posterior com o módulo nativo
 `node:sqlite` e npm. Ambiente testado com Node 26.7.
 
 ## Uso
 
 - Instale as dependências com `npm ci`.
-- Em uma instalação nova, execute `npm run db:init` uma vez. Esse comando cria
+- Em uma instalação nova, execute `npm run db:init` uma vez. Esse comando usa a semente pública e não recupera a curadoria privada. Cria
   `~/.biblios/biblios.db` a partir de `src/data/data.json` e
   `src/data/region-mapping.json`. Verifica o conteúdo e recusa sobrescrever um banco.
 - Execute `npm run dev` e abra http://localhost:3000. O build também funciona com
@@ -32,7 +34,8 @@ confirmação e gera um backup SQLite antes da substituição.
 Para restaurar, pare os servidores, preserve o banco atual em outra pasta
 e copie o backup escolhido para `~/.biblios/biblios.db`. Reinicie o servidor
 e recarregue as abas. Para conferir um backup sem substituir a base, use
-`BIBLIOS_DB=/caminho/backup.db npm run preview` após o build.
+`BIBLIOS_DB=/caminho/backup.db npm run db:audit`. Para abrir a interface, use
+`npm run preview` após o build com BIBLIOS_DB apontando para uma cópia descartável.
 
 ## Histórico de leitura
 
