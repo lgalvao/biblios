@@ -12,7 +12,7 @@ Ponto de controle de 17/12/2026, após a integração de `origin/main` em `12aff
 
 ## Ponto de controle verificado
 
-O único acervo é o SQLite. Após consolidar sete pares, há **1.842 obras**, 224 lidas, 196 com conclusão, 155 descrições vazias e 530 genéricas. Mantidos os IDs dos sobreviventes e a ordem relativa.
+O único acervo é o SQLite. Após consolidar sete pares e retirar a atribuição incorreta a Koeppen, há **1.841 obras**, 224 lidas, 196 com conclusão, 155 descrições vazias e 529 genéricas. Mantidos os IDs dos sobreviventes e a ordem relativa.
 
 No SQLite há 1.276 grafias distintas de autor, 186 países e 96 idiomas. Nenhuma lacuna geográfica, divergência com o Atlas ou idioma indeterminado na auditoria. Integridade SQLite e ciclo de exportação/importação CSV verificados. As contagens incluem repetições. Uma descrição preenchida ainda pode precisar de revisão.
 
@@ -26,11 +26,11 @@ No SQLite há 1.276 grafias distintas de autor, 186 países e 96 idiomas. Nenhum
 
 ## Recuperação e privacidade · prioridade imediata
 
-A cópia posterior à limpeza fica em `~/Backups/Biblios/1842-aa06a727.db`. O diretório `~/.biblios/reports/dedup-aa06a727/` contém:
+A cópia atual é `~/Backups/Biblios/1841-koeppen.db`. A cópia anterior à correção de Koeppen fica em `~/Backups/Biblios/1842-aa06a727.db`. O diretório `~/.biblios/reports/dedup-aa06a727/` contém:
 
 - `antes.db` com 1.849 registros, `depois.db` com 1.842, `SHA256SUMS` e o procedimento específico `consolidar.py`. Não reaplicar em outro banco.
 - `legado.tar.gz` com arquivos anteriores e `limpeza.patch` com os ajustes intermediários. Os catálogos CSV e JSON, as listas históricas e seus scripts foram retirados da versão atual. Mantidos os padrões do Atlas e as hipóteses de tradução para consulta.
-- `fila.csv` e `final.txt` com as pendências e a localização do relatório atualizado. As filas anteriores estão desatualizadas.
+- `fila.csv` e `final.txt` com a fila anterior à retirada de 598. Relatório atualizado em `~/.biblios/reports/calibre-20261217-154738-419251/`. As filas anteriores estão desatualizadas.
 
 O diretório histórico `~/Backups/Biblios/2026-12-17_153225-handoff/` contém o estado anterior à limpeza. O arquivo conciliado.db desse diretório ainda contém os sete pares.
 
@@ -43,7 +43,7 @@ D="$HOME/.biblios/reports/dedup-aa06a727"
 (cd "$D" && shasum -a 256 -c SHA256SUMS) || exit 1
 T=$(mktemp -d) || exit 1
 export BIBLIOS_DB="$T/biblios.db"
-npm run db:restore -- "$D/depois.db" || exit 1
+npm run db:restore -- "$HOME/Backups/Biblios/1841-koeppen.db" || exit 1
 npm run db:audit && npm run dev
 ```
 
@@ -58,7 +58,7 @@ npm run db:audit && npm run dev
 - [ ] Examinar as 27 descrições com o caractere de substituição `�` e as sete acima de 4.000 caracteres. Recuperar a grafia de fonte comprovada, registrar evidência e verificar se houve truncamento, OCR, publicidade ou notas pessoais. Separar correções públicas de textos privados.
 - [x] Consolidar sete pares. IDs removidos → preservados: 317 → 315 (*Father and Son*), 589 → 561 (*The Queue*), 856 → 562 (*The Shrouded Woman*), 1636 → 671 (*The Hostage*), 1093 → 535 (*Hadriana in All My Dreams*, autor corrigido para René Depestre), 540 → 1500 (*Death in Spring*, preservada a descrição de 540), 549 → 785 (*The Confusions of Young Törless*). Nenhuma leitura, data ou tag afetada.
 - [x] Avisar no cadastro, edição de título ou autor, lote e CSV. A comparação aproximada em `src/utils/duplicates.js` complementa a auditoria exata. Revisar falsos positivos e traduções sem palavras em comum manualmente.
-- [ ] Investigar a atribuição de *The Hive* (598) e *The Hothouse* (599) a Wolfgang Koeppen. Manter ambos até confirmação bibliográfica.
+- [x] Removida a ficha 598, atribuição incorreta de *The Hive* a Wolfgang Koeppen. Preservados *The Hothouse* (599) e *The Hive* de Camilo José Cela (1490).
 - [ ] Revisar valores recorrentes como 250 páginas e ano 1950 apenas como indícios. Distinguir data original e edição. Preservar anos antigos e aproximações. Validar páginas em exemplar ou catálogo da editora com ISBN, formato e edição confirmados.
 
 ### 2. Descrições e Calibre
@@ -72,12 +72,12 @@ npm run db:audit && npm run dev
 | Forte | 538 | 19 |
 | Vários candidatos | 377 | 17 |
 | Revisar | 192 | 123 |
-| Sem correspondência | 735 | 526 |
-| Total | 1.842 | 685 |
+| Sem correspondência | 734 | 525 |
+| Total | 1.841 | 684 |
 
 - Já incorporadas 469 descrições em dois lotes, 288 fortes e 181 com múltiplos candidatos. Evidência em `~/.biblios/reports/descricoes-20261217/descricoes.csv` e `multiplos-20261217/curadoria.csv` sob a mesma raiz. A antiga fila de 116 está desatualizada.
 - [ ] Começar pelas 19 fortes e 17 múltiplas. Descontar rejeições conhecidas. IDs 44, 470 e 1472 sem texto útil, 158 com OCR, 185 com biografia, 214 e 216 com comentário genérico compartilhado, 83 sem material suficiente. Reavaliar apenas com evidência melhor.
-- [ ] Nas 123 de revisão, confirmar autor, título original, tradução, transliteração e escopo. Nas 526 restantes, pesquisar variantes e catálogos editoriais. `scripts/title_candidates.csv` contém hipóteses. Sobrenome, semelhança e dígito de ISBN isolados são insuficientes.
+- [ ] Nas 123 de revisão, confirmar autor, título original, tradução, transliteração e escopo. Nas 525 restantes, pesquisar variantes e catálogos editoriais. `scripts/title_candidates.csv` contém hipóteses. Sobrenome, semelhança e dígito de ISBN isolados são insuficientes.
 - [ ] Preferir sinopse específica em inglês quando disponível. Conferir coletâneas, adaptações, volumes, spoilers e notas pessoais. Não sobrescrever texto curado. Manter lacuna se a fonte for fraca.
 - [ ] Criar importador reproduzível com simulação padrão, lista explícita de decisões, fonte, IDs de ambos os lados, hash do texto anterior, justificativa e recusa de revisão divergente. Registrar rejeições para evitar reapresentação. Exigir backup, transação, comparação dos campos autorizados, auditoria e segunda execução sem mudanças. Testar com bases fictícias.
 
