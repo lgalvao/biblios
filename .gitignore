@@ -34,3 +34,10 @@ coverage/
 *.db-journal
 *.db-shm
 *.db-wal
+/data.csv
+/src/data/data.csv
+/src/data/data.json
+/fetched_pages_cache.json
+/fetched_pages_report.md
+*.sqlite
+*.sqlite3

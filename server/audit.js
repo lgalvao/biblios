@@ -1,3 +1,4 @@
+import { findDuplicates } from '../src/utils/duplicates.js'
 import { workKey } from '../src/utils/catalogKeys.js'
 import { getGeoInfo, getCountryCode, updateGeoschemeData } from '../src/utils/geography.js'
 import { DatabaseSync } from 'node:sqlite'
@@ -46,13 +47,18 @@ try {
     console.log(first.title, '—', first.author, group.map(book => book.id),
       differences.length ? 'Divergências: ' + differences.join(', ') : 'Dados idênticos')
   }
+  for (const { book, other } of findDuplicates(books)) {
+    if (workKey(book) !== workKey(other)) {
+      console.log('Possível duplicação:', other.id, other.title, other.author, '↔', book.id, book.title, book.author)
+    }
+  }
   if (invalid.length) throw new Error('Registros inválidos: ' + invalid.join(', '))
   // CSV exports do not include database IDs. Empty date fields are optional.
-  const imported = importCatalog(exportCatalog(books))
+  const imported = books.length ? importCatalog(exportCatalog(books)) : []
   deepStrictEqual(imported.length, books.length)
   books.forEach((book, i) => deepStrictEqual(imported[i],
     { startedOn: '', finishedOn: '', ...book, id: i + 1 }, 'CSV divergente para ID ' + book.id))
-  console.log('Todos os campos exportáveis preservados no ciclo CSV.')
+  if (books.length) console.log('Todos os campos exportáveis preservados no ciclo CSV.')
 } finally {
   db.close()
 }

@@ -1,4 +1,5 @@
-import { catalogKey, workKey } from '../utils/catalogKeys';
+import { catalogKey } from '../utils/catalogKeys';
+import { findDuplicates, confirmDuplicates } from '../utils/duplicates';
 import { readingError } from '../utils/reading';
 import { useState } from 'react';
 import { getGeoInfo, allCountries, allRegions, allContinents, parseBatchText, cleanYear } from '../utils/dataUtils';
@@ -306,20 +307,9 @@ export default function BookModal({ book, onSave, onClose, books = [], authors =
         return;
       }
 
-      // Check for duplicates
-      const duplicates = [];
-      const nonDuplicates = [];
-      const seen = new Set(books.map(workKey));
-
-      parsedBooks.forEach(b => {
-        const key = workKey(b);
-        if (seen.has(key)) {
-          duplicates.push(b);
-        } else {
-          nonDuplicates.push(b);
-          seen.add(key);
-        }
-      });
+      const duplicates = findDuplicates(parsedBooks, books);
+      const flagged = new Set(duplicates.map(pair => pair.book));
+      const nonDuplicates = parsedBooks.filter(row => !flagged.has(row));
 
       if (duplicates.length > 0) {
         setDuplicateWarning({
@@ -343,7 +333,7 @@ export default function BookModal({ book, onSave, onClose, books = [], authors =
       setError(dateError);
       return;
     }
-    onSave({
+    const candidate = {
       startedOn,
       finishedOn,
       id: book?.id || null,
@@ -359,7 +349,13 @@ export default function BookModal({ book, onSave, onClose, books = [], authors =
       category: category.trim(),
       description: description.trim(),
       tags
-    });
+    };
+    if (book && book.title === candidate.title && book.author === candidate.author) {
+      onSave(candidate);
+      return;
+    }
+    const others = book ? books.filter(row => row.id !== book.id) : books;
+    if (confirmDuplicates(findDuplicates([candidate], others))) onSave(candidate);
   };
 
   return (
@@ -400,7 +396,7 @@ export default function BookModal({ book, onSave, onClose, books = [], authors =
                       <span>⚠️ Duplicate Books Detected</span>
                     </h6>
                     <p className="small mb-2 text-muted">
-                      We found {duplicateWarning.duplicates.length} duplicate book(s) (either already in your library or duplicated within the batch):
+                      We found {duplicateWarning.duplicates.length} possible duplicate book(s) (either already in your library or duplicated within the batch):
                     </p>
                     <div className="table-responsive bg-body border rounded mb-2" style={{ maxHeight: '180px' }}>
                       <table className="table table-sm table-hover mb-0 align-middle" style={{ fontSize: '0.85rem' }}>
@@ -408,13 +404,15 @@ export default function BookModal({ book, onSave, onClose, books = [], authors =
                           <tr>
                             <th className="ps-2 py-1.5">Title</th>
                             <th className="py-1.5">Author</th>
+                            <th>Possible match</th>
                           </tr>
                         </thead>
                         <tbody>
-                          {duplicateWarning.duplicates.map((b, idx) => (
+                          {duplicateWarning.duplicates.map(({ book: b, other }, idx) => (
                             <tr key={idx}>
                               <td className="ps-2 py-1.5 fw-medium text-wrap">{b.title}</td>
                               <td className="py-1.5 text-muted text-wrap">{b.author}</td>
+                              <td>{other.title} — {other.author} {other.year}</td>
                             </tr>
                           ))}
                         </tbody>

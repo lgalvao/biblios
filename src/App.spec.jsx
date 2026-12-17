@@ -35,3 +35,22 @@ it('loads the database and sends only the checked book with its revision', async
   expect(await screen.findByRole('alert')).toHaveTextContent('Another tab')
   expect(JSON.parse(request.mock.calls[2][1].body).revision).toBe('second')
 })
+
+it('cancels a duplicate CSV before replacing any books', async () => {
+  const request = vi.fn().mockResolvedValue({ ok: true, json: async () => ({
+    books: [], mappings: { geoscheme: {}, aliases: {} }, revision: 'first'
+  }) })
+  const confirm = vi.fn(() => false)
+  vi.stubGlobal('localStorage', { getItem: () => null, setItem: vi.fn() })
+  vi.stubGlobal('fetch', request)
+  vi.stubGlobal('confirm', confirm)
+  const { container } = render(<App />)
+  await waitFor(() => expect(screen.queryByText('Loading library…')).not.toBeInTheDocument())
+  const input = container.querySelector('input[type=file]')
+  const csv = 'Title,Author,Year,Country,Region,Continent,Read,OriginalLanguage,Pages,Description,Tags,Category\n' +
+    'Death in Spring,Merce Rodoreda,1986,Spain,Southern Europe,Europe,,Catalan,150,,,Novel\n' +
+    'Death and Spring,Merce Rodoreda,1986,Spain,Southern Europe,Europe,,Catalan,151,,,Novel'
+  fireEvent.change(input, { target: { files: [new File([csv], 'test.csv')] } })
+  await waitFor(() => expect(confirm).toHaveBeenCalledWith(expect.stringContaining('Death in Spring')))
+  expect(request).toHaveBeenCalledTimes(1)
+})

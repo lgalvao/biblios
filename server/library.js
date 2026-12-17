@@ -33,7 +33,7 @@ function values(book) {
 }
 
 export function initialize(db, books, mappings) {
-  check(Array.isArray(books) && books.length && validMappings(mappings))
+  check(Array.isArray(books) && validMappings(mappings))
   db.exec(`BEGIN IMMEDIATE;
     CREATE TABLE library (id INTEGER PRIMARY KEY CHECK(id=1), revision TEXT NOT NULL, mappings TEXT NOT NULL) STRICT;
     CREATE TABLE books (

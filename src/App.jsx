@@ -1,3 +1,4 @@
+import { findDuplicates, confirmDuplicates } from './utils/duplicates';
 import { importCatalog, exportCatalog } from './utils/catalogCsv';
 import { useState, useEffect, useRef, useMemo, lazy, Suspense } from 'react';
 import { useLibrary } from './useLibrary';
@@ -156,6 +157,7 @@ function App() {
       const text = event.target.result;
       try {
         const parsedBooks = importCatalog(text);
+        if (!confirmDuplicates(findDuplicates(parsedBooks))) return;
         if (!window.confirm(`Replace all ${books.length} books with ${parsedBooks.length} imported books? A backup will be created first.`)) return;
         if (!await save('replace', parsedBooks)) return;
         setLastDeletedBook(null);

@@ -661,3 +661,22 @@ The Gospel According to Mark by Anonymous (Ancient Israel, 70), 60 p, Greek`
     expect(batchOptions).toContain('Long verse');
   });
 });
+
+it('allows review before saving a similar individual title', () => {
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true)
+  try {
+    const onSave = vi.fn()
+    render(<BookModal books={mockBooks} onSave={onSave} />)
+    fireEvent.change(screen.getByLabelText(/Title/i), { target: { value: 'Dom Casmuro' } })
+    fireEvent.change(screen.getByLabelText(/Author/i), { target: { value: 'Machado de Assis' } })
+    fireEvent.change(screen.getByLabelText(/Year/i), { target: { value: '1899' } })
+    const form = screen.getByRole('button', { name: /Save Book/i }).closest('form')
+    fireEvent.submit(form)
+    expect(confirm).toHaveBeenCalledWith(expect.stringContaining('Dom Casmurro'))
+    expect(onSave).not.toHaveBeenCalled()
+    fireEvent.submit(form)
+    expect(onSave).toHaveBeenCalledTimes(1)
+  } finally {
+    confirm.mockRestore()
+  }
+})

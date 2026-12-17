@@ -8,9 +8,12 @@ Biblioteca local em React e SQLite. Use Node 24.12 ou posterior com o módulo na
 ## Uso
 
 - Instale as dependências com `npm ci`.
-- Em uma instalação nova, execute `npm run db:init` uma vez. Esse comando usa a semente pública e não recupera a curadoria privada. Cria
-  `~/.biblios/biblios.db` a partir de `src/data/data.json` e
-  `src/data/region-mapping.json`. Verifica o conteúdo e recusa sobrescrever um banco.
+- O único acervo é o SQLite em `~/.biblios/biblios.db`. Para recuperar a biblioteca
+  em outra máquina, transfira o backup em canal privado e execute
+  `npm run db:restore -- "/caminho/backup.db"` e depois `npm run db:audit`.
+- Para começar do zero, `npm run db:init` cria uma biblioteca **vazia** com os
+  mapeamentos iniciais do Atlas. Ambos os comandos recusam sobrescrever um banco.
+  Se já existe uma biblioteca, basta iniciar o servidor.
 - Execute `npm run dev` e abra http://localhost:3000. O build também funciona com
   `npm run build` seguido de `npm run preview`. A API local é necessária.
 - Para usar outra base, defina `BIBLIOS_DB` com um caminho absoluto antes de
@@ -20,9 +23,10 @@ Biblioteca local em React e SQLite. Use Node 24.12 ou posterior com o módulo na
 ## Dados e recuperação
 
 O banco guarda os livros, a ordem do catálogo e os mapeamentos do Atlas.
-Os CSV e JSON antigos são referências históricas. Os scripts antigos de
-curadoria, incluindo `npm run fill-pages`, operam nesses arquivos e não alteram o SQLite. O navegador ignora a
-cópia antiga em localStorage. Se duas abas salvarem a partir da mesma versão,
+O Git distribui o código. A sincronização entre máquinas é manual. Antes de
+trocar de máquina, faça um backup atualizado e confira se o destino tem edições
+independentes. Não alterne entre cópias sem conferir a versão usada.
+Se duas abas salvarem a partir da mesma versão,
 a segunda precisa recarregar e reaplicar a alteração.
 
 Use `npm run db:backup` para criar uma cópia SQLite consistente. O comando
@@ -32,10 +36,18 @@ nem os mapeamentos do Atlas. A importação CSV substitui o catálogo após
 confirmação e gera um backup SQLite antes da substituição.
 
 Para restaurar, pare os servidores, preserve o banco atual em outra pasta
-e copie o backup escolhido para `~/.biblios/biblios.db`. Reinicie o servidor
+com eventuais arquivos auxiliares e execute `npm run db:restore -- "/caminho/backup.db"`. Reinicie o servidor
 e recarregue as abas. Para conferir um backup sem substituir a base, use
 `BIBLIOS_DB=/caminho/backup.db npm run db:audit`. Para abrir a interface, use
 `npm run preview` após o build com BIBLIOS_DB apontando para uma cópia descartável.
+
+## Duplicações
+
+`npm run db:audit` mostra repetições e possíveis variantes de título e autor.
+O cadastro, a edição de autoria ou título e a inclusão em lote avisam antes de
+gravar. Na substituição via CSV, a comparação é interna ao arquivo. Confira os
+pares antes de confirmar. Obras de mesmo nome, traduções e volumes podem exigir
+decisão editorial. Não há exclusão automática.
 
 ## Histórico de leitura
 
@@ -67,8 +79,7 @@ e revisão antes de qualquer substituição.
 
 Execute `npm run db:calibre` com Python 3.9 ou superior. O script lê as duas
 bases com SQLite em modo somente leitura e compara os hashes SHA-256 antes e
-depois. Não execute o antigo `merge_calibre.py` para essa tarefa. Ele opera
-sobre arquivos históricos e usa critérios menos restritivos.
+depois.
 
 O caminho vem de `CALIBRE_OVERRIDE_DATABASE_PATH` no ambiente ou no arquivo
 `~/Library/Preferences/calibre/macos-env.txt`. Para informar outro banco, use

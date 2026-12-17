@@ -10,8 +10,8 @@
     "test": "vitest",
     "test:coverage": "vitest run --coverage",
     "preview": "vite preview",
-    "fill-pages": "python3 src/data/fill_pages.py",
-    "db:init": "node server/migrate.js",
+    "db:init": "node server/setup.js empty",
+    "db:restore": "node server/setup.js restore",
     "db:calibre": "python3 -B scripts/reconcile_calibre.py",
     "db:audit": "node server/audit.js",
     "db:backup": "node server/backup.js"

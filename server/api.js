@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs'
+import { existsSync, chmodSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { backup } from 'node:sqlite'
@@ -7,11 +7,12 @@ import { databasePath, openLibrary, snapshot, change } from './library.js'
 export async function backupLibrary(db) {
   const path = join(dirname(databasePath), 'backup-' + randomUUID() + '.db')
   await backup(db, path)
+  chmodSync(path, 0o600)
   return path
 }
 
 export function installApi(server) {
-  if (!existsSync(databasePath)) throw new Error('Missing SQLite database. Restore a backup or run npm run db:init.')
+  if (!existsSync(databasePath)) throw new Error('Missing SQLite database. Use npm run db:restore -- /path/to/backup.db or npm run db:init for an empty library.')
   const db = openLibrary()
   server.httpServer?.once('close', () => db.close())
   server.middlewares.use(async (req, res, next) => {
