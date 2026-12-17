@@ -12,46 +12,7 @@ import {
   Globe2 
 } from 'lucide-react';
 import originalGeoscheme from '../../un-geoscheme-subregions-countries.json';
-import { updateGeoschemeData, repairBooksList } from '../utils/dataUtils';
-
-
-const defaultAliases = {
-  'usa': 'United States of America',
-  'uk': 'United Kingdom of Great Britain and Northern Ireland',
-  'england': 'United Kingdom of Great Britain and Northern Ireland',
-  'scotland': 'United Kingdom of Great Britain and Northern Ireland',
-  'wales': 'United Kingdom of Great Britain and Northern Ireland',
-  'northern ireland': 'United Kingdom of Great Britain and Northern Ireland',
-  'brazil': 'Brazil',
-  'brasil': 'Brazil',
-  'russia': 'Russian Federation',
-  'south korea': 'Republic of Korea',
-  'north korea': "Democratic People's Republic of Korea",
-  'vietnam': 'Viet Nam',
-  'iran': 'Iran (Islamic Republic of)',
-  'venezuela': 'Venezuela (Bolivarian Republic of)',
-  'bolivaria': 'Bolivia (Plurinational State of)',
-  'taiwan': 'China',
-  'tanzania': 'United Republic of Tanzania',
-  'syria': 'Syrian Arab Republic',
-  'macedonia': 'North Macedonia',
-  'north macedonia': 'North Macedonia',
-  'moldova': 'Republic of Moldova',
-  'ivory coast': "Côte d'Ivoire",
-  'turkmenistan': 'Turkmenistan',
-  'uzbekistan': 'Uzbekistan',
-  'czech republic': 'Czechia',
-  'guinea bissau': 'Guinea-Bissau'
-};
-
-const continentNames = {
-  'AF': 'Africa',
-  'SA': 'South America',
-  'NA': 'North America',
-  'AS': 'Asia',
-  'EU': 'Europe',
-  'OC': 'Oceania'
-};
+import { defaultAliases, continentMap as continentNames } from '../utils/atlasDefaults';
 
 export default function MappingsEditor({ onSyncSuccess, onSyncError, onUpdateBooks }) {
   const [geoscheme, setGeoscheme] = useState({});
@@ -388,43 +349,16 @@ export default function MappingsEditor({ onSyncSuccess, onSyncError, onUpdateBoo
   };
 
   // Save mappings to disk
-  const handleSaveChanges = () => {
+  const handleSaveChanges = async () => {
     setIsSaving(true);
-    const dataToSync = { geoscheme, aliases };
-
-    fetch('/api/regions/sync', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json'
-      },
-      body: JSON.stringify(dataToSync)
-    })
-      .then(res => {
-        if (!res.ok) throw new Error('Sync failed');
-        return res.json();
-      })
-      .then(() => {
-        // Update in-memory mapping in utils so the whole app takes it immediately
-        updateGeoschemeData(geoscheme, aliases);
-        
-        // Trigger retroactive database repair in App.jsx to realign book records
-          onUpdateBooks(prevBooks => {
-            // Re-runs repair books list with the updated config
-            const { repaired } = repairBooksList(prevBooks, prevBooks);
-            return repaired;
-          });
-        
-        onSyncSuccess();
-      })
-      .catch(err => {
-        console.error("Failed to sync region mappings:", err);
-        // Save in-memory in utility file anyway so it works during runtime session
-        updateGeoschemeData(geoscheme, aliases);
-        onSyncError();
-      })
-      .finally(() => {
-        setIsSaving(false);
-      });
+    try {
+      if (await onUpdateBooks({ geoscheme, aliases })) onSyncSuccess();
+      else onSyncError();
+    } catch {
+      onSyncError();
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   // Reset mappings to defaults

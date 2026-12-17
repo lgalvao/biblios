@@ -1,9 +1,7 @@
+import { escapeCSVField, parseCSVText, mapCsvToBooks } from '../catalogCsv';
 import { describe, it, expect } from 'vitest';
 import { 
-  escapeCSVField, 
-  parseCSVText, 
   repairBooksList,
-  mapCsvToBooks,
   sortBooks,
   formatMDExport,
   parseBatchText,
@@ -135,7 +133,7 @@ describe('Data Utilities', () => {
       const { repaired, needsRepair } = repairBooksList(books, mockReference);
       expect(repaired[0].year).toBe('1925');
       expect(repaired[0].pages).toBe(180);
-      expect(repaired[1].description).toBe('A book from world literature.');
+      expect(repaired[1].description).toBe('');
       expect(needsRepair).toBe(true);
     });
 
@@ -152,10 +150,10 @@ describe('Data Utilities', () => {
       expect(repaired[0].originalLanguage).toBe('Unknown');
     });
 
-    it('should normalize author name to ASCII', () => {
+    it('should preserve the original spelling of author names', () => {
       const books = [{ title: 'Special Chars', author: 'ø Ø ı İ Ł ł', originalLanguage: 'English', country: 'Poland' }];
       const { repaired, needsRepair } = repairBooksList(books, []);
-      expect(repaired[0].author).toBe('o O i I L l');
+      expect(repaired[0].author).toBe('ø Ø ı İ Ł ł');
       expect(needsRepair).toBe(true);
     });
 
@@ -183,15 +181,15 @@ describe('Data Utilities', () => {
       // remove description completely
       delete books[0].description;
       const { repaired, needsRepair } = repairBooksList(books, []);
-      expect(repaired[0].description).toBe('A book from Brazil.');
+      expect(repaired[0].description).toBe('');
       expect(needsRepair).toBe(true);
     });
 
-    it('should set default description with world literature if missing, no reference, and no country', () => {
+    it('should leave missing descriptions blank for unknown countries', () => {
       const books = [{ title: 'Unknown Book', author: 'Unknown Author', country: '' }];
       delete books[0].description;
       const { repaired, needsRepair } = repairBooksList(books, []);
-      expect(repaired[0].description).toBe('A book from world literature.');
+      expect(repaired[0].description).toBe('');
       expect(needsRepair).toBe(true);
     });
   });

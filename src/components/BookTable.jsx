@@ -1,6 +1,7 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { Search, Edit2, Trash2, ChevronUp, ChevronDown, ArrowUpDown, X, Download, FileText, Calendar, Copy } from 'lucide-react';
-import { escapeCSVField, formatMDExport, normalizeForSearch, sortBooks } from '../utils/dataUtils';
+import { escapeCSVField } from '../utils/catalogCsv';
+import { formatMDExport, normalizeForSearch, sortBooks } from '../utils/dataUtils';
 import { exportPDFReport } from '../utils/pdfGenerator';
 import CountryFlag from './CountryFlag';
 
@@ -100,7 +101,9 @@ export default function BookTable({
         ))
       );
 
-      const matchesRead = filterRead === 'all' || (filterRead === 'read' ? b.read : !b.read);
+      const matchesRead = filterRead === 'all' || (filterRead === 'read' && b.read) ||
+        (filterRead === 'unread' && !b.read) ||
+        (filterRead === 'progress' && !b.read && b.startedOn);
       const matchesContinent = filterContinent === 'all' || b.continent === filterContinent;
       const matchesRegion = filterRegion === 'all' || b.region === filterRegion;
       const matchesTag = filterTag === 'all' || (b.tags && b.tags.includes(filterTag));
@@ -362,6 +365,7 @@ export default function BookTable({
               <option value="all">Reading</option>
               <option value="read">Read</option>
               <option value="unread">Unread</option>
+              <option value="progress">In progress</option>
             </select>
           </div>
 
@@ -503,7 +507,7 @@ export default function BookTable({
 
             {filterRead !== 'all' && (
               <span className="badge border border-success text-success d-flex align-items-center gap-2 py-2 px-3">
-                STATUS: {filterRead === 'read' ? 'READ' : 'UNREAD'}
+                STATUS: {filterRead === 'progress' ? 'IN PROGRESS' : filterRead.toUpperCase()}
                 <X size={14} className="cursor-pointer text-danger" onClick={() => setFilterRead('all')} />
               </span>
             )}
@@ -607,6 +611,7 @@ export default function BookTable({
                   <td className="fw-bold">
                     <div className="d-block">
                       <span>{b.title}</span>
+                      {b.startedOn && !b.read && <span className="badge text-bg-info ms-2">In progress</span>}
                     </div>
                     {b.tags && b.tags.length > 0 && (
                       <div className="d-flex flex-wrap align-items-center gap-1 mt-1" onClick={(e) => e.stopPropagation()}>
@@ -747,9 +752,11 @@ export default function BookTable({
                                   ))}
                                 </li>
                               )}
+                              {b.startedOn && <li>Started on <time>{b.startedOn}</time></li>}
+                              {b.finishedOn && <li>Finished on <time>{b.finishedOn}</time></li>}
                               <li className="mt-2">
                                 <span className={`badge ${b.read ? 'bg-success-subtle text-success border border-success' : 'bg-warning-subtle text-warning border border-warning'}`}>
-                                  {b.read ? '✓ Completed' : '○ To Read'}
+                                  {b.read ? '✓ Completed' : b.startedOn ? 'In progress' : '○ To Read'}
                                 </span>
                               </li>
                             </ul>

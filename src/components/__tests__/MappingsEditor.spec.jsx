@@ -77,7 +77,7 @@ describe('MappingsEditor Component', () => {
 
   it('triggers save action and calls sync success callback, triggering onUpdateBooks', async () => {
     const onSyncSuccess = vi.fn();
-    const onUpdateBooks = vi.fn();
+    const onUpdateBooks = vi.fn().mockResolvedValue(true);
     render(<MappingsEditor onSyncSuccess={onSyncSuccess} onSyncError={vi.fn()} onUpdateBooks={onUpdateBooks} />);
     await waitFor(() => expect(screen.queryByText(/loading mappings/i)).not.toBeInTheDocument());
     
@@ -85,14 +85,9 @@ describe('MappingsEditor Component', () => {
     fireEvent.click(saveButton);
     
     await waitFor(() => expect(onSyncSuccess).toHaveBeenCalled());
-    expect(globalThis.fetch).toHaveBeenCalledWith('/api/regions/sync', expect.any(Object));
-
-    // Simulate calling the update callback passed to onUpdateBooks
-    expect(onUpdateBooks).toHaveBeenCalled();
-    const updateFn = onUpdateBooks.mock.calls[0][0];
-    const prevBooks = [{ title: 'Book 1', author: 'A' }];
-    const updatedBooks = updateFn(prevBooks);
-    expect(updatedBooks).toBeDefined();
+    expect(onUpdateBooks).toHaveBeenCalledWith(expect.objectContaining({
+      geoscheme: expect.any(Object), aliases: expect.any(Object)
+    }));
   });
 
   it('allows renaming a region', async () => {
@@ -379,7 +374,7 @@ describe('MappingsEditor Component', () => {
     expect(screen.queryByTestId('confirm-edit-country')).not.toBeInTheDocument();
   });
 
-  it('handles save error and still updates in-memory', async () => {
+  it('reports a failed mapping transaction', async () => {
     globalThis.fetch.mockImplementation((url) => {
       if (url === '/api/regions') return Promise.resolve({ ok: true, json: () => Promise.resolve(mockRegionData) });
       return Promise.reject(new Error('Network error'));

@@ -1,3 +1,4 @@
+import { readingHistory } from '../utils/reading';
 import { useMemo, useState } from 'react';
 import { ResponsiveContainer, Cell, Tooltip, BarChart, Bar, XAxis, YAxis, CartesianGrid } from 'recharts';
 import { Book, CheckCircle, Compass, Globe, Languages, FileText, Search, Download } from 'lucide-react';
@@ -9,6 +10,10 @@ export default function Dashboard({ books, onOpenStatsReport }) {
 
   // books list is already pre-filtered based on selected category in App.jsx
   const filteredBooks = books;
+
+  const history = useMemo(() => readingHistory(filteredBooks), [filteredBooks]);
+
+  const highestCount = Math.max(1, ...history.years.map(([, count]) => count));
 
   // 1. Basic Stats & KPI Data
   const stats = useMemo(() => {
@@ -317,6 +322,27 @@ export default function Dashboard({ books, onOpenStatsReport }) {
           </div>
         ))}
       </div>
+
+      <section className="card shadow-sm border-0 p-4 mb-4" aria-label="Reading history">
+        <h5 className="fw-bold text-uppercase small">Reading history</h5>
+        <div className="small text-muted">
+          {history.inProgress} in progress · {history.undated} completed without a finish date
+        </div>
+        {history.years.length > 0 && (
+          <div className="mt-3">
+            <div className="small fw-bold mb-2">Books completed by year</div>
+            {history.years.map(([year, count]) => (
+              <div key={year} className="d-flex align-items-center gap-3 mb-1 small">
+                <span>{year}</span>
+                <div className="progress flex-grow-1" style={{ height: 8 }}>
+                  <div className="progress-bar bg-success" style={{ width: `${100 * count / highestCount}%` }} />
+                </div>
+                <strong>{count}</strong>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
 
       {/* Charts */}
       <div className="row g-4 mb-5">

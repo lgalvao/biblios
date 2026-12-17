@@ -27,3 +27,10 @@ dist-ssr
 metadata.db
 .cache/
 coverage/
+
+# Local library and personal reading exports
+/goodreads_library_export*.csv
+*.db
+*.db-journal
+*.db-shm
+*.db-wal

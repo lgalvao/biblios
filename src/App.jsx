@@ -1,13 +1,6 @@
+import { importCatalog, exportCatalog } from './utils/catalogCsv';
 import { useState, useEffect, useRef, useMemo, lazy, Suspense } from 'react';
-import data from './data/data.json';
-import { 
-  repairBooksList, 
-  parseCSVText, 
-  escapeCSVField,
-  mapCsvToBooks,
-  updateGeoschemeData
-} from './utils/dataUtils';
-
+import { useLibrary } from './useLibrary';
 const Dashboard = lazy(() => import('./components/Dashboard'));
 const BookTable = lazy(() => import('./components/BookTable'));
 const BookModal = lazy(() => import('./components/BookModal'));
@@ -26,20 +19,7 @@ import {
 } from 'lucide-react';
 
 function App() {
-  const [books, setBooks] = useState(() => {
-    const saved = localStorage.getItem('books_library_master');
-    let loadedBooks = data;
-    if (saved) {
-      try {
-        loadedBooks = JSON.parse(saved);
-      } catch (e) {
-        console.error("Failed to load books from localStorage, fallback to data", e);
-      }
-    }
-    
-    const { repaired } = repairBooksList(loadedBooks, data);
-    return repaired;
-  });
+  const { books, syncStatus, save, saveMappings } = useLibrary();
 
   const uniqueAuthors = useMemo(() => {
     return [...new Set(books.map(b => b.author))]
@@ -59,7 +39,6 @@ function App() {
       .sort((a, b) => a.localeCompare(b));
   }, [books]);
 
-  const [syncStatus, setSyncStatus] = useState('synced'); // 'synced', 'saving', 'error'
   const [activeTab, setActiveTab] = useState('list');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCountry, setSelectedCountry] = useState('');
@@ -112,203 +91,49 @@ function App() {
     localStorage.setItem('books_library_theme', theme);
   }, [theme]);
 
-  // Disk persistence sync post request
-  const postSync = (updatedBooks) => {
-    setSyncStatus('saving');
-    fetch('/api/books/sync', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(updatedBooks)
-    })
-      .then(res => {
-        if (!res.ok) throw new Error('Sync failed');
-        return res.json();
-      })
-      .then(() => {
-        setSyncStatus('synced');
-      })
-      .catch(err => {
-        console.error("Failed to sync books to filesystem:", err);
-        setSyncStatus('error');
-        showToast("Disk sync failed. Saving locally in browser.", "info");
-      });
-  };
-
-  // Unified mutator that updates React state, localStorage, and triggers backend sync
-  const updateBooksAndSync = (updatedBooks) => {
-    setBooks(prevBooks => {
-      const nextBooks = typeof updatedBooks === 'function' ? updatedBooks(prevBooks) : updatedBooks;
-      localStorage.setItem('books_library_master', JSON.stringify(nextBooks));
-      postSync(nextBooks);
-      return nextBooks;
-    });
-  };
-
-  // Sync with filesystem on mount
-  useEffect(() => {
-    // 1. Initial quick repair of localStorage cache using statically compiled data
-    const saved = localStorage.getItem('books_library_master');
-    if (saved) {
-      try {
-        const loadedBooks = JSON.parse(saved);
-        const { repaired, needsRepair } = repairBooksList(loadedBooks, data);
-        if (needsRepair) {
-          localStorage.setItem('books_library_master', JSON.stringify(repaired));
-        }
-      } catch (e) {
-        console.error("Failed to repair initial localStorage state:", e);
-      }
+  const handleToggleRead = async (id) => {
+    const book = books.find(b => b.id === id);
+    if (!book) return;
+    if (book.finishedOn && !window.confirm('Mark as unread and clear the finish date?')) return;
+    const updated = { ...book, read: !book.read };
+    delete updated.finishedOn;
+    if (await save('edit', [updated])) {
+      showToast(`"${book.title}" marked as ${book.read ? 'unread' : 'read'}.`);
     }
-
-    // 2. Fetch custom regions and latest books from server in parallel
-    Promise.all([
-      fetch('/api/regions')
-        .then(res => {
-          if (!res.ok) throw new Error('Failed to fetch custom region mappings');
-          return res.json();
-        })
-        .catch(err => {
-          console.warn("Using default geoscheme mappings:", err);
-          return null;
-        }),
-      fetch(`/api/books?t=${Date.now()}`)
-        .then(res => {
-          if (!res.ok) throw new Error('Server returned non-200 status for books');
-          return res.json();
-        })
-        .catch(err => {
-          console.warn("Failed to fetch latest books from server, using local state:", err);
-          return null;
-        })
-    ]).then(([regionData, serverBooks]) => {
-      // If we loaded custom mappings, update the utility module
-      if (regionData && regionData.geoscheme) {
-        updateGeoschemeData(regionData.geoscheme, regionData.aliases);
-      }
-
-      // Determine the authoritative books list
-      let initialBooks = serverBooks;
-      if (!initialBooks) {
-        const localSaved = localStorage.getItem('books_library_master');
-        if (localSaved) {
-          try {
-            initialBooks = JSON.parse(localSaved);
-          } catch (e) {
-            console.error(e);
-          }
-        }
-      }
-      if (!initialBooks) {
-        initialBooks = data;
-      }
-
-      // Repair books using the latest (possibly customized) region mapping
-      const { repaired, needsRepair } = repairBooksList(initialBooks, initialBooks);
-      setBooks(repaired);
-      localStorage.setItem('books_library_master', JSON.stringify(repaired));
-      
-      if (needsRepair && serverBooks) {
-        postSync(repaired);
-      }
-      setSyncStatus('synced');
-    });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  // 1. Toggle Read Checklist Column
-  const handleToggleRead = (id) => {
-    updateBooksAndSync(prevBooks => {
-      const updated = prevBooks.map(b => {
-        if (b.id === id) {
-          const nextRead = !b.read;
-          showToast(
-            nextRead ? `"${b.title}" marked as read!` : `"${b.title}" marked as unread.`,
-            nextRead ? 'success' : 'info'
-          );
-          return { ...b, read: nextRead };
-        }
-        return b;
-      });
-      return updated;
-    });
   };
 
-  // 2. Add / Edit Save Handler
-  const handleSaveBook = (savedData) => {
-    if (Array.isArray(savedData)) {
-      // Batch add
-      updateBooksAndSync(prevBooks => {
-        let currentMaxId = prevBooks.length > 0 ? Math.max(...prevBooks.map(b => b.id)) : 0;
-        const newBooks = savedData.map((b, index) => ({
-          ...b,
-          id: currentMaxId + index + 1
-        }));
-        return [...newBooks, ...prevBooks];
-      });
-      showToast(`Added ${savedData.length} books in batch.`);
-    } else if (savedData.id) {
-      // Edit existing
-      updateBooksAndSync(prevBooks => 
-        prevBooks.map(b => b.id === savedData.id ? savedData : b)
-      );
-      showToast(`Updated "${savedData.title}".`);
+  const handleSaveBook = async (data) => {
+    if (data.id) {
+      if (!await save('edit', [data])) return;
+      showToast(`Updated "${data.title}".`);
     } else {
-      // Add new
-      const nextId = books.length > 0 ? Math.max(...books.map(b => b.id)) + 1 : 1;
-      const newBook = { ...savedData, id: nextId };
-      updateBooksAndSync(prevBooks => [newBook, ...prevBooks]);
-      showToast(`Added "${newBook.title}".`);
+      const maxId = books.reduce((max, b) => Math.max(max, b.id), lastDeletedBook?.id ?? 0);
+      const added = (Array.isArray(data) ? data : [data]).map((b, i) => ({ ...b, id: maxId + i + 1 }));
+      if (!await save('add', added)) return;
+      showToast(added.length === 1 ? `Added "${added[0].title}".` : `Added ${added.length} books.`);
     }
     setIsModalOpen(false);
     setEditingBook(null);
   };
 
-  // 3. Delete Book Handler
-  const handleDeleteBook = (id) => {
-    const targetBook = books.find(b => b.id === id);
-    if (!targetBook) return;
-
-    setLastDeletedBook(targetBook);
-    updateBooksAndSync(prevBooks => prevBooks.filter(b => b.id !== id));
-    showToast(`Deleted "${targetBook.title}".`, 'danger');
+  const handleDeleteBook = async (id) => {
+    const book = books.find(b => b.id === id);
+    if (book && await save('delete', [{ id }])) {
+      setLastDeletedBook(book);
+      showToast(`Deleted "${book.title}".`, 'danger');
+    }
   };
 
-  // Undo Delete action
-  const handleUndoDelete = () => {
-    if (lastDeletedBook) {
-      const restoredBook = lastDeletedBook;
-      updateBooksAndSync(prevBooks => [restoredBook, ...prevBooks]);
+  const handleUndoDelete = async () => {
+    if (lastDeletedBook && await save('add', [lastDeletedBook])) {
       setLastDeletedBook(null);
-      showToast(`Restored "${restoredBook.title}".`, 'success');
+      showToast(`Restored "${lastDeletedBook.title}".`);
     }
   };
 
   // 4. Export CSV Utility
   const handleExportCSV = (bookList = books, filename = 'data.csv') => {
-    const headers = ['Title', 'Author', 'Year', 'Country', 'Region', 'Continent', 'Read', 'OriginalLanguage', 'Pages', 'Description', 'Tags', 'Category'];
-    const csvRows = [headers.join(',')];
-    
-    bookList.forEach(b => {
-      const row = [
-        escapeCSVField(b.title),
-        escapeCSVField(b.author),
-        escapeCSVField(b.year),
-        escapeCSVField(b.country),
-        escapeCSVField(b.region),
-        escapeCSVField(b.continent),
-        b.read ? '1' : '',
-        escapeCSVField(b.originalLanguage),
-        escapeCSVField(b.pages),
-        escapeCSVField(b.description),
-        escapeCSVField(b.tags ? b.tags.join(';') : ''),
-        escapeCSVField(b.category)
-      ];
-      csvRows.push(row.join(','));
-    });
-
-    const csvString = csvRows.join('\r\n');
+    const csvString = exportCatalog(bookList);
     const blob = new Blob([new Uint8Array([0xEF, 0xBB, 0xBF]), csvString], { type: 'text/csv;charset=utf-8;' });
     
     const url = URL.createObjectURL(blob);
@@ -327,28 +152,34 @@ function App() {
     if (!file) return;
 
     const reader = new FileReader();
-    reader.onload = (event) => {
+    reader.onload = async (event) => {
       const text = event.target.result;
       try {
-        const rows = parseCSVText(text);
-        const parsedBooks = mapCsvToBooks(rows);
-        if (parsedBooks.length === 0) {
-          showToast('No valid book entries found.', 'danger');
-          return;
-        }
-        updateBooksAndSync(parsedBooks);
+        const parsedBooks = importCatalog(text);
+        if (!window.confirm(`Replace all ${books.length} books with ${parsedBooks.length} imported books? A backup will be created first.`)) return;
+        if (!await save('replace', parsedBooks)) return;
+        setLastDeletedBook(null);
         showToast(`Loaded ${parsedBooks.length} books.`, 'success');
-        e.target.value = null;
-      } catch {
-        showToast('Error parsing file.', 'danger');
+
+      } catch (error) {
+        showToast(error.message, 'danger');
       }
     };
+    e.target.value = null;
+    reader.onerror = () => showToast('Could not read CSV file.', 'danger');
     reader.readAsText(file);
   };
 
+  if (syncStatus === 'loading') return <p role="status" className="p-4">Loading library…</p>;
+  if (syncStatus === 'error' || syncStatus === 'conflict') {
+    return <div role="alert" className="alert alert-danger m-4">
+      {syncStatus === 'conflict' ? 'Another tab changed the library. Your change was not saved.' : 'Could not confirm the database operation. Reload to verify the library.'}
+      <button className="btn btn-outline-danger ms-3" onClick={() => window.location.reload()}>Reload</button>
+    </div>;
+  }
+
   return (
-    <div className="app-container container-fluid px-md-4 py-4">
-      
+    <div className="app-container container-fluid px-md-4 py-4" inert={syncStatus === 'saving'}>
       {/* Header Area */}
       <header className="navbar border rounded shadow-sm p-3 mb-4 d-flex justify-content-between align-items-center bg-light">
         <div className="d-flex align-items-center gap-3">
@@ -363,7 +194,7 @@ function App() {
             <div className={`sync-status-badge sync-${syncStatus} ms-2`}>
               <div className="sync-dot"></div>
               <span style={{ fontSize: '0.7rem', fontWeight: 600 }}>
-                {syncStatus === 'saving' ? 'SAVING...' : 'OFFLINE'}
+                SAVING...
               </span>
             </div>
           )}
@@ -451,13 +282,8 @@ function App() {
               </div>
               <h2 className="h4 fw-bold">Library is Empty</h2>
               <p className="text-muted mx-auto mb-4" style={{ maxWidth: '400px' }}>
-                Your collection is currently empty. You can restore the default catalog or import a CSV file.
+                Your collection is currently empty. Import a CSV file or add a book.
               </p>
-              <div className="d-flex justify-content-center gap-2">
-                <button className="btn btn-primary" onClick={() => updateBooksAndSync(data)}>
-                  Restore Default Catalog
-                </button>
-              </div>
             </div>
           ) : (
             <div>
@@ -488,7 +314,7 @@ function App() {
                 <MappingsEditor 
                   onSyncSuccess={() => showToast("Region mappings saved and synced successfully!", "success")}
                   onSyncError={() => showToast("Failed to save region mappings to disk.", "danger")}
-                  onUpdateBooks={updateBooksAndSync}
+                  onUpdateBooks={saveMappings}
                 />
               )}
             </div>

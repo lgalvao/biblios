@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>Biblios · Conciliação com o Calibre</title>
+<style>
+*{box-sizing:border-box}body{background:#f7f6f1;color:#183533;font:16px/1.5 system-ui;margin:0 auto;max-width:1080px;padding:4vw}
+header{border-top:5px solid #185749;padding-top:20px}h1{font:clamp(32px,5vw,52px)/1.1 Georgia;margin:14px 0}
+small,aside{color:#536765}#stamp{font-size:12px;letter-spacing:2px;font-weight:700}
+nav,section{display:flex;gap:8px;flex-wrap:wrap;margin:22px 0}button,input{font:inherit;padding:10px 15px;border:1px solid #abbfba;background:white;border-radius:7px;color:inherit}
+button{cursor:pointer}button[aria-pressed=true]{color:white;background:#185749}button:disabled{opacity:.4;cursor:default}
+input{width:100%;margin:8px 0}details{border-top:1px solid #bbc9c4;padding:15px 0}summary{cursor:pointer}
+strong{font-size:18px}span{display:inline-block;font-size:13px;color:#784718;background:#f7e8d7;padding:3px 8px;border-radius:5px;margin:2px 8px}
+article{padding:14px 20px;background:white;border-left:3px solid #508476;margin:10px 0;overflow-wrap:anywhere}p{max-width:85ch;margin:8px 0}
+footer{padding:18px 0;border-top:1px solid #bbc9c4}aside{margin:18px 0;font-size:14px}
+</style>
+<header><div id="stamp"></div><h1>Conciliação com o Calibre</h1>
+<p id="intro"></p></header>
+<aside>Uma correspondência forte exige título e autor normalizados iguais e um único candidato de autoria individual. Isso não confirma a edição. A fila de descrições reúne correspondências fortes com descrição vazia ou genérica no Biblios e comentário de pelo menos 100 caracteres no Calibre. Confira o texto antes de usá-lo.</aside>
+<nav id="filters"></nav>
+<label for="q">Pesquisar por título, autor, ISBN ou ID</label><input id="q" type="search" placeholder="Pesquisar nas duas bibliotecas">
+<div id="total" aria-live="polite"></div><main></main>
+<section><button id="prev">Anterior</button><button id="next">Próxima</button></section>
+<footer><small>Os anos e idiomas das edições podem diferir dos originais. A validação do ISBN verifica apenas a estrutura e o dígito. As páginas do Biblios não foram verificadas. A paginação estimada do Calibre foi excluída. Nenhuma alteração foi aplicada.</small></footer>
+<script>
+const {summary:s,rows}=/*DATA*/;
+const $=id=>document.getElementById(id), main=document.querySelector('main');
+const fmt=n=>n.toLocaleString('pt-BR'), norm=t=>t.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+$('stamp').textContent='BIBLIOS   /   '+new Date(s.data).toLocaleDateString('pt-BR');
+$('intro').textContent=fmt(s.biblios)+' registros do Biblios comparados com '+fmt(s.calibre)+' registros do Calibre. Abra uma obra para conferir os candidatos.';
+const labels=['Todos','Forte','Vários candidatos','Revisar','Sem correspondência','Descrições'];
+let group='Todos',page=0;
+const add=(parent,tag,text)=>{const el=document.createElement(tag);el.textContent=text;parent.append(el);return el};
+const buttons=labels.map(label=>{
+ const btn=add($('filters'),'button',label+' · '+fmt(label==='Todos'?rows.length:label==='Descrições'?s.descricoes:s.grupos[label]||0));
+ btn.onclick=()=>{group=label;page=0;render()};return btn
+});
+for(const b of rows)b.query=norm([b.id,b.title,b.author,...b.candidates.flatMap(e=>[e.calibre,e.title,e.author,e.isbn,e.goodreads])].join(' '));
+function render(){
+ buttons.forEach((b,i)=>b.setAttribute('aria-pressed',labels[i]===group));
+ const query=norm($('q').value.trim());
+ const list=rows.filter(b=>(group==='Todos'||group===b.status||(group==='Descrições'&&b.priority))&&b.query.includes(query));
+ const offset=page*30;
+ $('total').textContent=list.length?(offset+1)+'–'+Math.min(offset+30,list.length)+' de '+fmt(list.length):'Nenhum registro encontrado';
+ main.replaceChildren();
+ for(const b of list.slice(offset,offset+30)){
+  const d=add(main,'details',''), head=add(d,'summary','');
+  add(head,'strong',b.title);add(head,'span',b.status);add(head,'small',b.author+' · #'+b.id);
+  add(d,'p',[b.year,b.language,'Descrição '+b.gap.toLowerCase(),'Páginas no Biblios '+(b.pages||'—')].join(' · '));
+  if(!b.candidates.length)add(d,'small','Nenhum candidato pelos critérios atuais. A obra pode estar cadastrada com outra grafia ou tradução.');
+  for(const e of b.candidates){
+   const a=add(d,'article','');
+   add(a,'small','Calibre #'+e.calibre+' · '+e.reason);
+   add(a,'p',e.title+' — '+e.author);
+   add(a,'small',[e.publisher,e.year,e.language,e.isbn?'ISBN '+e.isbn+' ('+e.check.toLowerCase()+')':'Sem ISBN',e.goodreads?'Goodreads '+e.goodreads:'',e.words?fmt(e.words)+' palavras estimadas':''].filter(Boolean).join(' · '));
+   add(a,'p',e.excerpt?e.excerpt+(e.size>300?'…':''):'Sem comentário');
+  }
+ }
+ $('prev').disabled=page===0;$('next').disabled=offset+30>=list.length
+}
+$('q').oninput=()=>{page=0;render()};
+for(const [id,step] of [['prev',-1],['next',1]])$(id).onclick=()=>{page+=step;render();$('filters').scrollIntoView()};
+render()
+</script></html>

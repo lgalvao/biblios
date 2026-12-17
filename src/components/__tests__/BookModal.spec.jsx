@@ -159,6 +159,19 @@ describe('BookModal Component tests', () => {
     expect(screen.getByText('#tag1')).toBeInTheDocument();
   });
 
+  it('registra as datas e marca o livro como lido ao concluir', () => {
+    const onSave = vi.fn();
+    render(<BookModal {...defaultProps} book={{ ...mockBooks[0], id: 1, year: '1899' }} onSave={onSave} />);
+    fireEvent.change(screen.getByLabelText('Started on'), { target: { value: '2024-02-29' } });
+    expect(screen.getByLabelText('Mark as Read')).not.toBeChecked();
+    fireEvent.change(screen.getByLabelText('Finished on'), { target: { value: '2024-03-02' } });
+    expect(screen.getByLabelText('Mark as Read')).toBeChecked();
+    fireEvent.click(screen.getByRole('button', { name: /Save Changes/i }));
+    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({
+      read: true, startedOn: '2024-02-29', finishedOn: '2024-03-02'
+    }));
+  });
+
   it('exibe mensagem quando não há tags', () => {
     render(<BookModal {...defaultProps} />);
     expect(screen.getByText(/No tags associated with this book/i)).toBeInTheDocument();

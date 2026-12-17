@@ -1,3 +1,5 @@
+import { catalogKey, workKey } from '../utils/catalogKeys';
+import { readingError } from '../utils/reading';
 import { useState } from 'react';
 import { getGeoInfo, allCountries, allRegions, allContinents, parseBatchText } from '../utils/dataUtils';
 import { Download } from 'lucide-react';
@@ -12,6 +14,8 @@ export default function BookModal({ book, onSave, onClose, books = [], authors =
   const [country, setCountry] = useState(book?.country || '');
   const [region, setRegion] = useState(book?.region || '');
   const [continent, setContinent] = useState(book?.continent || '');
+  const [startedOn, setStartedOn] = useState(book?.startedOn || '');
+  const [finishedOn, setFinishedOn] = useState(book?.finishedOn || '');
   const [read, setRead] = useState(book?.read || false);
   const [originalLanguage, setOriginalLanguage] = useState(book?.originalLanguage || '');
   const [pages, setPages] = useState(book?.pages || '');
@@ -221,8 +225,8 @@ export default function BookModal({ book, onSave, onClose, books = [], authors =
   const handleAuthorChange = (val) => {
     setAuthor(val);
     if (val && books && books.length > 0) {
-      const normalizedVal = val.toLowerCase().trim();
-      const match = books.find(b => b.author.toLowerCase().trim() === normalizedVal && b.country);
+      const normalizedVal = catalogKey(val);
+      const match = books.find(b => catalogKey(b.author) === normalizedVal && b.country);
       if (match) {
         setCountry(match.country);
         const geo = getGeoInfo(match.country);
@@ -231,7 +235,7 @@ export default function BookModal({ book, onSave, onClose, books = [], authors =
       }
 
       // Preencher o idioma automaticamente se todos os livros do autor forem do mesmo idioma
-      const authorBooks = books.filter(b => b.author.toLowerCase().trim() === normalizedVal);
+      const authorBooks = books.filter(b => catalogKey(b.author) === normalizedVal);
       if (authorBooks.length > 0) {
         const languages = authorBooks.map(b => b.originalLanguage).filter(Boolean);
         if (languages.length > 0) {
@@ -296,22 +300,20 @@ export default function BookModal({ book, onSave, onClose, books = [], authors =
         return;
       }
 
+      if (parsedBooks.length !== batchText.split(/\r?\n/).filter(line => line.trim()).length ||
+          parsedBooks.some(book => !Number.isSafeInteger(book.pages) || book.pages < 1)) {
+        setError('Check the format and page count of every line. No books were added.');
+        return;
+      }
+
       // Check for duplicates
       const duplicates = [];
       const nonDuplicates = [];
-      const seen = new Set();
+      const seen = new Set(books.map(workKey));
 
       parsedBooks.forEach(b => {
-        const titleNorm = b.title.trim().toLowerCase();
-        const authorNorm = b.author.trim().toLowerCase();
-        const key = `${titleNorm}|${authorNorm}`;
-
-        const isDupInLibrary = books.some(existing => 
-          existing.title.trim().toLowerCase() === titleNorm && 
-          existing.author.trim().toLowerCase() === authorNorm
-        );
-
-        if (isDupInLibrary || seen.has(key)) {
+        const key = workKey(b);
+        if (seen.has(key)) {
           duplicates.push(b);
         } else {
           nonDuplicates.push(b);
@@ -336,7 +338,14 @@ export default function BookModal({ book, onSave, onClose, books = [], authors =
       setError('Please fill required fields.');
       return;
     }
+    const dateError = readingError({ startedOn, finishedOn, read });
+    if (dateError) {
+      setError(dateError);
+      return;
+    }
     onSave({
+      startedOn,
+      finishedOn,
       id: book?.id || null,
       title: title.trim(),
       author: author.trim(),
@@ -346,7 +355,7 @@ export default function BookModal({ book, onSave, onClose, books = [], authors =
       continent,
       read,
       originalLanguage: originalLanguage.trim(),
-      pages: pages ? parseInt(pages, 10) : '',
+      pages: pages ? Number(pages) : '',
       category: category.trim(),
       description: description.trim(),
       tags
@@ -492,7 +501,7 @@ export default function BookModal({ book, onSave, onClose, books = [], authors =
                 </div>
                 <div className="col-6 col-md-3">
                   <label htmlFor="book-pages" className="form-label small fw-bold text-muted text-uppercase">Pages</label>
-                  <input id="book-pages" type="number" className="form-control" value={pages} onChange={e => handlePagesChange(e.target.value)} />
+                  <input id="book-pages" type="number" min="1" step="1" className="form-control" value={pages} onChange={e => handlePagesChange(e.target.value)} />
                 </div>
                 <div className="col-6 col-md-3">
                   <label htmlFor="book-category" className="form-label small fw-bold text-muted text-uppercase">Category</label>
@@ -593,9 +602,29 @@ export default function BookModal({ book, onSave, onClose, books = [], authors =
                     )}
                   </div>
                 </div>
+                <div className="col-sm-6">
+                  <label className="form-label fw-bold" htmlFor="startedOn">Started on</label>
+                  <input className="form-control" id="startedOn" type="date" value={startedOn}
+                    max={finishedOn || undefined} onChange={e => setStartedOn(e.target.value)} />
+                </div>
+                <div className="col-sm-6">
+                  <label className="form-label fw-bold" htmlFor="finishedOn">Finished on</label>
+                  <input className="form-control" id="finishedOn" type="date" value={finishedOn}
+                    min={startedOn || undefined} onChange={e => {
+                      setFinishedOn(e.target.value);
+                      if (e.target.value) setRead(true);
+                    }} />
+                </div>
                 <div className="col-12">
+                  <small className="text-muted">Dates are optional. A finish date marks the book as read.</small>
                   <div className="form-check form-switch mt-2">
-                    <input className="form-check-input" type="checkbox" checked={read} onChange={e => setRead(e.target.checked)} id="readSwitch" />
+                    <input className="form-check-input" type="checkbox" checked={read} onChange={e => {
+                      if (!e.target.checked && finishedOn) {
+                        if (!window.confirm('Mark as unread and clear the finish date?')) return;
+                        setFinishedOn('');
+                      }
+                      setRead(e.target.checked);
+                    }} id="readSwitch" />
                     <label className="form-check-label fw-bold" htmlFor="readSwitch">Mark as Read</label>
                   </div>
                 </div>
