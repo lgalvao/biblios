@@ -54,6 +54,18 @@ e recarregue as abas. Para conferir um backup sem substituir a base, use
 `BIBLIOS_DB=/caminho/backup.db npm run db:audit`. Para abrir a interface, use
 `npm run preview` após o build com BIBLIOS_DB apontando para uma cópia descartável.
 
+## Cadastro e edição
+
+Use **Add work** para cadastrar e o lápis para editar. **Fetch Metadata** envia o
+título ou autor informado ao Open Library e pode consultar o Google Books para
+complementar a descrição. Confira as sugestões antes de salvar. Alterar um campo
+durante a consulta cancela o preenchimento pendente.
+
+Em **Batch add**, use uma obra por linha conforme o exemplo na tela. Corrija
+as linhas indicadas antes de salvar. Alternar entre os modos mantém os dois
+rascunhos enquanto o diálogo estiver aberto. Se ocorrer um conflito, copie
+as alterações antes de fechar o formulário e recarregar a coleção.
+
 ## Duplicações
 
 `npm run db:audit` mostra repetições e possíveis variantes de título e autor.

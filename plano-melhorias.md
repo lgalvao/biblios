@@ -20,7 +20,9 @@ As duas tarefas principais têm o mesmo peso. Avaliar mudanças nos dois percurs
 - [x] Tabela responsiva com títulos em peso regular, edição por ícone e cabeçalhos ordenáveis pelo teclado. Validada de 320 a 1.366 pixels.
 - [x] Overview mostra categorias, distribuição geográfica e histórica e tabelas de autores e idiomas. Histórico pessoal recolhido ao final. Atlas permite filtrar continente, região e país e exportar a busca local. Settings agrupa o editor geográfico, CSV, tema e comandos de manutenção.
 - [ ] Considerar Timeline como perspectiva futura depois de estabilizar as três áreas principais.
-- [ ] Revisar o cadastro individual e em lote, agrupar os campos opcionais e preservar rascunhos quando houver falha.
+- [x] Editor individual e em lote revisado. Diálogo com foco no título, leitura pessoal recolhida, duplicação indicada antes de salvar, erros de lote por linha e rascunhos separados por modo. Uma falha de gravação mantém o formulário aberto e bloqueia reenvio com revisão antiga. O rascunho fica só na memória enquanto o formulário estiver aberto.
+- [x] Consulta externa isolada em `src/utils/workMetadata.js`. Edições manuais cancelam respostas pendentes. Não inferir país pelo local de publicação. Revisar sugestões de idioma, ano e páginas antes de salvar.
+- [ ] Avaliar recuperação de rascunho após recarregar a página e comparação de versões conflitantes por campo.
 - [ ] Dar contexto à busca sem resultados e testar a continuidade dos filtros ao alternar entre categorias e telas.
 - [ ] Rever teclado, foco, contraste e tamanho dos alvos de toque nas telas de cadastro e edição.
 
@@ -125,4 +127,4 @@ T=$(mktemp -d) || exit 1
 BIBLIOS_DB="$T/empty.db" npm run db:init && BIBLIOS_DB="$T/empty.db" npm run db:audit
 ```
 
-Referência da entrega em instalação limpa com Node 26.7 e Python 3.9.6, 224 testes JavaScript e cinco Python. Antes de encerrar cada lote, atualizar este plano, separar evidências privadas, registrar totais antes/depois e revisar o diff público. Só depois da estabilização avaliar entidades de autor, obra e edição, traduções, eventos de leitura e expansão editorial.
+Referência da entrega em instalação limpa com Node 26.7 e Python 3.9.6, 228 testes JavaScript e cinco Python. Antes de encerrar cada lote, atualizar este plano, separar evidências privadas, registrar totais antes/depois e revisar o diff público. Só depois da estabilização avaliar entidades de autor, obra e edição, traduções, eventos de leitura e expansão editorial.

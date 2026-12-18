@@ -77,3 +77,25 @@ it('keeps the canon primary and preserves a collection search across tabs', asyn
   fireEvent.click(screen.getByLabelText('Settings'))
   expect(screen.getByText('Atlas Editor')).toBeVisible()
 })
+
+it('retains the work draft on a conflict and prevents a stale retry', async () => {
+  const book = { id: 10, title: 'A test title', author: 'Ana', year: '1990', country: 'Brazil',
+    originalLanguage: 'Portuguese', region: 'South America', continent: 'South America', tags: [], pages: 20,
+    description: '', category: 'Novel', read: false }
+  const request = vi.fn()
+    .mockResolvedValueOnce({ ok: true, json: async () => ({
+      books: [book], mappings: { geoscheme: {}, aliases: {} }, revision: 'first'
+    }) })
+    .mockResolvedValueOnce({ ok: false, status: 409 })
+  vi.stubGlobal('localStorage', { getItem: () => null, setItem: vi.fn() })
+  vi.stubGlobal('fetch', request)
+  render(<App />)
+  fireEvent.click(await screen.findByTitle('Edit'))
+  const year = await screen.findByLabelText('Publication year')
+  fireEvent.change(year, { target: { value: '1991' } })
+  fireEvent.click(screen.getByText('Save Changes'))
+  expect(await screen.findByRole('alert')).toHaveTextContent('Another tab')
+  expect(year).toHaveValue('1991')
+  expect(screen.getByText('Save Changes')).toBeDisabled()
+  expect(request).toHaveBeenCalledTimes(2)
+})

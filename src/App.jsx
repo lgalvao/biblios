@@ -170,9 +170,12 @@ function App() {
   };
 
   if (syncStatus === 'loading') return <p role="status" className="p-4">Loading collection…</p>;
-  if (syncStatus === 'error' || syncStatus === 'conflict') {
+  const saveError = syncStatus === 'conflict'
+    ? 'Another tab changed the collection. Your change was not saved.'
+    : syncStatus === 'error' ? 'Could not confirm the database operation. Reload to verify the collection.' : '';
+  if (saveError && !isModalOpen) {
     return <div role="alert" className="alert alert-danger m-4">
-      {syncStatus === 'conflict' ? 'Another tab changed the collection. Your change was not saved.' : 'Could not confirm the database operation. Reload to verify the collection.'}
+      {saveError}
       <button className="btn btn-outline-danger ms-3" onClick={() => window.location.reload()}>Reload</button>
     </div>;
   }
@@ -295,7 +298,9 @@ function App() {
         }>
           <BookModal 
             key={editingBook ? editingBook.id : 'new'}
-            book={editingBook} 
+            saveError={saveError && saveError + ' Copy your draft before closing.'}
+            saving={syncStatus === 'saving'}
+            book={editingBook}
             books={books}
             authors={uniqueAuthors}
             languages={uniqueLanguages}

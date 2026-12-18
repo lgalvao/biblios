@@ -1,4 +1,4 @@
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, act } from '@testing-library/react';
 import { describe, it, expect, vi } from 'vitest';
 import BookModal from '../BookModal';
 
@@ -64,7 +64,7 @@ describe('BookModal Component tests', () => {
   it('exibe erro ao tentar salvar sem preencher os campos obrigatórios', () => {
     render(<BookModal {...defaultProps} />);
     
-    const form = screen.getByRole('button', { name: /Save Book/i }).closest('form');
+    const form = screen.getByRole('button', { name: /Save work/i }).closest('form');
     fireEvent.submit(form);
     
     // O formulário exibe o erro interno (setError)
@@ -120,7 +120,7 @@ describe('BookModal Component tests', () => {
     const readCheckbox = screen.getByLabelText(/Mark as Read/i);
     fireEvent.click(readCheckbox);
 
-    const saveButton = screen.getByRole('button', { name: /Save Book/i });
+    const saveButton = screen.getByRole('button', { name: /Save work/i });
     fireEvent.click(saveButton);
 
     expect(onSaveMock).toHaveBeenCalledWith(expect.objectContaining({
@@ -172,9 +172,9 @@ describe('BookModal Component tests', () => {
     }));
   });
 
-  it('exibe mensagem quando não há tags', () => {
+  it('mantém o campo de tags acessível sem etiquetas cadastradas', () => {
     render(<BookModal {...defaultProps} />);
-    expect(screen.getByText(/No tags associated with this book/i)).toBeInTheDocument();
+    expect(screen.getByLabelText('Tags')).toHaveValue('');
   });
 
   it('limpa o input de tag após adicionar e não adiciona tags vazias', () => {
@@ -232,7 +232,7 @@ describe('BookModal Component tests', () => {
 
   it('shows error when required fields are missing on submit', () => {
     render(<BookModal {...defaultProps} />);
-    const form = screen.getByRole('button', { name: /Save Book/i }).closest('form');
+    const form = screen.getByRole('button', { name: /Save work/i }).closest('form');
     fireEvent.submit(form);
     expect(screen.getByText(/Please fill required fields/i)).toBeInTheDocument();
   });
@@ -531,8 +531,8 @@ The Gospel According to Mark by Anonymous (Ancient Israel, 70), 60 p, Greek`
     expect(screen.getByLabelText(/Description/i).value).toBe('A great fantasy novel.');
 
     // Check that fetch was called with correct URL
-    expect(fetchSpy).toHaveBeenCalledWith(expect.stringContaining('openlibrary.org/search.json'));
-    expect(fetchSpy).toHaveBeenCalledWith(expect.stringContaining('openlibrary.org/works/OL27479W.json'));
+    expect(fetchSpy).toHaveBeenCalledWith(expect.stringContaining('openlibrary.org/search.json'), expect.objectContaining({ signal: expect.any(AbortSignal) }));
+    expect(fetchSpy).toHaveBeenCalledWith(expect.stringContaining('openlibrary.org/works/OL27479W.json'), expect.objectContaining({ signal: expect.any(AbortSignal) }));
 
     fetchSpy.mockRestore();
   });
@@ -599,7 +599,7 @@ The Gospel According to Mark by Anonymous (Ancient Israel, 70), 60 p, Greek`
     await screen.findByDisplayValue('A fallback fantasy novel.');
 
     expect(screen.getByLabelText(/Description/i).value).toBe('A fallback fantasy novel.');
-    expect(fetchSpy).toHaveBeenCalledWith(expect.stringContaining('googleapis.com/books/v1/volumes'));
+    expect(fetchSpy).toHaveBeenCalledWith(expect.stringContaining('googleapis.com/books/v1/volumes'), expect.objectContaining({ signal: expect.any(AbortSignal) }));
 
     fetchSpy.mockRestore();
   });
@@ -670,13 +670,57 @@ it('allows review before saving a similar individual title', () => {
     fireEvent.change(screen.getByLabelText(/Title/i), { target: { value: 'Dom Casmuro' } })
     fireEvent.change(screen.getByLabelText(/Author/i), { target: { value: 'Machado de Assis' } })
     fireEvent.change(screen.getByLabelText(/Year/i), { target: { value: '1899' } })
-    const form = screen.getByRole('button', { name: /Save Book/i }).closest('form')
+    const form = screen.getByRole('button', { name: /Save work/i }).closest('form')
     fireEvent.submit(form)
+    expect(screen.getByText(/Possible duplicate · Dom Casmurro/)).toBeInTheDocument()
     expect(confirm).toHaveBeenCalledWith(expect.stringContaining('Dom Casmurro'))
     expect(onSave).not.toHaveBeenCalled()
     fireEvent.submit(form)
     expect(onSave).toHaveBeenCalledTimes(1)
   } finally {
     confirm.mockRestore()
+  }
+})
+
+it('preserves manual origin and language when choosing a known author', () => {
+  render(<BookModal books={[{ ...mockBooks[0], originalLanguage: 'Portuguese' }]} />)
+  fireEvent.change(screen.getByLabelText('Country'), { target: { value: 'France' } })
+  fireEvent.change(screen.getByLabelText('Original language'), { target: { value: 'French' } })
+  fireEvent.change(screen.getByLabelText('Author'), { target: { value: 'Machado de Assis' } })
+  expect(screen.getByLabelText('Country')).toHaveValue('France')
+  expect(screen.getByLabelText('Original language')).toHaveValue('French')
+  expect(screen.getByText('Personal reading').closest('details').open).toBe(false)
+})
+
+it('reports the original line number and preserves both drafts when changing modes', () => {
+  const save = vi.fn()
+  render(<BookModal books={mockBooks} onSave={save} />)
+  fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Single draft' } })
+  fireEvent.click(screen.getByText('Batch add'))
+  const lines = 'Test by Author (Brazil, 1900), 120 p., Portuguese\n\nBroken'
+  fireEvent.change(screen.getByLabelText('Works'), { target: { value: lines } })
+  fireEvent.click(screen.getByText('Add Batch'))
+  expect(screen.getByRole('alert')).toHaveTextContent('line 3')
+  expect(save).not.toHaveBeenCalled()
+  fireEvent.click(screen.getByText('Single work'))
+  expect(screen.getByLabelText('Title')).toHaveValue('Single draft')
+  fireEvent.click(screen.getByText('Batch add'))
+  expect(screen.getByLabelText('Works')).toHaveValue(lines)
+})
+
+it('ignores a late metadata response after manual input', async () => {
+  let resolve
+  const fetchSpy = vi.spyOn(window, 'fetch').mockImplementation(() => new Promise(done => { resolve = done }))
+  try {
+    render(<BookModal books={mockBooks} />)
+    fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Before' } })
+    fireEvent.click(screen.getByText('Fetch Metadata'))
+    fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'After' } })
+    expect(fetchSpy.mock.calls[0][1].signal.aborted).toBe(true)
+    await act(async () => resolve({ ok: true, json: async () => ({ docs: [{ author_name: ['Old'] }] }) }))
+    expect(screen.getByLabelText('Title')).toHaveValue('After')
+    expect(screen.getByLabelText('Author')).toHaveValue('')
+  } finally {
+    fetchSpy.mockRestore()
   }
 })

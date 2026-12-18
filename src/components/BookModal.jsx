@@ -1,12 +1,19 @@
 import { catalogKey } from '../utils/catalogKeys';
 import { findDuplicates, confirmDuplicates } from '../utils/duplicates';
 import { readingError } from '../utils/reading';
-import { useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { getGeoInfo, allCountries, allRegions, allContinents, parseBatchText, cleanYear } from '../utils/dataUtils';
+import { workMetadata } from '../utils/workMetadata';
 import { Download } from 'lucide-react';
 
-export default function BookModal({ book, onSave, onClose, books = [], authors = [], languages = [], tags: tagsList = [] }) {
-  const [mode, setMode] = useState('single'); // 'single' or 'batch'
+const categories = ['Novel', 'Novella', 'Nonfiction', 'Stories', 'Essays', 'Drama', 'Long verse'];
+
+function CategoryOptions({ current }) {
+  return [...new Set([...categories, current].filter(Boolean))].map(name => <option key={name}>{name}</option>);
+}
+
+export default function BookModal({ saving, saveError, book, onSave, onClose, books = [], authors = [], languages = [], tags: tagsList = [] }) {
+  const [mode, setMode] = useState('single');
   const [batchText, setBatchText] = useState('');
   const [batchCategory, setBatchCategory] = useState('');
   const [title, setTitle] = useState(book?.title || '');
@@ -28,229 +35,86 @@ export default function BookModal({ book, onSave, onClose, books = [], authors =
   const [duplicateWarning, setDuplicateWarning] = useState(null);
   const [isLoadingMetadata, setIsLoadingMetadata] = useState(false);
 
+  const entryCount = batchText.split(/\r?\n/).filter(line => line.trim()).length;
+  const matches = useMemo(() => {
+    if (!title.trim() || !author.trim() || (book && book.title === title.trim() && book.author === author.trim())) return [];
+    return findDuplicates([{ title: title.trim(), author: author.trim() }], book ? books.filter(b => b.id !== book.id) : books);
+  }, [author, title, books, book]);
+
+  const [suggestion, setSuggestion] = useState('');
+  const dialog = useRef(null);
+  const lookup = useRef(null);
+  const dirty = useRef(false);
+
+  useEffect(() => {
+    const panel = dialog.current;
+    if (panel.showModal) panel.showModal();
+    else panel.open = true;
+    panel.querySelector('#book-title')?.focus();
+    return () => {
+      lookup.current?.abort();
+      panel.close?.();
+    };
+  }, []);
+
+  const cancelLookup = () => {
+    lookup.current?.abort();
+    lookup.current = null;
+    setIsLoadingMetadata(false);
+  };
+
   const handleSetMode = (m) => {
+    cancelLookup();
     setMode(m);
     setDuplicateWarning(null);
     setError('');
   };
 
-  const handleFetchMetadata = () => {
-    if (!title.trim() && !author.trim()) return;
-
-    setError('');
-    setIsLoadingMetadata(true);
-
-    const query = title.trim() && author.trim()
-      ? `title=${encodeURIComponent(title.trim())}&author=${encodeURIComponent(author.trim())}`
-      : title.trim()
-      ? `title=${encodeURIComponent(title.trim())}`
-      : `author=${encodeURIComponent(author.trim())}`;
-
-    const url = `https://openlibrary.org/search.json?${query}&fields=key,title,author_name,first_publish_year,number_of_pages_median,language,publisher,publish_place&limit=5`;
-
-    const olLangMap = {
-      eng: 'English',
-      spa: 'Spanish',
-      por: 'Portuguese',
-      fra: 'French',
-      fre: 'French',
-      deu: 'German',
-      ger: 'German',
-      ita: 'Italian',
-      rus: 'Russian',
-      zho: 'Chinese',
-      chi: 'Chinese',
-      jpn: 'Japanese',
-      ara: 'Arabic',
-      lat: 'Latin',
-      grc: 'Ancient Greek',
-      ell: 'Greek',
-      gre: 'Greek',
-      nld: 'Dutch',
-      dut: 'Dutch',
-      swe: 'Swedish',
-      nor: 'Norwegian',
-      dan: 'Danish',
-      pol: 'Polish',
-      ces: 'Czech',
-      cze: 'Czech',
-      hun: 'Hungarian',
-      fin: 'Finnish',
-      tur: 'Turkish',
-      heb: 'Hebrew',
-      hin: 'Hindi',
-      san: 'Sanskrit'
-    };
-
-    fetch(url)
-      .then((res) => {
-        if (!res.ok) throw new Error('Failed to fetch from Open Library');
-        return res.json();
-      })
-      .then((data) => {
-        if (data.docs && data.docs.length > 0) {
-          const match = data.docs[0];
-
-          if (match.title && !title.trim()) {
-            setTitle(match.title);
-          }
-
-          if (match.author_name && match.author_name.length > 0 && !author.trim()) {
-            handleAuthorChange(match.author_name[0]);
-          } else if (author.trim()) {
-            handleAuthorChange(author.trim());
-          }
-
-          if (match.first_publish_year && !year.trim()) {
-            setYear(String(match.first_publish_year));
-          }
-
-          if (match.number_of_pages_median && !pages) {
-            setPages(String(match.number_of_pages_median));
-          }
-
-          if (match.language && match.language.length > 0 && !originalLanguage.trim()) {
-            const olLang = match.language[0];
-            const englishName = olLangMap[olLang] || olLang;
-            setOriginalLanguage(englishName);
-          }
-
-          if (!country.trim() && match.publish_place && match.publish_place.length > 0) {
-            const places = match.publish_place.map((p) => p.toLowerCase());
-            const matched = allCountries.find((c) =>
-              places.some((p) => p.includes(c.toLowerCase()))
-            );
-            if (matched) {
-              handleCountryChange(matched);
-            }
-          }
-
-          // Fetch detailed work metadata to get description
-          if (!description.trim()) {
-            let descriptionPromise = Promise.resolve(null);
-            if (match.key) {
-              const workUrl = `https://openlibrary.org${match.key}.json`;
-              descriptionPromise = fetch(workUrl)
-                .then(workRes => (workRes.ok ? workRes.json() : null))
-                .then(workData => {
-                  if (workData && workData.description) {
-                    if (typeof workData.description === 'string') {
-                      return workData.description;
-                    } else if (workData.description.value) {
-                      return workData.description.value;
-                    }
-                  }
-                  return null;
-                })
-                .catch(() => null);
-            }
-
-            descriptionPromise
-              .then(olDesc => {
-                if (olDesc && olDesc.trim()) {
-                  setDescription(olDesc.trim());
-                  setIsLoadingMetadata(false);
-                  return;
-                }
-
-                // Fallback to Google Books API if Open Library description is empty or missing
-                const cleanDesc = (raw) => {
-                  if (!raw) return '';
-                  return raw
-                    .replace(/<p>/g, '')
-                    .replace(/<\/p>/g, '')
-                    .replace(/<br\s*\/?>/g, '\n')
-                    .replace(/<\/br>/g, '\n')
-                    .replace(/<i>/g, '')
-                    .replace(/<\/i>/g, '')
-                    .replace(/<b>/g, '')
-                    .replace(/<\/b>/g, '')
-                    .trim();
-                };
-
-                const searchTitle = title.trim() || match.title || '';
-                const searchAuthor = author.trim() || (match.author_name && match.author_name[0]) || '';
-                if (!searchTitle && !searchAuthor) {
-                  setIsLoadingMetadata(false);
-                  return;
-                }
-
-                const gbQuery = searchTitle && searchAuthor
-                  ? `intitle:${encodeURIComponent(searchTitle)}+inauthor:${encodeURIComponent(searchAuthor)}`
-                  : searchTitle
-                  ? `intitle:${encodeURIComponent(searchTitle)}`
-                  : `inauthor:${encodeURIComponent(searchAuthor)}`;
-                const gbUrl = `https://www.googleapis.com/books/v1/volumes?q=${gbQuery}&maxResults=1`;
-
-                return fetch(gbUrl)
-                  .then(gbRes => (gbRes.ok ? gbRes.json() : null))
-                  .then(gbData => {
-                    setIsLoadingMetadata(false);
-                    if (gbData && gbData.items && gbData.items.length > 0) {
-                      const volInfo = gbData.items[0].volumeInfo;
-                      if (volInfo) {
-                        if (volInfo.description) {
-                          const cleaned = cleanDesc(volInfo.description);
-                          if (cleaned) {
-                            setDescription(cleaned);
-                          }
-                        }
-                        const resolvedPages = pages || (match.number_of_pages_median ? String(match.number_of_pages_median) : '');
-                        if (!resolvedPages && volInfo.pageCount) {
-                          setPages(String(volInfo.pageCount));
-                        }
-                      }
-                    }
-                  })
-                  .catch(() => {
-                    setIsLoadingMetadata(false);
-                  });
-              })
-              .catch(() => {
-                setIsLoadingMetadata(false);
-              });
-          } else {
-            setIsLoadingMetadata(false);
-          }
-        } else {
-          setIsLoadingMetadata(false);
-          setError('No books found with the provided details.');
-        }
-      })
-      .catch((err) => {
-        setIsLoadingMetadata(false);
-        setError('Error fetching metadata: ' + err.message);
-      });
+  const close = () => {
+    if (saving) return;
+    if (!dirty.current || window.confirm('Discard unsaved changes?')) onClose();
   };
 
   const handleAuthorChange = (val) => {
     setAuthor(val);
-    if (val && books && books.length > 0) {
-      const normalizedVal = catalogKey(val);
-      const match = books.find(b => catalogKey(b.author) === normalizedVal && b.country);
-      if (match) {
-        setCountry(match.country);
-        const geo = getGeoInfo(match.country);
-        setRegion(match.region || geo.region);
-        setContinent(match.continent || geo.continent);
-      }
-
-      // Preencher o idioma automaticamente se todos os livros do autor forem do mesmo idioma
-      const authorBooks = books.filter(b => catalogKey(b.author) === normalizedVal);
-      if (authorBooks.length > 0) {
-        const languages = authorBooks.map(b => b.originalLanguage).filter(Boolean);
-        if (languages.length > 0) {
-          const uniqueLangs = [...new Set(languages)];
-          if (uniqueLangs.length === 1) {
-            setOriginalLanguage(uniqueLangs[0]);
-          }
-        }
-      }
+    if (!val.trim()) return;
+    const key = catalogKey(val);
+    const matches = books.filter(b => catalogKey(b.author) === key);
+    const countries = new Set(matches.map(b => b.country).filter(Boolean));
+    const languages = new Set(matches.map(b => b.originalLanguage).filter(Boolean));
+    if (!country.trim() && countries.size === 1) {
+      const match = matches.find(b => b.country);
+      const geo = getGeoInfo(match.country);
+      setCountry(match.country);
+      setRegion(match.region || geo.region);
+      setContinent(match.continent || geo.continent);
     }
+    if (!originalLanguage.trim() && languages.size === 1) setOriginalLanguage([...languages][0]);
   };
 
-  const handlePagesChange = (val) => {
-    setPages(val);
+  const handleFetchMetadata = async () => {
+    if (!title.trim() && !author.trim()) return;
+    const controller = new AbortController();
+    lookup.current = controller;
+    setError('');
+    setSuggestion('');
+    setIsLoadingMetadata(true);
+    try {
+      const match = await workMetadata(title.trim(), author.trim(), !description.trim(), controller.signal);
+      if (controller.signal.aborted) return;
+      if (!title.trim() && match.title) setTitle(match.title);
+      if (!author.trim() && match.author) handleAuthorChange(match.author);
+      if (!year.trim() && match.year) setYear(String(match.year));
+      if (!pages && match.pages) setPages(String(match.pages));
+      if (match.language) setOriginalLanguage(current => current || match.language);
+      if (!description.trim() && match.description) setDescription(match.description);
+      dirty.current = true;
+      setSuggestion([match.title, match.author].filter(Boolean).join(' — ') || 'Catalog match');
+    } catch (err) {
+      if (!controller.signal.aborted) setError(err.message);
+    } finally {
+      if (lookup.current === controller) cancelLookup();
+    }
   };
 
   const geo = getGeoInfo(country);
@@ -286,24 +150,23 @@ export default function BookModal({ book, onSave, onClose, books = [], authors =
 
   const handleSubmit = (e) => {
     e.preventDefault();
+    if (saving || saveError || duplicateWarning || isLoadingMetadata) return;
 
     if (mode === 'batch') {
       setError('');
-      let parsedBooks = parseBatchText(batchText);
-      if (batchCategory) {
-        parsedBooks = parsedBooks.map(b => ({
-          ...b,
-          category: batchCategory
-        }));
-      }
-      if (parsedBooks.length === 0) {
-        setError('No valid books found in batch text. Please check the format.');
-        return;
-      }
-
-      if (parsedBooks.length !== batchText.split(/\r?\n/).filter(line => line.trim()).length ||
-          parsedBooks.some(book => !Number.isSafeInteger(book.pages) || book.pages < 1)) {
-        setError('Check the format and page count of every line. No books were added.');
+      const parsedBooks = [];
+      const invalid = [];
+      batchText.split(/\r?\n/).forEach((line, index) => {
+        if (!line.trim()) return;
+        const [row] = parseBatchText(line);
+        if (!row || !row.title || !row.author || !row.year || !Number.isSafeInteger(row.pages) || row.pages < 1) {
+          invalid.push(index + 1);
+          return;
+        }
+        parsedBooks.push({ ...row, category: batchCategory || row.category });
+      });
+      if (invalid.length || !parsedBooks.length) {
+        setError(invalid.length ? 'Check format and pages on ' + (invalid.length === 1 ? 'line ' : 'lines ') + invalid.join(', ') + '. Nothing was added.' : 'Paste at least one work.');
         return;
       }
 
@@ -350,44 +213,29 @@ export default function BookModal({ book, onSave, onClose, books = [], authors =
       description: description.trim(),
       tags
     };
-    if (book && book.title === candidate.title && book.author === candidate.author) {
-      onSave(candidate);
-      return;
-    }
-    const others = book ? books.filter(row => row.id !== book.id) : books;
-    if (confirmDuplicates(findDuplicates([candidate], others))) onSave(candidate);
+    if (confirmDuplicates(matches)) onSave(candidate);
   };
 
   return (
-    <div className="modal show d-block" style={{ backgroundColor: 'rgba(0,0,0,0.5)', backdropFilter: 'blur(4px)' }}>
-      <div className="modal-dialog modal-dialog-centered modal-lg">
-        <div className="modal-content shadow-lg border-0">
-          <div className="modal-header border-bottom-0 pb-0 px-3 px-md-4 pt-3 pt-md-4 flex-column align-items-start">
-            <div className="d-flex justify-content-between w-100 align-items-center mb-3">
-              <h5 className="modal-title fw-bold">{book ? 'Edit Book' : 'Add New Book'}</h5>
-              <button type="button" className="btn-close" onClick={onClose}></button>
-            </div>
-            
-            {!book && (
-              <div className="nav nav-pills small bg-light p-1 rounded border mb-3">
-                <button 
-                  className={`nav-link py-1 px-3 ${mode === 'single' ? 'active' : 'text-muted'}`}
-                  onClick={() => handleSetMode('single')}
-                >
-                  Single Book
-                </button>
-                <button 
-                  className={`nav-link py-1 px-3 ${mode === 'batch' ? 'active' : 'text-muted'}`}
-                  onClick={() => handleSetMode('batch')}
-                >
-                  Batch Add
-                </button>
-              </div>
-            )}
+    <dialog ref={dialog} className="work-editor" inert={saving} aria-labelledby="editor-title"
+      onCancel={e => { e.preventDefault(); close(); }}>
+      <header className="editor-head">
+        <h2 id="editor-title">{book ? 'Edit work' : 'Add work'}</h2>
+        {!book && (
+          <div className="editor-modes" role="group" aria-label="Entry mode">
+            <button type="button" aria-pressed={mode === 'single'} onClick={() => handleSetMode('single')}>Single work</button>
+            <button type="button" aria-pressed={mode === 'batch'} onClick={() => handleSetMode('batch')}>Batch add</button>
           </div>
-          <form onSubmit={handleSubmit} className="modal-body p-3 p-md-4">
-            {error && <div className="alert alert-danger py-2 small fw-bold mb-4">{error}</div>}
-            
+        )}
+        <button type="button" className="btn-close" aria-label="Close" onClick={close} />
+      </header>
+      <form onSubmit={handleSubmit} onChange={() => {
+        dirty.current = true;
+        cancelLookup();
+        setError('');
+        setSuggestion('');
+      }}>
+        <div className="editor-body" key={mode}>
             {mode === 'batch' ? (
               duplicateWarning ? (
                 <div className="animate-fade">
@@ -425,105 +273,77 @@ export default function BookModal({ book, onSave, onClose, books = [], authors =
                 </div>
               ) : (
                 <div className="animate-fade">
-                  <div className="mb-3 text-start" style={{ maxWidth: '300px' }}>
-                    <label htmlFor="batch-category" className="form-label small fw-bold text-muted text-uppercase">Category</label>
-                    <select id="batch-category" className="form-select" value={batchCategory} onChange={e => setBatchCategory(e.target.value)}>
-                      <option value="">Select Category (Auto-detect)</option>
-                      <option value="Novel">Novel</option>
-                      <option value="Novella">Novella</option>
-                      <option value="Nonfiction">Nonfiction</option>
-                      <option value="Stories">Stories</option>
-                      <option value="Essays">Essays</option>
-                      <option value="Drama">Drama</option>
-                      <option value="Long verse">Long verse</option>
-                    </select>
-                  </div>
-                  <label className="form-label small fw-bold text-muted text-uppercase">Batch Text Input</label>
-                  <p className="small text-muted mb-2">
-                    Format: <code>Title by Author (Country, Year), Pages p., Language</code><br/>
-                    Example: <code>The Crying of Lot 49 by Thomas Pynchon (USA, 1966), 152 p., English</code>
+                  <label className="form-label" htmlFor="batch-text">Works</label>
+                  <p className="small text-body-secondary mb-2" id="batch-example">
+                    Paste one work per line, following this example.<br/>
+                    <code>The Crying of Lot 49 by Thomas Pynchon (USA, 1966), 152 p., English</code>
                   </p>
-                  <textarea 
-                    className="form-control font-monospace" 
-                    rows="10" 
-                    placeholder="Paste your books here..."
-                    value={batchText}
-                    onChange={e => setBatchText(e.target.value)}
-                    style={{ fontSize: '0.85rem' }}
-                  ></textarea>
-                  <div className="form-text mt-2">Each book must be on its own line.</div>
+                  <textarea id="batch-text" aria-describedby="batch-example" className="form-control font-monospace"
+                    rows="8" placeholder="Paste your books here..." value={batchText} onChange={e => setBatchText(e.target.value)} />
+                  <div className="d-flex align-items-center flex-wrap gap-2 mt-3">
+                    <label htmlFor="batch-category" className="form-label mb-0">Category for all</label>
+                    <select id="batch-category" className="form-select w-auto" value={batchCategory} onChange={e => setBatchCategory(e.target.value)}>
+                      <option value="">Leave blank</option>
+                      <CategoryOptions />
+                    </select>
+                    <span className="small text-body-secondary ms-auto" role="status">
+                      {entryCount} {entryCount === 1 ? 'entry' : 'entries'}
+                    </span>
+                  </div>
                 </div>
               )
             ) : (
-              <div className="row g-3 animate-fade">
-                <div className="col-12">
-                  <div className="bg-light p-2.5 rounded border d-flex flex-wrap justify-content-between align-items-center gap-2 text-start">
-                    <div>
-                      <span className="small fw-bold text-muted text-uppercase d-block" style={{ fontSize: '0.7rem' }}>Autofill from Open Library</span>
-                      <span className="small text-muted" style={{ fontSize: '0.75rem' }}>Enter Title and/or Author, then fetch pages, year, language, etc.</span>
-                    </div>
-                    <button
-                      type="button"
-                      className="btn btn-sm btn-outline-primary fw-semibold d-flex align-items-center gap-1.5"
-                      onClick={handleFetchMetadata}
-                      disabled={isLoadingMetadata || (!title.trim() && !author.trim())}
-                    >
-                      {isLoadingMetadata ? (
-                        <>
-                          <span className="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
-                          <span>Fetching...</span>
-                        </>
-                      ) : (
-                        <>
-                          <Download size={14} />
-                          <span>Fetch Metadata</span>
-                        </>
-                      )}
-                    </button>
-                  </div>
-                </div>
-
-                <div className="col-12 col-md-6">
-                  <label htmlFor="book-title" className="form-label small fw-bold text-muted text-uppercase">Title</label>
+              <div className="row g-3">
+                <div className="col-12 col-md-7">
+                  <label htmlFor="book-title" className="form-label">Title</label>
                   <input id="book-title" type="text" className="form-control" value={title} onChange={e => setTitle(e.target.value)} required />
                 </div>
-                <div className="col-12 col-md-6">
-                  <label htmlFor="book-author" className="form-label small fw-bold text-muted text-uppercase">Author</label>
+                <div className="col-12 col-md-5">
+                  <label htmlFor="book-author" className="form-label">Author</label>
                   <input id="book-author" type="text" className="form-control" value={author} onChange={e => handleAuthorChange(e.target.value)} list="author-options" required />
                   <datalist id="author-options">
                     {authors.map(a => <option key={a} value={a} />)}
                   </datalist>
                 </div>
+                {matches.length > 0 && (
+                  <div className="col-12" role="status">
+                    <div className="alert alert-warning py-2 mb-0 small">
+                      Possible duplicate · {matches[0].other.title} — {matches[0].other.author} {matches[0].other.year}
+                    </div>
+                  </div>
+                )}
+                <div className="col-12 editor-lookup">
+                  <button type="button" className="btn btn-sm btn-outline-secondary" onClick={handleFetchMetadata}
+                    disabled={isLoadingMetadata || (!title.trim() && !author.trim())}>
+                    <Download size={14} /> {isLoadingMetadata ? 'Fetching…' : 'Fetch Metadata'}
+                  </button>
+                  <span role="status">{suggestion ? 'Review suggestions for ' + suggestion :
+                    'Fill empty fields from Open Library or Google Books. Verify edition details.'}</span>
+                </div>
                 <div className="col-6 col-md-3">
-                  <label htmlFor="book-year" className="form-label small fw-bold text-muted text-uppercase">Year</label>
+                  <label htmlFor="book-year" className="form-label">Publication year</label>
                   <input id="book-year" type="text" className="form-control" value={year} onChange={e => setYear(e.target.value)} required />
                 </div>
                 <div className="col-6 col-md-3">
-                  <label htmlFor="book-pages" className="form-label small fw-bold text-muted text-uppercase">Pages</label>
-                  <input id="book-pages" type="number" min="1" step="1" className="form-control" value={pages} onChange={e => handlePagesChange(e.target.value)} />
+                  <label htmlFor="book-pages" className="form-label">Pages</label>
+                  <input id="book-pages" type="number" min="1" step="1" className="form-control" value={pages} onChange={e => setPages(e.target.value)} />
                 </div>
                 <div className="col-6 col-md-3">
-                  <label htmlFor="book-category" className="form-label small fw-bold text-muted text-uppercase">Category</label>
+                  <label htmlFor="book-category" className="form-label">Category</label>
                   <select id="book-category" className="form-select" value={category} onChange={e => setCategory(e.target.value)}>
                     <option value="">Select Category</option>
-                    <option value="Novel">Novel</option>
-                    <option value="Novella">Novella</option>
-                    <option value="Nonfiction">Nonfiction</option>
-                    <option value="Stories">Stories</option>
-                    <option value="Essays">Essays</option>
-                    <option value="Drama">Drama</option>
-                    <option value="Long verse">Long verse</option>
+                    <CategoryOptions current={category} />
                   </select>
                 </div>
-                <div className="col-12 col-md-6">
-                  <label htmlFor="book-language" className="form-label small fw-bold text-muted text-uppercase">Language</label>
+                <div className="col-6 col-md-3">
+                  <label htmlFor="book-language" className="form-label">Original language</label>
                   <input id="book-language" type="text" className="form-control" value={originalLanguage} onChange={e => setOriginalLanguage(e.target.value)} list="language-options" />
                   <datalist id="language-options">
                     {languages.map(l => <option key={l} value={l} />)}
                   </datalist>
                 </div>
                 <div className={isKnownCountry || !country.trim() ? "col-12" : "col-12 col-md-4"}>
-                  <label htmlFor="book-country" className="form-label small fw-bold text-muted text-uppercase">Country</label>
+                  <label htmlFor="book-country" className="form-label">Country</label>
                   <input id="book-country" type="text" className="form-control" value={country} onChange={e => handleCountryChange(e.target.value)} list="country-options" required />
                   <datalist id="country-options">
                     {allCountries.map(c => <option key={c} value={c} />)}
@@ -539,14 +359,14 @@ export default function BookModal({ book, onSave, onClose, books = [], authors =
                 {country.trim() !== '' && !isKnownCountry && (
                   <>
                     <div className="col-12 col-md-4 animate-fade">
-                      <label htmlFor="book-continent" className="form-label small fw-bold text-muted text-uppercase">Continent</label>
+                      <label htmlFor="book-continent" className="form-label">Continent</label>
                       <input id="book-continent" type="text" className="form-control" value={continent} onChange={e => setContinent(e.target.value)} list="continent-options" required />
                       <datalist id="continent-options">
                         {allContinents.map(c => <option key={c} value={c} />)}
                       </datalist>
                     </div>
                     <div className="col-12 col-md-4 animate-fade">
-                      <label htmlFor="book-region" className="form-label small fw-bold text-muted text-uppercase">Region</label>
+                      <label htmlFor="book-region" className="form-label">Region</label>
                       <input id="book-region" type="text" className="form-control" value={region} onChange={e => setRegion(e.target.value)} list="region-options" />
                       <datalist id="region-options">
                         {allRegions.map(r => <option key={r} value={r} />)}
@@ -555,23 +375,23 @@ export default function BookModal({ book, onSave, onClose, books = [], authors =
                   </>
                 )}
                 <div className="col-12">
-                  <label htmlFor="book-description" className="form-label small fw-bold text-muted text-uppercase">Description</label>
+                  <label htmlFor="book-description" className="form-label">Description</label>
                   <textarea id="book-description" className="form-control" rows="3" value={description} onChange={e => setDescription(e.target.value)}></textarea>
                 </div>
                 <div className="col-12">
-                  <label htmlFor="book-tags" className="form-label small fw-bold text-muted text-uppercase">Tags</label>
+                  <label htmlFor="book-tags" className="form-label">Tags</label>
                   <div className="input-group input-group-sm mb-2">
-                    <input 
-                      type="text" 
-                      className="form-control" 
-                      placeholder="Add tag (e.g. classic, biography)..." 
+                    <input
+                      type="text"
+                      className="form-control"
+                      id="book-tags" placeholder="Add tag (e.g. classic, biography)..."
                       value={tagInput}
                       onChange={e => setTagInput(e.target.value)}
                       onKeyDown={handleTagKeyDown}
                       list="tag-options"
                     />
-                    <button 
-                      type="button" 
+                    <button
+                      type="button"
                       className="btn btn-outline-secondary"
                       onClick={handleAddTag}
                     >
@@ -583,64 +403,70 @@ export default function BookModal({ book, onSave, onClose, books = [], authors =
                   </div>
                   <div className="d-flex flex-wrap gap-2 mt-1">
                     {tags.map(t => (
-                      <span 
-                        key={t} 
+                      <span
+                        key={t}
                         className="badge bg-secondary text-white d-flex align-items-center gap-2 py-1.5 px-2.5 rounded-pill"
                         style={{ fontSize: '0.75rem', fontWeight: 500 }}
                       >
                         <span>#{t}</span>
-                        <button 
-                          type="button" 
-                          className="btn-close btn-close-white p-0" 
-                          style={{ width: '8px', height: '8px', fontSize: '0.55rem' }} 
-                          onClick={() => handleRemoveTag(t)}
+                        <button
+                          type="button"
+                          className="btn-close btn-close-white p-0"
+                          style={{ width: '8px', height: '8px', fontSize: '0.55rem' }}
+                          aria-label={`Remove tag ${t}`} onClick={() => { dirty.current = true; handleRemoveTag(t); }}
                         ></button>
                       </span>
                     ))}
-                    {tags.length === 0 && (
-                      <span className="small text-muted italic">No tags associated with this book.</span>
-                    )}
                   </div>
-                </div>
-                <div className="col-sm-6">
-                  <label className="form-label fw-bold" htmlFor="startedOn">Started on</label>
-                  <input className="form-control" id="startedOn" type="date" value={startedOn}
-                    max={finishedOn || undefined} onChange={e => setStartedOn(e.target.value)} />
-                </div>
-                <div className="col-sm-6">
-                  <label className="form-label fw-bold" htmlFor="finishedOn">Finished on</label>
-                  <input className="form-control" id="finishedOn" type="date" value={finishedOn}
-                    min={startedOn || undefined} onChange={e => {
-                      setFinishedOn(e.target.value);
-                      if (e.target.value) setRead(true);
-                    }} />
                 </div>
                 <div className="col-12">
-                  <small className="text-muted">Dates are optional. A finish date marks the book as read.</small>
-                  <div className="form-check form-switch mt-2">
-                    <input className="form-check-input" type="checkbox" checked={read} onChange={e => {
-                      if (!e.target.checked && finishedOn) {
-                        if (!window.confirm('Mark as unread and clear the finish date?')) return;
-                        setFinishedOn('');
-                      }
-                      setRead(e.target.checked);
-                    }} id="readSwitch" />
-                    <label className="form-check-label fw-bold" htmlFor="readSwitch">Mark as Read</label>
-                  </div>
+                  <details className="editor-reading">
+                    <summary>Personal reading <span>{finishedOn || (read ? 'Read' : startedOn ? 'In progress' : '')}</span></summary>
+                    <div className="row g-2 pt-2">
+                      <div className="col-sm-6">
+                        <label className="form-label fw-bold" htmlFor="startedOn">Started on</label>
+                        <input className="form-control" id="startedOn" type="date" value={startedOn}
+                          max={finishedOn || undefined} onChange={e => setStartedOn(e.target.value)} />
+                      </div>
+                      <div className="col-sm-6">
+                        <label className="form-label fw-bold" htmlFor="finishedOn">Finished on</label>
+                        <input className="form-control" id="finishedOn" type="date" value={finishedOn}
+                          min={startedOn || undefined} onChange={e => {
+                            setFinishedOn(e.target.value);
+                            if (e.target.value) setRead(true);
+                          }} />
+                      </div>
+                      <div className="col-12">
+                        <small className="text-muted">Dates are optional. A finish date marks the book as read.</small>
+                        <div className="form-check form-switch mt-2">
+                          <input className="form-check-input" type="checkbox" checked={read} onChange={e => {
+                            if (!e.target.checked && finishedOn) {
+                              if (!window.confirm('Mark as unread and clear the finish date?')) return;
+                              setFinishedOn('');
+                            }
+                            setRead(e.target.checked);
+                          }} id="readSwitch" />
+                          <label className="form-check-label fw-bold" htmlFor="readSwitch">Mark as Read</label>
+                        </div>
+                      </div>
+                    </div>
+                  </details>
                 </div>
               </div>
             )}
-
-            <div className="mt-4 pt-3 border-top d-flex flex-column-reverse flex-sm-row justify-content-sm-end gap-2 w-100">
+        </div>
+        {(saveError || error) && <div className="editor-error" role="alert">{saveError || error}</div>}
+        <footer className="editor-footer">
+          {mode === 'single' && <small>Fields marked * are required</small>}
               {duplicateWarning ? (
                 <>
-                  <button type="button" className="btn btn-light px-4" onClick={() => setDuplicateWarning(null)}>
+                  <button type="button" className="btn btn-outline-secondary px-4" onClick={() => setDuplicateWarning(null)}>
                     Go Back & Edit
                   </button>
                   {duplicateWarning.nonDuplicates.length > 0 && (
-                    <button 
-                      type="button" 
-                      className="btn btn-outline-primary px-4" 
+                    <button
+                      type="button"
+                      disabled={!!saveError} className="btn btn-outline-primary px-4"
                       onClick={() => {
                         onSave(duplicateWarning.nonDuplicates);
                         setDuplicateWarning(null);
@@ -649,9 +475,9 @@ export default function BookModal({ book, onSave, onClose, books = [], authors =
                       Add Non-Duplicates Only ({duplicateWarning.nonDuplicates.length})
                     </button>
                   )}
-                  <button 
-                    type="button" 
-                    className="btn btn-primary px-4" 
+                  <button
+                    type="button"
+                    disabled={!!saveError} className="btn canon-add px-4"
                     onClick={() => {
                       onSave(duplicateWarning.allParsedBooks);
                       setDuplicateWarning(null);
@@ -662,16 +488,14 @@ export default function BookModal({ book, onSave, onClose, books = [], authors =
                 </>
               ) : (
                 <>
-                  <button type="button" className="btn btn-light px-4" onClick={onClose}>Cancel</button>
-                  <button type="submit" className="btn btn-primary px-4">
-                    {mode === 'batch' ? 'Add Batch' : (book ? 'Save Changes' : 'Save Book')}
+                  <button type="button" className="btn btn-outline-secondary px-4" onClick={close}>Cancel</button>
+                  <button type="submit" disabled={!!saveError || isLoadingMetadata} className="btn canon-add px-4">
+                    {mode === 'batch' ? 'Add Batch' : (book ? 'Save Changes' : 'Save work')}
                   </button>
                 </>
               )}
-            </div>
-          </form>
-        </div>
-      </div>
-    </div>
+        </footer>
+      </form>
+    </dialog>
   );
 }
