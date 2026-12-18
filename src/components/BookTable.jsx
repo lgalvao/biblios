@@ -1,11 +1,14 @@
-import React, { useState, useMemo, useEffect, useRef } from 'react';
+import { indexCollection, searchCollection, collectionOptions, centuryLabel } from '../utils/collectionSearch';
+import WorkDetails from './WorkDetails';
+import React, { useState, useMemo, useEffect, useLayoutEffect, useImperativeHandle, useRef } from 'react';
 import { Search, Edit2, Trash2, ChevronUp, ChevronDown, X, Download, FileText, Calendar, Copy } from 'lucide-react';
 import { escapeCSVField } from '../utils/catalogCsv';
-import { formatMDExport, normalizeForSearch, sortBooks } from '../utils/dataUtils';
+import { formatMDExport, sortBooks } from '../utils/dataUtils';
 import { exportPDFReport } from '../utils/pdfGenerator';
 import CountryFlag from './CountryFlag';
 
-export default function BookTable({ 
+export default function BookTable({
+  ref,
   books, 
   onToggleRead, 
   onEditBook, 
@@ -23,6 +26,10 @@ export default function BookTable({
   onShowToast,
   onOpenStatsReport
 }) {
+  const [previousView, setPreviousView] = useState(null);
+  const scrollArea = useRef(null);
+  const restorePosition = useRef(null);
+  const [filterCentury, setFilterCentury] = useState('all');
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [filterRead, setFilterRead] = useState('all');
   const [filterContinent, setFilterContinent] = useState('all');
@@ -35,6 +42,9 @@ export default function BookTable({
   const [sortColumn, setSortColumn] = useState('title');
   const [sortDirection, setSortDirection] = useState('asc');
   const [expandedBookId, setExpandedBookId] = useState(null);
+  useImperativeHandle(ref, () => ({
+    collapseDetails: () => setExpandedBookId(null)
+  }), []);
   const [showExportDropdown, setShowExportDropdown] = useState(false);
   const [searchAllFields, setSearchAllFields] = useState(false);
   const [visibleCount, setVisibleCount] = useState(50);
@@ -83,25 +93,12 @@ export default function BookTable({
     }
   };
 
+  const index = useMemo(() => indexCollection(books, searchAllFields), [books, searchAllFields]);
+  const searchResults = useMemo(() => searchCollection(index, search), [index, search]);
   const filteredBooks = useMemo(() => {
-    const s = normalizeForSearch(search);
-    return books.filter(b => {
-      const matchesSearch = !s || (
-        normalizeForSearch(b.title).includes(s) || 
-        normalizeForSearch(b.author).includes(s) || 
-        normalizeForSearch(b.country).includes(s) ||
-        normalizeForSearch(b.originalLanguage).includes(s) ||
-        (b.category && normalizeForSearch(b.category).includes(s)) ||
-        (b.tags && b.tags.some(t => normalizeForSearch(t).includes(s))) ||
-        (searchAllFields && (
-          (b.description && normalizeForSearch(b.description).includes(s)) ||
-          (b.year && normalizeForSearch(String(b.year)).includes(s)) ||
-          (b.region && normalizeForSearch(b.region).includes(s)) ||
-          (b.continent && normalizeForSearch(b.continent).includes(s)) ||
-          (b.pages && normalizeForSearch(String(b.pages)).includes(s))
-        ))
-      );
-
+    return searchResults.filter(({ book: b, century }) => {
+      if (selectedCategory !== 'all' && b.category !== selectedCategory) return false;
+      if (filterCentury !== 'all' && century !== Number(filterCentury)) return false;
       const matchesRead = filterRead === 'all' || (filterRead === 'read' && b.read) ||
         (filterRead === 'unread' && !b.read) ||
         (filterRead === 'progress' && !b.read && b.startedOn);
@@ -132,9 +129,9 @@ export default function BookTable({
         }
       }
 
-      return matchesSearch && matchesRead && matchesContinent && matchesRegion && matchesTag && matchesFilterCountry && matchesFilterLang && matchesFilterAuthor && matchesPages;
-    });
-  }, [books, search, searchAllFields, filterRead, filterContinent, filterRegion, filterTag, selectedCountry, selectedLanguage, selectedAuthor, filterPagesDir, filterPagesVal, filterPagesValMax]);
+      return matchesRead && matchesContinent && matchesRegion && matchesTag && matchesFilterCountry && matchesFilterLang && matchesFilterAuthor && matchesPages;
+    }).map(item => item.book);
+  }, [searchResults, selectedCategory, filterCentury, filterRead, filterContinent, filterRegion, filterTag, selectedCountry, selectedLanguage, selectedAuthor, filterPagesDir, filterPagesVal, filterPagesValMax]);
 
   const exportCSV = () => {
     const headers = ['Title', 'Author', 'Pages', 'Country'];
@@ -243,10 +240,84 @@ export default function BookTable({
     return () => observer.disconnect();
   }, [sortedBooks.length, visibleCount]);
 
-  const continents = useMemo(() => [...new Set(books.map(b => b.continent))].filter(Boolean).sort(), [books]);
-  const regions = useMemo(() => [...new Set(books.map(b => b.region))].filter(Boolean).sort(), [books]);
-  const languages = useMemo(() => [...new Set(books.map(b => b.originalLanguage))].filter(Boolean).sort((a, b) => a.localeCompare(b)), [books]);
-  const tags = useMemo(() => [...new Set(books.flatMap(b => b.tags || []))].filter(Boolean).sort(), [books]);
+  const { authors, countries, continents, regions, languages, tags, centuries } = useMemo(() => collectionOptions(books), [books]);
+
+  const clearPages = () => {
+    setFilterPagesDir('all');
+    setFilterPagesVal('');
+    setFilterPagesValMax('');
+  };
+  const clearFilters = () => {
+    onCountryFilterChange('');
+    onLanguageFilterChange('');
+    onAuthorFilterChange('');
+    onCategoryFilterChange('all');
+    setFilterRead('all');
+    setFilterCentury('all');
+    setFilterContinent('all');
+    setFilterRegion('all');
+    setFilterTag('all');
+    clearPages();
+  };
+  const chips = [
+    selectedCountry && ['Country', selectedCountry, () => onCountryFilterChange('')],
+    selectedAuthor && ['Author', selectedAuthor, () => onAuthorFilterChange('')],
+    selectedLanguage && ['Language', selectedLanguage, () => onLanguageFilterChange('')],
+    filterCentury !== 'all' && ['Period', centuryLabel(Number(filterCentury)), () => setFilterCentury('all')],
+    filterRead !== 'all' && ['Reading', filterRead === 'progress' ? 'In progress' : filterRead, () => setFilterRead('all')],
+    filterContinent !== 'all' && ['Continent', filterContinent, () => setFilterContinent('all')],
+    filterRegion !== 'all' && ['Region', filterRegion, () => setFilterRegion('all')],
+    filterTag !== 'all' && ['Tag', filterTag, () => setFilterTag('all')],
+    filterPagesDir !== 'all' && ['Pages', filterPagesDir === 'between'
+      ? (filterPagesVal || '0') + ' – ' + (filterPagesValMax || '∞')
+      : (filterPagesDir === 'under' ? '< ' : '> ') + (filterPagesVal || '…'), clearPages]
+  ].filter(Boolean);
+  const hasFilters = chips.length > 0 || selectedCategory !== 'all';
+
+  useLayoutEffect(() => {
+    if (restorePosition.current !== null) {
+      scrollArea.current.scrollTop = restorePosition.current;
+      restorePosition.current = null;
+    }
+  }, [previousView]);
+
+  const returnToList = () => {
+    const view = previousView;
+    onSearchChange(view.search);
+    onCountryFilterChange(view.selectedCountry);
+    onLanguageFilterChange(view.selectedLanguage);
+    onAuthorFilterChange(view.selectedAuthor);
+    onCategoryFilterChange(view.selectedCategory);
+    setFilterRead(view.filterRead);
+    setFilterCentury(view.filterCentury);
+    setFilterContinent(view.filterContinent);
+    setFilterRegion(view.filterRegion);
+    setFilterTag(view.filterTag);
+    setFilterPagesDir(view.filterPagesDir);
+    setFilterPagesVal(view.filterPagesVal);
+    setFilterPagesValMax(view.filterPagesValMax);
+    setSearchAllFields(view.searchAllFields);
+    setFiltersOpen(view.filtersOpen);
+    setSortColumn(view.sortColumn);
+    setSortDirection(view.sortDirection);
+    setExpandedBookId(view.expandedBookId);
+    restorePosition.current = view.scrollTop;
+    setPreviousView(null);
+  };
+
+  const explore = (setter, value) => {
+    setPreviousView({
+      search, selectedCountry, selectedLanguage, selectedAuthor, selectedCategory,
+      filterRead, filterCentury, filterContinent, filterRegion, filterTag,
+      filterPagesDir, filterPagesVal, filterPagesValMax, searchAllFields,
+      sortColumn, sortDirection, filtersOpen, expandedBookId, scrollTop: scrollArea.current.scrollTop
+    });
+    restorePosition.current = 0;
+    clearFilters();
+    onSearchChange('');
+    setter(value);
+    setExpandedBookId(null);
+  };
 
   const sortHeader = (column, label, visibility = '') => {
     const active = sortColumn === column;
@@ -278,7 +349,7 @@ export default function BookTable({
               <input 
                 type="text" 
                 className="form-control border-start-0 bg-light" 
-                aria-label="Search collection" placeholder="Search collection..."
+                aria-label="Search collection" placeholder="Search collection..." title='Combine words across fields or use "quotes" for a phrase'
                 value={search}
                 onChange={(e) => onSearchChange(e.target.value)}
               />
@@ -317,7 +388,7 @@ export default function BookTable({
               <button 
                 className="btn btn-sm btn-outline-secondary d-flex align-items-center gap-1.5"
                 onClick={() => setShowExportDropdown(!showExportDropdown)}
-                aria-expanded={showExportDropdown} title="Export"
+                disabled={!filteredBooks.length} aria-expanded={showExportDropdown} title="Export"
               >
                 <Download size={14} />
                 <span>Export</span>
@@ -371,26 +442,31 @@ export default function BookTable({
         </div>
 
         <div id="library-filters" hidden={!filtersOpen}>
-          <div className="row g-2 mt-2">
-            <div className="col-6 col-md-3 col-lg">
-              <select className="form-select form-select-sm bg-light" aria-label="Reading status"
-                value={filterRead} onChange={e => setFilterRead(e.target.value)}>
-                <option value="all">Any reading status</option>
-                <option value="unread">Unread</option>
-                <option value="progress">In progress</option>
-                <option value="read">Read</option>
+          <div className="small text-body-secondary mt-3">Combine terms across fields or use quotation marks for an exact phrase.</div>
+          <div className="row g-2 mt-1">
+            <div className="col-12 col-md-6 col-lg-4">
+              <select className="form-select form-select-sm" aria-label="Author" value={selectedAuthor || ''}
+                onChange={e => onAuthorFilterChange(e.target.value)}>
+                <option value="">All authors</option>
+                {filtersOpen && authors.map(author => <option key={author}>{author}</option>)}
               </select>
             </div>
-            {/* Tag Select */}
-            <div className="col-6 col-md-3 col-lg">
-              <select className="form-select form-select-sm bg-light" aria-label="Tag" value={filterTag} onChange={(e) => setFilterTag(e.target.value)}>
-                <option value="all">All Tags</option>
-                {tags.map(t => <option key={t} value={t}>{t}</option>)}
+            <div className="col-6 col-md-3 col-lg-2">
+              <select className="form-select form-select-sm" aria-label="Country" value={selectedCountry || ''}
+                onChange={e => onCountryFilterChange(e.target.value)}>
+                <option value="">All countries</option>
+                {countries.map(country => <option key={country}>{country}</option>)}
               </select>
             </div>
-
+            <div className="col-6 col-md-3 col-lg-2">
+              <select className="form-select form-select-sm" aria-label="Century" value={filterCentury}
+                onChange={e => setFilterCentury(e.target.value)}>
+                <option value="all">All centuries</option>
+                {centuries.map(n => <option key={n} value={n}>{centuryLabel(n)}</option>)}
+              </select>
+            </div>
             {/* Continent Select */}
-            <div className="col-6 col-md-3 col-lg">
+            <div className="col-6 col-md-3 col-lg-2">
               <select className="form-select form-select-sm bg-light" aria-label="Continent" value={filterContinent} onChange={(e) => setFilterContinent(e.target.value)}>
                 <option value="all">All Continents</option>
                 {continents.map(c => <option key={c} value={c}>{c}</option>)}
@@ -398,7 +474,7 @@ export default function BookTable({
             </div>
 
             {/* Region Select */}
-            <div className="col-6 col-md-3 col-lg">
+            <div className="col-6 col-md-3 col-lg-2">
               <select className="form-select form-select-sm bg-light" aria-label="Region" value={filterRegion} onChange={(e) => setFilterRegion(e.target.value)}>
                 <option value="all">All Regions</option>
                 {regions.map(r => <option key={r} value={r}>{r}</option>)}
@@ -406,7 +482,7 @@ export default function BookTable({
             </div>
 
             {/* Language Select */}
-            <div className="col-6 col-md-3 col-lg">
+            <div className="col-6 col-md-3 col-lg-2">
               <select
                 className="form-select form-select-sm bg-light"
                 aria-label="Language" value={selectedLanguage || 'all'}
@@ -417,8 +493,25 @@ export default function BookTable({
               </select>
             </div>
 
+            <div className="col-6 col-md-3 col-lg-2">
+              <select className="form-select form-select-sm bg-light" aria-label="Reading status"
+                value={filterRead} onChange={e => setFilterRead(e.target.value)}>
+                <option value="all">Any reading status</option>
+                <option value="unread">Unread</option>
+                <option value="progress">In progress</option>
+                <option value="read">Read</option>
+              </select>
+            </div>
+            {/* Tag Select */}
+            <div className="col-6 col-md-3 col-lg-2">
+              <select className="form-select form-select-sm bg-light" aria-label="Tag" value={filterTag} onChange={(e) => setFilterTag(e.target.value)}>
+                <option value="all">All Tags</option>
+                {tags.map(t => <option key={t} value={t}>{t}</option>)}
+              </select>
+            </div>
+
             {/* Pages Range Filter */}
-            <div className="col-12 col-md-6 col-lg-3">
+            <div className="col-12 col-md-6 col-lg-6">
               <div className="input-group input-group-sm">
                 <select className="form-select form-select-sm bg-light border-end-0" aria-label="Page range" value={filterPagesDir} onChange={(e) => setFilterPagesDir(e.target.value)}>
                   <option value="all">Any Pages</option>
@@ -431,7 +524,7 @@ export default function BookTable({
                     <input
                       type="number"
                       className="form-control form-control-sm bg-light"
-                      placeholder="Min"
+                      aria-label="Minimum pages" placeholder="Min"
                       style={{ maxWidth: '60px' }}
                       value={filterPagesVal}
                       onChange={(e) => setFilterPagesVal(e.target.value)}
@@ -439,7 +532,7 @@ export default function BookTable({
                     <input
                       type="number"
                       className="form-control form-control-sm bg-light border-start-0"
-                      placeholder="Max"
+                      aria-label="Maximum pages" placeholder="Max"
                       style={{ maxWidth: '60px' }}
                       value={filterPagesValMax}
                       onChange={(e) => setFilterPagesValMax(e.target.value)}
@@ -450,7 +543,7 @@ export default function BookTable({
                     <input
                       type="number"
                       className="form-control form-control-sm bg-light"
-                      placeholder="Pages"
+                      aria-label="Pages" placeholder="Pages"
                       style={{ maxWidth: '75px' }}
                       value={filterPagesVal}
                       onChange={(e) => setFilterPagesVal(e.target.value)}
@@ -490,100 +583,21 @@ export default function BookTable({
           </button>
         </div>
 
-        {/* Active Filters Bar */}
-        {(filterRead !== 'all' || selectedCountry || selectedLanguage || selectedAuthor || filterContinent !== 'all' || filterRegion !== 'all' || filterTag !== 'all' || (filterPagesDir !== 'all' && (filterPagesVal || filterPagesValMax))) && (
-          <div className="d-flex flex-wrap gap-2 mt-3 animate-fade align-items-center">
-            <span className="small text-muted fw-bold text-uppercase d-flex align-items-center me-1" style={{ fontSize: '0.6rem', letterSpacing: '0.05em' }}>Active Filters:</span>
-            
-            {filterRead !== 'all' && (
-              <button className="btn btn-sm btn-outline-secondary" onClick={() => setFilterRead('all')}>
-                {filterRead === 'progress' ? 'In progress' : filterRead === 'read' ? 'Read' : 'Unread'} <X size={14}/>
+        {(chips.length > 0 || previousView) && (
+          <div className="filter-chips">
+            {previousView && <button className="return-selection" onClick={returnToList}>← Back to previous results</button>}
+            {chips.map(([name, value, remove]) => (
+              <button key={name} onClick={remove} aria-label={`Remove ${name} filter: ${value}`}>
+                {name}: {value} <X size={13} aria-hidden="true" />
               </button>
-            )}
-            {selectedCountry && (
-              <span className="badge border border-primary text-primary d-flex align-items-center gap-2 py-2 px-3">
-                COUNTRY: <CountryFlag countryName={selectedCountry} /> {selectedCountry}
-                <X size={14} className="cursor-pointer text-danger" onClick={() => onCountryFilterChange('')} />
-              </span>
-            )}
-
-            {selectedLanguage && (
-              <span className="badge border border-info text-info d-flex align-items-center gap-2 py-2 px-3">
-                LANGUAGE: {selectedLanguage}
-                <X size={14} className="cursor-pointer text-danger" onClick={() => onLanguageFilterChange('')} />
-              </span>
-            )}
-
-            {selectedAuthor && (
-              <span className="badge border border-warning text-warning d-flex align-items-center gap-2 py-2 px-3">
-                AUTHOR: {selectedAuthor}
-                <X size={14} className="cursor-pointer text-danger" onClick={() => onAuthorFilterChange('')} />
-              </span>
-            )}
-
-            {filterContinent !== 'all' && (
-              <button className="btn btn-sm btn-outline-secondary" onClick={() => setFilterContinent('all')}>
-                {filterContinent} <X size={14} />
-              </button>
-            )}
-            {filterRegion !== 'all' && (
-              <button className="btn btn-sm btn-outline-secondary" onClick={() => setFilterRegion('all')}>
-                {filterRegion} <X size={14} />
-              </button>
-            )}
-
-            {selectedCategory !== 'all' && (
-              <span className="badge border border-primary text-primary d-flex align-items-center gap-2 py-2 px-3">
-                CATEGORY: {selectedCategory.toUpperCase()}
-                <X size={14} className="cursor-pointer text-danger" onClick={() => onCategoryFilterChange('all')} />
-              </span>
-            )}
-
-            {filterTag !== 'all' && (
-              <span className="badge border border-secondary text-secondary d-flex align-items-center gap-2 py-2 px-3">
-                TAG: {filterTag}
-                <X size={14} className="cursor-pointer text-danger" onClick={() => setFilterTag('all')} />
-              </span>
-            )}
-
-            {filterPagesDir !== 'all' && (filterPagesVal || filterPagesValMax) && (
-              <span className="badge border border-dark text-body d-flex align-items-center gap-2 py-2 px-3">
-                PAGES:{' '}
-                {filterPagesDir === 'between' ? (
-                  `${filterPagesVal || '0'} - ${filterPagesValMax || '∞'}`
-                ) : (
-                  `${filterPagesDir === 'under' ? '<' : '>'} ${filterPagesVal}`
-                )}
-                <X size={14} className="cursor-pointer text-danger" onClick={() => {
-                  setFilterPagesDir('all');
-                  setFilterPagesVal('');
-                  setFilterPagesValMax('');
-                }} />
-              </span>
-            )}
-
-            <button className="btn btn-sm btn-link text-primary text-decoration-none fw-bold small p-0 ms-auto text-uppercase" style={{ fontSize: '0.7rem' }} onClick={() => {
-              onCountryFilterChange('');
-              onLanguageFilterChange('');
-              onAuthorFilterChange('');
-              setFilterRead('all');
-              onCategoryFilterChange('all');
-              setFilterContinent('all');
-              setFilterRegion('all');
-              setFilterTag('all');
-              setFilterPagesDir('all');
-              setFilterPagesVal('');
-              setFilterPagesValMax('');
-              onSearchChange('');
-            }}>
-              Clear All
-            </button>
+            ))}
+            {hasFilters && <button onClick={clearFilters}>Clear filters</button>}
           </div>
         )}
       </div>
 
       {/* Table */}
-      <div className="table-responsive" style={{ maxHeight: 'calc(100vh - 280px)', minHeight: '400px', overflowY: 'auto' }}>
+      <div ref={scrollArea} className="table-responsive" style={{ maxHeight: 'calc(100vh - 280px)', minHeight: '400px', overflowY: 'auto' }}>
         <table className="collection-table table table-hover align-middle mb-0" style={{ fontSize: '0.85rem' }}>
           <thead className="table-light sticky-top" style={{ zIndex: 10 }}>
             <tr>
@@ -599,6 +613,25 @@ export default function BookTable({
             </tr>
           </thead>
           <tbody>
+            {!filteredBooks.length && (
+              <tr>
+                <td colSpan={9} className="empty-collection-search">
+                  <h3>{search.trim() ? `No results for “${search.trim()}”` : 'No works match these filters'}</h3>
+                  {hasFilters && searchResults.length ? (
+                    <>
+                      <p>{searchResults.length} {searchResults.length === 1 ? 'work matches' : 'works match'} outside the current filters.</p>
+                      <button className="btn canon-add" onClick={clearFilters}>Show matches across the collection</button>
+                    </>
+                  ) : (
+                    <>
+                      <p>Try fewer words, a different spelling or another title.</p>
+                      <button className="btn canon-add" onClick={() => onSearchChange('')}>Clear query</button>
+                      {!searchAllFields && <button className="btn btn-sm btn-outline-secondary ms-2" onClick={() => setSearchAllFields(true)}>Search all fields</button>}
+                    </>
+                  )}
+                </td>
+              </tr>
+            )}
             {visibleBooks.map(b => (
               <React.Fragment key={b.id}>
                 <tr 
@@ -735,42 +768,11 @@ export default function BookTable({
                  {expandedBookId === b.id && (
                   <tr key={`${b.id}-expanded`} className="animate-fade">
                     <td colSpan={9} className="p-0 border-0">
-                      <div className="p-4 border-bottom" style={{ background: 'var(--bs-tertiary-bg)' }}>
-                        <div className="row g-4">
-                          <div className="col-12 col-md-8">
-                            <h6 className="fw-bold text-uppercase small text-muted mb-2">Description</h6>
-                            <p className="mb-0" style={{ lineHeight: '1.6', textAlign: 'left' }}>
-                              {b.description || 'No description available for this work.'}
-                            </p>
-                          </div>
-                          <div className="col-12 col-md-4 border-start">
-                            <h6 className="fw-bold text-uppercase small text-muted mb-2">Detailed Info</h6>
-                            <ul className="list-unstyled small mb-0 d-flex flex-column gap-1">
-                              <li><strong>Volume:</strong> {b.pages} pages ({b.category})</li>
-                              <li><strong>Original Language:</strong> {b.originalLanguage}</li>
-                              <li><strong>Geographic Origin:</strong> <CountryFlag countryName={b.country} /> {b.country} ({b.region})</li>
-                              <li><strong>Continent:</strong> {b.continent}</li>
-                              {b.tags && b.tags.length > 0 && (
-                                <li className="mt-1">
-                                  <strong>Tags:</strong>{' '}
-                                  {b.tags.map(t => (
-                                    <span key={t} className="badge bg-secondary-subtle text-secondary-emphasis border me-1 py-0.5 px-1.5 rounded-pill" style={{ fontSize: '0.7rem' }}>
-                                      {t}
-                                    </span>
-                                  ))}
-                                </li>
-                              )}
-                              {b.startedOn && <li>Started on <time>{b.startedOn}</time></li>}
-                              {b.finishedOn && <li>Finished on <time>{b.finishedOn}</time></li>}
-                              <li className="mt-2">
-                                <span className={`badge ${b.read ? 'bg-success-subtle text-success border border-success' : 'bg-warning-subtle text-warning border border-warning'}`}>
-                                  {b.read ? '✓ Completed' : b.startedOn ? 'In progress' : '○ To Read'}
-                                </span>
-                              </li>
-                            </ul>
-                          </div>
-                        </div>
-                      </div>
+                      <WorkDetails book={b}
+                        onAuthor={value => explore(onAuthorFilterChange, value)}
+                        onCountry={value => explore(onCountryFilterChange, value)}
+                        onLanguage={value => explore(onLanguageFilterChange, value)}
+                        onCentury={value => explore(setFilterCentury, String(value))} />
                     </td>
                   </tr>
                 )}

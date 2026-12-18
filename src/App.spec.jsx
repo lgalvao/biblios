@@ -99,3 +99,39 @@ it('retains the work draft on a conflict and prevents a stale retry', async () =
   expect(screen.getByText('Save Changes')).toBeDisabled()
   expect(request).toHaveBeenCalledTimes(2)
 })
+
+it('broadens a search without losing the query and restores the expanded work after exploring a century', async () => {
+  vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} })
+  vi.stubGlobal('localStorage', { getItem: () => null, setItem: vi.fn() })
+  const books = [
+    { id: 1, title: 'Ficciones', author: 'Jorge Luis Borges', country: 'Argentina', year: '1944', category: 'Stories' },
+    { id: 2, title: 'The Chairs', author: 'Eugène Ionesco', country: 'France', year: '1952', category: 'Drama' }
+  ].map(b => ({ ...b, read: false, originalLanguage: '', tags: [], pages: '' }))
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({
+    books, mappings: { geoscheme: {}, aliases: {} }, revision: 'first'
+  }) }))
+  render(<App />)
+  const search = await screen.findByRole('textbox', { name: 'Search collection' })
+  fireEvent.change(search, { target: { value: 'borges argentina' } })
+  const category = screen.getByLabelText('Category:')
+  fireEvent.change(category, { target: { value: 'Drama' } })
+  expect(screen.getByText(/1 work matches outside/)).toBeVisible()
+  fireEvent.click(screen.getByText('Show matches across the collection'))
+  expect(search).toHaveValue('borges argentina')
+  expect(category).toHaveValue('all')
+  fireEvent.click(screen.getByText('Ficciones'))
+  fireEvent.click(screen.getByRole('button', { name: '20th Century' }))
+  expect(screen.getByText('The Chairs')).toBeVisible()
+  fireEvent.click(screen.getByRole('button', { name: 'Overview' }))
+  await screen.findByRole('button', { name: /Drama/ }, { timeout: 5000 })
+  fireEvent.click(screen.getByRole('button', { name: 'Collection' }))
+  expect(screen.getByText('2 works')).toBeVisible()
+  fireEvent.click(screen.getByText(/Back to previous results/))
+  expect(search).toHaveValue('borges argentina')
+  expect(screen.getByRole('region', { name: 'Details for Ficciones' })).toBeVisible()
+  fireEvent.click(screen.getByRole('button', { name: 'Collection' }))
+  expect(screen.queryByRole('region', { name: 'Details for Ficciones' })).not.toBeInTheDocument()
+  expect(screen.getByText('Ficciones')).toHaveAttribute('aria-expanded', 'false')
+  expect(search).toHaveValue('borges argentina')
+  expect(screen.queryByText('The Chairs')).not.toBeInTheDocument()
+})

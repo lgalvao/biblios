@@ -1,3 +1,4 @@
+import { centuryLabel, centuryOf } from '../utils/collectionSearch';
 import { collectionCountry, collectionSummary } from '../utils/collection';
 import { readingHistory } from '../utils/reading';
 import { useMemo, useState } from 'react';
@@ -107,17 +108,8 @@ export default function Dashboard({ books, onOpenStatsReport, category = 'all', 
       // Language
       if (b.originalLanguage) data.language[b.originalLanguage] = (data.language[b.originalLanguage] || 0) + 1;
       
-      // Century
-      const yr = parseYear(b.year);
-      if (yr !== null && yr !== 0) {
-        const isBc = yr < 0;
-        const absYr = Math.abs(yr);
-        const century = Math.floor((absYr - 1) / 100) + 1;
-        const centuryLabel = `${century}${getOrdinal(century)} Century${isBc ? ' BC' : ''}`;
-        data.century[centuryLabel] = (data.century[centuryLabel] || 0) + 1;
-      } else {
-        data.century['Unknown'] = (data.century['Unknown'] || 0) + 1;
-      }
+      const century = centuryLabel(centuryOf(b.year));
+      data.century[century] = (data.century[century] || 0) + 1;
 
       for (const field of ['author', 'category']) {
         const name = b[field]?.trim();
@@ -169,12 +161,6 @@ export default function Dashboard({ books, onOpenStatsReport, category = 'all', 
       URL.revokeObjectURL(url);
     }
   };
-
-  function getOrdinal(n) {
-    const s = ["th", "st", "nd", "rd"];
-    const v = n % 100;
-    return (s[(v - 20) % 10] || s[v] || s[0]);
-  }
 
   if (!stats) return null;
 

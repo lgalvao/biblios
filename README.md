@@ -54,6 +54,17 @@ e recarregue as abas. Para conferir um backup sem substituir a base, use
 `BIBLIOS_DB=/caminho/backup.db npm run db:audit`. Para abrir a interface, use
 `npm run preview` após o build com BIBLIOS_DB apontando para uma cópia descartável.
 
+## Explorar a coleção
+
+Combine palavras de campos diferentes, como `Borges Argentina`. Use aspas para
+buscar uma frase em um só campo, como `"The Door"`. **All fields** também pesquisa
+descrições, anos, páginas, regiões e continentes. **Filters** permite combinar
+autor, país, século, idioma, extensão e outros critérios.
+
+Abra o título e escolha o autor, o país, o idioma ou o século para consultar
+obras relacionadas no catálogo inteiro. **Back to previous results** recupera a
+seleção anterior na sessão atual. **Clear filters** mantém a consulta digitada.
+
 ## Cadastro e edição
 
 Use **Add work** para cadastrar e o lápis para editar. **Fetch Metadata** envia o

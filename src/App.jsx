@@ -36,6 +36,7 @@ function App() {
       .sort((a, b) => a.localeCompare(b));
   }, [books]);
 
+  const collectionRef = useRef(null);
   const [activeTab, setActiveTab] = useState('list');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCountry, setSelectedCountry] = useState('');
@@ -206,7 +207,10 @@ function App() {
         <div className="canon-tabs">
           {Object.entries({list: 'Collection', dashboard: 'Overview', map: 'Atlas'}).map(([tab, label]) => (
             <button key={tab} aria-current={activeTab === tab ? 'page' : undefined}
-              onClick={() => setActiveTab(tab)}>{label}</button>
+              onClick={() => {
+                if (tab === 'list') collectionRef.current?.collapseDetails();
+                setActiveTab(tab);
+              }}>{label}</button>
           ))}
         </div>
         {activeTab === 'mappings' ? <strong>Settings · Atlas Editor</strong> : (
@@ -254,8 +258,8 @@ function App() {
             <div>
               {activeTab === 'dashboard' && <Dashboard category={selectedCategory} onCategoryChange={setSelectedCategory} books={filteredBooks} onOpenStatsReport={handleOpenStatsModal} />}
               <div hidden={activeTab !== 'list'}>
-                <BookTable 
-                  books={filteredBooks} 
+                <BookTable ref={collectionRef}
+                  books={books}
                   onToggleRead={handleToggleRead}
                   onEditBook={(book) => { setEditingBook(book); setIsModalOpen(true); }}
                   onDeleteBook={handleDeleteBook}
