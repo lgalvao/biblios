@@ -1,8 +1,16 @@
-# Biblios
+# Biblios — World Literary Canon
 
 [Plano de melhorias e retomada](./plano-melhorias.md)
 
-Biblioteca local em React e SQLite. Use Node 24.12 ou posterior com o módulo nativo
+Catálogo de literatura mundial em React e SQLite. **Collection** permite explorar e
+editar obras. **Overview** apresenta a composição do acervo e inclui o histórico
+pessoal em um painel recolhido. **Atlas** organiza as obras por continente, região
+e país. A engrenagem abre **Settings**, com o editor do Atlas e as ferramentas do catálogo.
+
+O cabeçalho resume o acervo inteiro. A categoria selecionada vale para as três
+áreas. A busca e os filtros da Collection atuam apenas sobre a lista.
+
+Use Node 24.12 ou posterior com o módulo nativo
 `node:sqlite` e npm. Ambiente testado com Node 26.7.
 
 ## Uso
@@ -23,6 +31,9 @@ Biblioteca local em React e SQLite. Use Node 24.12 ou posterior com o módulo na
 ## Dados e recuperação
 
 O banco guarda os livros, a ordem do catálogo e os mapeamentos do Atlas.
+Guarde exportações pessoais fora do projeto, por exemplo em `~/.biblios/imports/`.
+O servidor local bloqueia o acesso HTTP a arquivos CSV e SQLite. A importação
+e a exportação pelo navegador continuam disponíveis.
 O Git distribui o código. A sincronização entre máquinas é manual. Antes de
 trocar de máquina, faça um backup atualizado e confira se o destino tem edições
 independentes. Não alterne entre cópias sem conferir a versão usada.
@@ -33,7 +44,9 @@ Use `npm run db:backup` para criar uma cópia SQLite consistente. O comando
 imprime o caminho da cópia. Guarde uma cópia em outro dispositivo. O banco
 fica fora do Git. Exportar CSV serve para intercâmbio e não inclui os IDs
 nem os mapeamentos do Atlas. A importação CSV substitui o catálogo após
-confirmação e gera um backup SQLite antes da substituição.
+confirmação. O servidor valida o lote e a revisão antes de criar o backup.
+Se a cópia falhar ou outra conexão alterar o acervo durante o backup,
+a substituição é cancelada. O limite de cada requisição é 16.000.000 bytes.
 
 Para restaurar, pare os servidores, preserve o banco atual em outra pasta
 com eventuais arquivos auxiliares e execute `npm run db:restore -- "/caminho/backup.db"`. Reinicie o servidor

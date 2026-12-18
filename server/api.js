@@ -1,14 +1,18 @@
-import { existsSync, chmodSync } from 'node:fs'
-import { join, dirname } from 'node:path'
-import { randomUUID } from 'node:crypto'
-import { backup } from 'node:sqlite'
-import { databasePath, openLibrary, snapshot, change } from './library.js'
+import { existsSync } from 'node:fs'
+import { Buffer } from 'node:buffer'
+import { databasePath, openLibrary, snapshot } from './library.js'
+import { saveChange } from './backups.js'
 
-export async function backupLibrary(db) {
-  const path = join(dirname(databasePath), 'backup-' + randomUUID() + '.db')
-  await backup(db, path)
-  chmodSync(path, 0o600)
-  return path
+export async function readRequest(req, limit = 16_000_000) {
+  let body = ''
+  let bytes = 0
+  req.setEncoding('utf8')
+  for await (const chunk of req) {
+    bytes += Buffer.byteLength(chunk)
+    if (bytes > limit) throw Object.assign(new Error('Request too large'), { status: 413 })
+    body += chunk
+  }
+  return JSON.parse(body)
 }
 
 export function installApi(server) {
@@ -17,6 +21,18 @@ export function installApi(server) {
   server.httpServer?.once('close', () => db.close())
   server.middlewares.use(async (req, res, next) => {
     const path = req.url.split('?')[0]
+    // Also cover static assets in public/ and preview, outside Vite's fs.deny.
+    let decoded
+    try {
+      decoded = decodeURIComponent(path)
+    } catch {
+      res.writeHead(400).end()
+      return
+    }
+    if (/\.(?:csv|(?:db|sqlite3?)(?:-wal|-shm|-journal)?)$/i.test(decoded)) {
+      res.writeHead(403).end()
+      return
+    }
     if (!path.startsWith('/api/')) return next()
     res.setHeader('Content-Type', 'application/json')
     res.setHeader('Cache-Control', 'no-store')
@@ -32,18 +48,12 @@ export function installApi(server) {
       if (req.method !== 'POST' || path !== '/api/books') return send(404, {})
       if (req.headers['content-type'] !== 'application/json' ||
           (req.headers.origin && req.headers.origin !== 'http://' + req.headers.host)) return send(403, {})
-      let body = ''
-      req.setEncoding('utf8')
-      for await (const chunk of req) {
-        body += chunk
-        if (body.length > 16000000) return send(413, {})
-      }
-      const request = JSON.parse(body)
-      if (request?.action === 'replace') await backupLibrary(db)
-      send(200, change(db, request))
+      const request = await readRequest(req)
+      send(200, await saveChange(db, request))
     } catch (error) {
-      console.error(error)
-      send(error.status || (error instanceof SyntaxError ? 400 : 500), { error: 'Library operation failed' })
+      const status = error.status || (error instanceof SyntaxError ? 400 : 500)
+      if (status >= 500) console.error(error)
+      send(status, { error: 'Library operation failed' })
     }
   })
 }

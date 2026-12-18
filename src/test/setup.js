@@ -1,5 +1,5 @@
 import '@testing-library/jest-dom';
-import { vi } from 'vitest';
+import { beforeEach, vi } from 'vitest';
 
 class MockIntersectionObserver {
   constructor(callback) {
@@ -10,5 +10,5 @@ class MockIntersectionObserver {
   disconnect = vi.fn();
 }
 
-vi.stubGlobal('IntersectionObserver', MockIntersectionObserver);
+beforeEach(() => vi.stubGlobal('IntersectionObserver', MockIntersectionObserver));
 

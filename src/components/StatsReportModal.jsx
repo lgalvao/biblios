@@ -61,7 +61,7 @@ export default function StatsReportModal({ books, onClose, onShowToast }) {
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.setAttribute('download', 'library_statistics_report.md');
+    link.setAttribute('download', 'collection_statistics_report.md');
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);

@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs'
 import { databasePath, openLibrary } from './library.js'
-import { backupLibrary } from './api.js'
+import { backupLibrary } from './backups.js'
 
 if (!existsSync(databasePath)) throw new Error('Missing database')
 const db = openLibrary()

@@ -10,18 +10,14 @@ const MappingsEditor = lazy(() => import('./components/MappingsEditor'));
 const StatsReportModal = lazy(() => import('./components/StatsReportModal'));
 import './App.css';
 
-import { 
-  Sun, 
-  Moon, 
-  Upload, 
-  Download, 
-  Plus, 
-  BookOpen
-} from 'lucide-react';
+import { Plus, BookOpen } from 'lucide-react';
+import CatalogTools from './components/CatalogTools';
+import { collectionSummary } from './utils/collection';
 
 function App() {
   const { books, syncStatus, save, saveMappings } = useLibrary();
 
+  const summary = useMemo(() => collectionSummary(books), [books]);
   const uniqueAuthors = useMemo(() => {
     return [...new Set(books.map(b => b.author))]
       .filter(Boolean)
@@ -45,12 +41,13 @@ function App() {
   const [selectedCountry, setSelectedCountry] = useState('');
   const [selectedLanguage, setSelectedLanguage] = useState('');
   const [selectedAuthor, setSelectedAuthor] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState('all');
+  const [category, setSelectedCategory] = useState('all');
 
   const uniqueCategories = useMemo(() => {
     return [...new Set(books.map(b => b.category).filter(Boolean))].sort();
   }, [books]);
 
+  const selectedCategory = uniqueCategories.includes(category) ? category : 'all';
   const filteredBooks = useMemo(() => {
     if (selectedCategory === 'all') return books;
     return books.filter(b => b.category === selectedCategory);
@@ -172,82 +169,44 @@ function App() {
     reader.readAsText(file);
   };
 
-  if (syncStatus === 'loading') return <p role="status" className="p-4">Loading library…</p>;
+  if (syncStatus === 'loading') return <p role="status" className="p-4">Loading collection…</p>;
   if (syncStatus === 'error' || syncStatus === 'conflict') {
     return <div role="alert" className="alert alert-danger m-4">
-      {syncStatus === 'conflict' ? 'Another tab changed the library. Your change was not saved.' : 'Could not confirm the database operation. Reload to verify the library.'}
+      {syncStatus === 'conflict' ? 'Another tab changed the collection. Your change was not saved.' : 'Could not confirm the database operation. Reload to verify the collection.'}
       <button className="btn btn-outline-danger ms-3" onClick={() => window.location.reload()}>Reload</button>
     </div>;
   }
 
   return (
-    <div className="app-container container-fluid px-md-4 py-4" inert={syncStatus === 'saving'}>
-      {/* Header Area */}
-      <header className="navbar border rounded shadow-sm p-3 mb-4 d-flex justify-content-between align-items-center bg-light">
-        <div className="d-flex align-items-center gap-3">
-          <div className="text-primary">
-            <BookOpen size={28} />
-          </div>
-          <div>
-            <h1 className="h4 m-0 fw-bold">Biblios</h1>
-            <p className="small text-muted m-0 text-uppercase" style={{ fontSize: '0.6rem', letterSpacing: '0.1em' }}>Library Tracker</p>
-          </div>
-          {syncStatus !== 'synced' && (
-            <div className={`sync-status-badge sync-${syncStatus} ms-2`}>
-              <div className="sync-dot"></div>
-              <span style={{ fontSize: '0.7rem', fontWeight: 600 }}>
-                SAVING...
-              </span>
-            </div>
-          )}
+    <div aria-busy={syncStatus === 'saving'} className="app-container container-fluid px-md-4 py-2 py-md-3" inert={syncStatus === 'saving'}>
+      {syncStatus === 'saving' && <span role="status" className="position-fixed bottom-0 end-0 p-2 bg-body">Saving…</span>}
+      <header className="canon-header">
+        <div className="canon-brand">
+          <BookOpen size={32} strokeWidth={1.4} />
+          <div><h1>Biblios</h1><p>World Literary Canon</p></div>
         </div>
-
+        <dl className="canon-metrics" aria-label="Full collection">
+          {Object.entries(summary).map(([label, count]) => (
+            <div key={label}><dt>{label}</dt><dd>{count.toLocaleString('en-US')}</dd></div>
+          ))}
+        </dl>
         <div className="d-flex align-items-center gap-2">
-          <button className="btn btn-sm btn-primary d-flex align-items-center gap-2" onClick={() => { setEditingBook(null); setIsModalOpen(true); }}>
-            <Plus size={14} />
-            <span>Add Book</span>
+          <button className="btn canon-add" onClick={() => { setEditingBook(null); setIsModalOpen(true); }}>
+            <Plus size={16}/> Add work
           </button>
-
-          <label className="btn btn-sm btn-outline-secondary d-flex align-items-center gap-2 m-0 cursor-pointer">
-            <Upload size={14} />
-            <span className="d-none d-md-inline">Import</span>
-            <input type="file" accept=".csv" className="file-import-input" onChange={handleImportCSV} />
-          </label>
-
-          <button className="btn btn-sm btn-outline-secondary d-flex align-items-center gap-2" onClick={() => handleExportCSV(books, 'data.csv')}>
-            <Download size={14} />
-            <span className="d-none d-md-inline">Backup</span>
-          </button>
-
-          <button 
-            className="btn btn-sm text-secondary border-0 p-1"
-            style={{ width: '32px', height: '32px' }}
-            onClick={() => setTheme(t => t === 'dark' ? 'light' : 'dark')}
-          >
-            {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
-          </button>
+          <CatalogTools theme={theme} toggleTheme={() => setTheme(t => t === 'dark' ? 'light' : 'dark')}
+            onImport={handleImportCSV} onExport={() => handleExportCSV(books, 'biblios_catalog.csv')}
+            onMappings={() => setActiveTab('mappings')}/>
         </div>
       </header>
-
-      {/* Navigation Pills */}
-      {/* Navigation Pills & Global Category Selector */}
-      <div className="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4 bg-light p-2 rounded border shadow-sm">
-        <ul className="nav nav-pills gap-2 border-0 bg-transparent p-0 m-0">
-          {['list', 'dashboard', 'map', 'mappings'].map(tab => (
-            <li key={tab} className="nav-item">
-              <button 
-                className={`nav-link text-uppercase fw-bold px-3 py-2 ${activeTab === tab ? 'active' : 'text-muted'}`}
-                style={{ fontSize: '0.75rem', letterSpacing: '0.05em' }}
-                onClick={() => {
-                  setActiveTab(tab);
-                }}
-              >
-                {tab === 'list' ? 'Library' : tab === 'map' ? 'Atlas' : tab === 'dashboard' ? 'Dashboard' : 'Atlas Editor'}
-              </button>
-            </li>
+      <nav className="canon-nav" aria-label="Main">
+        <div className="canon-tabs">
+          {Object.entries({list: 'Collection', dashboard: 'Overview', map: 'Atlas'}).map(([tab, label]) => (
+            <button key={tab} aria-current={activeTab === tab ? 'page' : undefined}
+              onClick={() => setActiveTab(tab)}>{label}</button>
           ))}
-        </ul>
-
+        </div>
+        {activeTab === 'mappings' ? <strong>Settings · Atlas Editor</strong> : (
         <div className="d-flex align-items-center gap-2 px-2">
           <label htmlFor="global-category-filter" className="small fw-bold text-muted text-uppercase mb-0 text-nowrap" style={{ fontSize: '0.75rem', letterSpacing: '0.05em' }}>
             Category:
@@ -265,7 +224,8 @@ function App() {
             ))}
           </select>
         </div>
-      </div>
+        )}
+      </nav>
 
       {/* Main Content Area */}
       <main className="animate-fade">
@@ -277,20 +237,20 @@ function App() {
             <p className="mb-0 small fw-medium text-uppercase tracking-wider">Loading Panel...</p>
           </div>
         }>
-          {books.length === 0 ? (
+          {books.length === 0 && activeTab !== 'mappings' ? (
             <div className="card shadow-sm p-5 text-center border-0">
               <div className="mb-3 text-muted opacity-25">
                 <BookOpen size={64} />
               </div>
-              <h2 className="h4 fw-bold">Library is Empty</h2>
+              <h2 className="h4 fw-bold">Collection is empty</h2>
               <p className="text-muted mx-auto mb-4" style={{ maxWidth: '400px' }}>
-                Your collection is currently empty. Import a CSV file or add a book.
+                Add a work or import a catalog from Settings.
               </p>
             </div>
           ) : (
             <div>
-              {activeTab === 'dashboard' && <Dashboard books={filteredBooks} onOpenStatsReport={handleOpenStatsModal} />}
-              {activeTab === 'list' && (
+              {activeTab === 'dashboard' && <Dashboard category={selectedCategory} onCategoryChange={setSelectedCategory} books={filteredBooks} onOpenStatsReport={handleOpenStatsModal} />}
+              <div hidden={activeTab !== 'list'}>
                 <BookTable 
                   books={filteredBooks} 
                   onToggleRead={handleToggleRead}
@@ -310,8 +270,8 @@ function App() {
                   onShowToast={showToast}
                   onOpenStatsReport={handleOpenStatsModal}
                 />
-              )}
-              {activeTab === 'map' && <MapView books={filteredBooks} onToggleRead={handleToggleRead} onExportFilteredCSV={handleExportCSV} />}
+              </div>
+              {activeTab === 'map' && <MapView key={selectedCategory} books={filteredBooks} onToggleRead={handleToggleRead} onExportFilteredCSV={handleExportCSV} />}
               {activeTab === 'mappings' && (
                 <MappingsEditor 
                   onSyncSuccess={() => showToast("Region mappings saved and synced successfully!", "success")}

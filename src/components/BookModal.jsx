@@ -396,7 +396,7 @@ export default function BookModal({ book, onSave, onClose, books = [], authors =
                       <span>⚠️ Duplicate Books Detected</span>
                     </h6>
                     <p className="small mb-2 text-muted">
-                      We found {duplicateWarning.duplicates.length} possible duplicate book(s) (either already in your library or duplicated within the batch):
+                      We found {duplicateWarning.duplicates.length} possible duplicate book(s) (either already in the collection or duplicated within the batch):
                     </p>
                     <div className="table-responsive bg-body border rounded mb-2" style={{ maxHeight: '180px' }}>
                       <table className="table table-sm table-hover mb-0 align-middle" style={{ fontSize: '0.85rem' }}>

@@ -28,7 +28,7 @@ export const exportPDFReport = (books) => {
     doc.setFont('Helvetica', 'normal');
     doc.setFontSize(8);
     doc.setTextColor(100, 116, 139); // Slate-500
-    doc.text('BIBLIOS - PERSONAL LIBRARY REPORT', margin, 7);
+    doc.text('BIBLIOS - WORLD LITERARY CANON', margin, 7);
     doc.text(`Page ${pageNumber}`, pageWidth - margin, 7, { align: 'right' });
     doc.setDrawColor(226, 232, 240); // slate-200
     doc.setLineWidth(0.2);
@@ -99,7 +99,7 @@ export const exportPDFReport = (books) => {
   doc.setFont('Helvetica', 'bold');
   doc.setFontSize(16);
   doc.setTextColor(15, 23, 42); // Slate-900
-  doc.text('Library Report', margin, y);
+  doc.text('Collection Report', margin, y);
   y += 5;
 
   doc.setFont('Helvetica', 'normal');
@@ -283,5 +283,5 @@ export const exportPDFReport = (books) => {
     y += 2.5; // Spacing after continent block
   });
 
-  doc.save('biblios_library_report.pdf');
+  doc.save('biblios_collection_report.pdf');
 };

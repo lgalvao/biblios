@@ -49,17 +49,13 @@ describe('Dashboard Component tests', () => {
   it('renders basic KPI cards correctly', () => {
     render(<Dashboard books={mockBooks} />);
 
-    // Total Books KPI card
-    const totalBooksCard = screen.getByText('Total Books').closest('.card');
-    expect(totalBooksCard).toHaveTextContent('2');
-
-    // Read Books KPI card
-    const readBooksCard = screen.getByText('Read Books').closest('.card');
-    expect(readBooksCard).toHaveTextContent('1 (50%)');
-
-    // Pages Read KPI card
-    const pagesReadCard = screen.getByText('Pages Read').closest('.card');
-    expect(pagesReadCard).toHaveTextContent('100 / 300');
+    expect(screen.getByText('Works').closest('.card')).toHaveTextContent('2');
+    expect(screen.getByText('Authors', { selector: 'p' }).closest('.card')).toHaveTextContent('2');
+    const history = screen.getByText('My reading history');
+    expect(history.closest('details').open).toBe(false);
+    fireEvent.click(history);
+    expect(history.closest('details')).toHaveTextContent('1 work read (50%)');
+    expect(history.closest('details')).toHaveTextContent('100 / 300');
   });
 
   it('renders all breakdown tables including Tags', () => {

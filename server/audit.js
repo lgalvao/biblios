@@ -17,6 +17,8 @@ try {
   const groups = new Map()
   const invalid = []
   const missingGeo = []
+  const damaged = []
+  const longDescriptions = []
   let empty = 0
   let generic = 0
   for (const book of books) {
@@ -24,6 +26,8 @@ try {
         (book.pages !== '' && (!Number.isSafeInteger(book.pages) || book.pages < 1))) invalid.push(book.id)
     if (!book.region || !book.continent) missingGeo.push(book.id)
     if (!book.description.trim()) empty++
+    if (book.description.includes('\uFFFD')) damaged.push(book.id)
+    if (book.description.length > 4000) longDescriptions.push(book.id)
     if (/^A book from .+\.$/i.test(book.description.trim())) generic++
     const geo = getGeoInfo(book.country)
     if (geo.region !== book.region || geo.continent !== book.continent || !getCountryCode(book.country)) {
@@ -35,6 +39,8 @@ try {
   }
   console.log(`${books.length} obras, ${books.filter(b => b.read).length} lidas. Integridade SQLite OK.`)
   console.log(`Descrições vazias: ${empty}. Genéricas: ${generic}.`)
+  console.log('Descrições com caracteres corrompidos (IDs)', damaged)
+  console.log('Descrições acima de 4.000 caracteres (IDs)', longDescriptions)
   console.log('Geografia incompleta (IDs)', missingGeo)
   console.log('Divergências com o Atlas', [...atlasIssues])
   console.log('Idioma ausente ou indeterminado (IDs)', books.filter(b => !b.originalLanguage.trim() ||

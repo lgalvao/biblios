@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
-import { Search, Edit2, Trash2, ChevronUp, ChevronDown, ArrowUpDown, X, Download, FileText, Calendar, Copy } from 'lucide-react';
+import { Search, Edit2, Trash2, ChevronUp, ChevronDown, X, Download, FileText, Calendar, Copy } from 'lucide-react';
 import { escapeCSVField } from '../utils/catalogCsv';
 import { formatMDExport, normalizeForSearch, sortBooks } from '../utils/dataUtils';
 import { exportPDFReport } from '../utils/pdfGenerator';
@@ -23,6 +23,7 @@ export default function BookTable({
   onShowToast,
   onOpenStatsReport
 }) {
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [filterRead, setFilterRead] = useState('all');
   const [filterContinent, setFilterContinent] = useState('all');
   const [filterRegion, setFilterRegion] = useState('all');
@@ -83,8 +84,8 @@ export default function BookTable({
   };
 
   const filteredBooks = useMemo(() => {
+    const s = normalizeForSearch(search);
     return books.filter(b => {
-      const s = normalizeForSearch(search);
       const matchesSearch = !s || (
         normalizeForSearch(b.title).includes(s) || 
         normalizeForSearch(b.author).includes(s) || 
@@ -247,33 +248,42 @@ export default function BookTable({
   const languages = useMemo(() => [...new Set(books.map(b => b.originalLanguage))].filter(Boolean).sort((a, b) => a.localeCompare(b)), [books]);
   const tags = useMemo(() => [...new Set(books.flatMap(b => b.tags || []))].filter(Boolean).sort(), [books]);
 
-  const renderSortIcon = (col) => {
-    if (sortColumn !== col) return <ArrowUpDown size={12} className="ms-1 opacity-50" />;
-    return sortDirection === 'asc' ? <ChevronUp size={12} className="ms-1" /> : <ChevronDown size={12} className="ms-1" />;
+  const sortHeader = (column, label, visibility = '') => {
+    const active = sortColumn === column;
+    const ascending = sortDirection === 'asc';
+    const Icon = active && !ascending ? ChevronDown : ChevronUp;
+    return (
+      <th scope="col" className={visibility}
+        aria-sort={active ? (ascending ? 'ascending' : 'descending') : undefined}>
+        <button type="button" className="column-sort" onClick={() => handleSort(column)}>
+          {label}<Icon size={12} aria-hidden="true" />
+        </button>
+      </th>
+    );
   };
 
   return (
     <div className="card shadow-sm border-0 rounded-3 overflow-hidden">
       
       {/* Controls */}
-      <div className="card-header bg-white border-bottom p-3">
+      <div className="card-header bg-white border-bottom p-3 library-controls">
         {/* Row 1: Search and Actions */}
-        <div className="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
+        <div className="library-toolbar">
           {/* Search and switch group */}
-          <div className="d-flex align-items-center gap-3 flex-wrap">
-            <div className="input-group input-group-sm" style={{ minWidth: '240px', maxWidth: '320px' }}>
+          <div className="library-search">
+            <div className="input-group input-group-sm">
               <span className="input-group-text bg-light border-end-0 text-muted">
                 <Search size={14} />
               </span>
               <input 
                 type="text" 
                 className="form-control border-start-0 bg-light" 
-                placeholder="Search library..." 
+                aria-label="Search collection" placeholder="Search collection..."
                 value={search}
                 onChange={(e) => onSearchChange(e.target.value)}
               />
               {search && (
-                <button className="btn btn-outline-secondary border-start-0 bg-light" onClick={() => onSearchChange('')}>
+                <button aria-label="Clear search" className="btn btn-outline-secondary border-start-0 bg-light" onClick={() => onSearchChange('')}>
                   <X size={14} />
                 </button>
               )}
@@ -298,23 +308,26 @@ export default function BookTable({
             </div>
           </div>
 
-          {/* Export button and count badge */}
-          <div className="d-flex align-items-center gap-2">
+          <div className="library-tools">
+            <button className="btn btn-sm btn-outline-secondary" aria-expanded={filtersOpen}
+              aria-controls="library-filters" onClick={() => setFiltersOpen(!filtersOpen)}>
+              Filters {filtersOpen ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+            </button>
             <div className="position-relative" ref={dropdownRef}>
               <button 
                 className="btn btn-sm btn-outline-secondary d-flex align-items-center gap-1.5"
                 onClick={() => setShowExportDropdown(!showExportDropdown)}
-                title="Export"
+                aria-expanded={showExportDropdown} title="Export"
               >
                 <Download size={14} />
                 <span>Export</span>
               </button>
               {showExportDropdown && (
-                <ul className="dropdown-menu show position-absolute end-0 mt-1 shadow-sm" style={{ zIndex: 1000, minWidth: '120px' }}>
+                <ul className="dropdown-menu show position-absolute library-export mt-1 shadow-sm" style={{ zIndex: 1000, minWidth: '120px' }}>
                   <li>
                     <button className="dropdown-item d-flex align-items-center gap-2" onClick={exportCSV}>
                       <FileText size={14} className="text-secondary" />
-                      <span>CSV</span>
+                      <span>CSV</span> <small className="text-muted">4 columns</small>
                     </button>
                   </li>
                   <li>
@@ -351,102 +364,100 @@ export default function BookTable({
                 </ul>
               )}
             </div>
-            <span className="badge bg-primary px-2.5 py-1.5" style={{ fontSize: '0.75rem', fontWeight: 600 }}>
-              {filteredBooks.length} Books
+            <span role="status" className="text-muted text-nowrap" style={{ fontSize: '0.75rem', fontWeight: 600 }}>
+              {filteredBooks.length} {filteredBooks.length === 1 ? 'work' : 'works'}
             </span>
           </div>
         </div>
 
-        {/* Row 2: Grid of Filter Select Dropdowns */}
-        <div className="row g-2">
-          {/* Status Select */}
-          <div className="col-6 col-md-3 col-lg">
-            <select className="form-select form-select-sm bg-light" value={filterRead} onChange={(e) => setFilterRead(e.target.value)}>
-              <option value="all">Reading</option>
-              <option value="read">Read</option>
-              <option value="unread">Unread</option>
-              <option value="progress">In progress</option>
-            </select>
-          </div>
-
-
-
-          {/* Tag Select */}
-          <div className="col-6 col-md-3 col-lg">
-            <select className="form-select form-select-sm bg-light" value={filterTag} onChange={(e) => setFilterTag(e.target.value)}>
-              <option value="all">All Tags</option>
-              {tags.map(t => <option key={t} value={t}>{t}</option>)}
-            </select>
-          </div>
-
-          {/* Continent Select */}
-          <div className="col-6 col-md-3 col-lg">
-            <select className="form-select form-select-sm bg-light" value={filterContinent} onChange={(e) => setFilterContinent(e.target.value)}>
-              <option value="all">All Continents</option>
-              {continents.map(c => <option key={c} value={c}>{c}</option>)}
-            </select>
-          </div>
-
-          {/* Region Select */}
-          <div className="col-6 col-md-3 col-lg">
-            <select className="form-select form-select-sm bg-light" value={filterRegion} onChange={(e) => setFilterRegion(e.target.value)}>
-              <option value="all">All Regions</option>
-              {regions.map(r => <option key={r} value={r}>{r}</option>)}
-            </select>
-          </div>
-
-          {/* Language Select */}
-          <div className="col-6 col-md-3 col-lg">
-            <select 
-              className="form-select form-select-sm bg-light" 
-              value={selectedLanguage || 'all'} 
-              onChange={(e) => onLanguageFilterChange(e.target.value === 'all' ? '' : e.target.value)}
-            >
-              <option value="all">All Languages</option>
-              {languages.map(l => <option key={l} value={l}>{l}</option>)}
-            </select>
-          </div>
-
-          {/* Pages Range Filter */}
-          <div className="col-12 col-md-6 col-lg-3">
-            <div className="input-group input-group-sm">
-              <select className="form-select form-select-sm bg-light border-end-0" value={filterPagesDir} onChange={(e) => setFilterPagesDir(e.target.value)}>
-                <option value="all">Any Pages</option>
-                <option value="under">Shorter than</option>
-                <option value="over">Longer than</option>
-                <option value="between">Between</option>
+        <div id="library-filters" hidden={!filtersOpen}>
+          <div className="row g-2 mt-2">
+            <div className="col-6 col-md-3 col-lg">
+              <select className="form-select form-select-sm bg-light" aria-label="Reading status"
+                value={filterRead} onChange={e => setFilterRead(e.target.value)}>
+                <option value="all">Any reading status</option>
+                <option value="unread">Unread</option>
+                <option value="progress">In progress</option>
+                <option value="read">Read</option>
               </select>
-              {filterPagesDir === 'between' ? (
-                <>
-                  <input 
-                    type="number" 
-                    className="form-control form-control-sm bg-light" 
-                    placeholder="Min"
-                    style={{ maxWidth: '60px' }}
-                    value={filterPagesVal} 
-                    onChange={(e) => setFilterPagesVal(e.target.value)} 
-                  />
-                  <input 
-                    type="number" 
-                    className="form-control form-control-sm bg-light border-start-0" 
-                    placeholder="Max"
-                    style={{ maxWidth: '60px' }}
-                    value={filterPagesValMax} 
-                    onChange={(e) => setFilterPagesValMax(e.target.value)} 
-                  />
-                </>
-              ) : (
-                filterPagesDir !== 'all' && (
-                  <input 
-                    type="number" 
-                    className="form-control form-control-sm bg-light" 
-                    placeholder="Pages"
-                    style={{ maxWidth: '75px' }}
-                    value={filterPagesVal} 
-                    onChange={(e) => setFilterPagesVal(e.target.value)} 
-                  />
-                )
-              )}
+            </div>
+            {/* Tag Select */}
+            <div className="col-6 col-md-3 col-lg">
+              <select className="form-select form-select-sm bg-light" aria-label="Tag" value={filterTag} onChange={(e) => setFilterTag(e.target.value)}>
+                <option value="all">All Tags</option>
+                {tags.map(t => <option key={t} value={t}>{t}</option>)}
+              </select>
+            </div>
+
+            {/* Continent Select */}
+            <div className="col-6 col-md-3 col-lg">
+              <select className="form-select form-select-sm bg-light" aria-label="Continent" value={filterContinent} onChange={(e) => setFilterContinent(e.target.value)}>
+                <option value="all">All Continents</option>
+                {continents.map(c => <option key={c} value={c}>{c}</option>)}
+              </select>
+            </div>
+
+            {/* Region Select */}
+            <div className="col-6 col-md-3 col-lg">
+              <select className="form-select form-select-sm bg-light" aria-label="Region" value={filterRegion} onChange={(e) => setFilterRegion(e.target.value)}>
+                <option value="all">All Regions</option>
+                {regions.map(r => <option key={r} value={r}>{r}</option>)}
+              </select>
+            </div>
+
+            {/* Language Select */}
+            <div className="col-6 col-md-3 col-lg">
+              <select
+                className="form-select form-select-sm bg-light"
+                aria-label="Language" value={selectedLanguage || 'all'}
+                onChange={(e) => onLanguageFilterChange(e.target.value === 'all' ? '' : e.target.value)}
+              >
+                <option value="all">All Languages</option>
+                {languages.map(l => <option key={l} value={l}>{l}</option>)}
+              </select>
+            </div>
+
+            {/* Pages Range Filter */}
+            <div className="col-12 col-md-6 col-lg-3">
+              <div className="input-group input-group-sm">
+                <select className="form-select form-select-sm bg-light border-end-0" aria-label="Page range" value={filterPagesDir} onChange={(e) => setFilterPagesDir(e.target.value)}>
+                  <option value="all">Any Pages</option>
+                  <option value="under">Shorter than</option>
+                  <option value="over">Longer than</option>
+                  <option value="between">Between</option>
+                </select>
+                {filterPagesDir === 'between' ? (
+                  <>
+                    <input
+                      type="number"
+                      className="form-control form-control-sm bg-light"
+                      placeholder="Min"
+                      style={{ maxWidth: '60px' }}
+                      value={filterPagesVal}
+                      onChange={(e) => setFilterPagesVal(e.target.value)}
+                    />
+                    <input
+                      type="number"
+                      className="form-control form-control-sm bg-light border-start-0"
+                      placeholder="Max"
+                      style={{ maxWidth: '60px' }}
+                      value={filterPagesValMax}
+                      onChange={(e) => setFilterPagesValMax(e.target.value)}
+                    />
+                  </>
+                ) : (
+                  filterPagesDir !== 'all' && (
+                    <input
+                      type="number"
+                      className="form-control form-control-sm bg-light"
+                      placeholder="Pages"
+                      style={{ maxWidth: '75px' }}
+                      value={filterPagesVal}
+                      onChange={(e) => setFilterPagesVal(e.target.value)}
+                    />
+                  )
+                )}
+              </div>
             </div>
           </div>
         </div>
@@ -457,7 +468,7 @@ export default function BookTable({
           <select 
             className="form-select form-select-sm bg-light py-1" 
             style={{ fontSize: '0.75rem', width: 'auto', border: '1px solid var(--bs-border-color)' }}
-            value={sortColumn} 
+            aria-label="Sort by" value={sortColumn}
             onChange={(e) => setSortColumn(e.target.value)}
           >
             <option value="title">Title</option>
@@ -480,10 +491,15 @@ export default function BookTable({
         </div>
 
         {/* Active Filters Bar */}
-        {(selectedCountry || selectedLanguage || selectedAuthor || filterRead !== 'all' || filterContinent !== 'all' || filterRegion !== 'all' || filterTag !== 'all' || (filterPagesDir !== 'all' && (filterPagesVal || filterPagesValMax))) && (
+        {(filterRead !== 'all' || selectedCountry || selectedLanguage || selectedAuthor || filterContinent !== 'all' || filterRegion !== 'all' || filterTag !== 'all' || (filterPagesDir !== 'all' && (filterPagesVal || filterPagesValMax))) && (
           <div className="d-flex flex-wrap gap-2 mt-3 animate-fade align-items-center">
             <span className="small text-muted fw-bold text-uppercase d-flex align-items-center me-1" style={{ fontSize: '0.6rem', letterSpacing: '0.05em' }}>Active Filters:</span>
             
+            {filterRead !== 'all' && (
+              <button className="btn btn-sm btn-outline-secondary" onClick={() => setFilterRead('all')}>
+                {filterRead === 'progress' ? 'In progress' : filterRead === 'read' ? 'Read' : 'Unread'} <X size={14}/>
+              </button>
+            )}
             {selectedCountry && (
               <span className="badge border border-primary text-primary d-flex align-items-center gap-2 py-2 px-3">
                 COUNTRY: <CountryFlag countryName={selectedCountry} /> {selectedCountry}
@@ -505,11 +521,15 @@ export default function BookTable({
               </span>
             )}
 
-            {filterRead !== 'all' && (
-              <span className="badge border border-success text-success d-flex align-items-center gap-2 py-2 px-3">
-                STATUS: {filterRead === 'progress' ? 'IN PROGRESS' : filterRead.toUpperCase()}
-                <X size={14} className="cursor-pointer text-danger" onClick={() => setFilterRead('all')} />
-              </span>
+            {filterContinent !== 'all' && (
+              <button className="btn btn-sm btn-outline-secondary" onClick={() => setFilterContinent('all')}>
+                {filterContinent} <X size={14} />
+              </button>
+            )}
+            {filterRegion !== 'all' && (
+              <button className="btn btn-sm btn-outline-secondary" onClick={() => setFilterRegion('all')}>
+                {filterRegion} <X size={14} />
+              </button>
             )}
 
             {selectedCategory !== 'all' && (
@@ -564,32 +584,18 @@ export default function BookTable({
 
       {/* Table */}
       <div className="table-responsive" style={{ maxHeight: 'calc(100vh - 280px)', minHeight: '400px', overflowY: 'auto' }}>
-        <table className="table table-hover align-middle mb-0" style={{ fontSize: '0.85rem' }}>
+        <table className="collection-table table table-hover align-middle mb-0" style={{ fontSize: '0.85rem' }}>
           <thead className="table-light sticky-top" style={{ zIndex: 10 }}>
             <tr>
-              <th className="ps-3" style={{ width: '40px' }}></th>
-              <th className="cursor-pointer py-3" onClick={() => handleSort('title')}>
-                TITLE {renderSortIcon('title')}
-              </th>
-              <th className="cursor-pointer py-3" onClick={() => handleSort('author')}>
-                AUTHOR {renderSortIcon('author')}
-              </th>
-              <th className="cursor-pointer py-3 d-none d-lg-table-cell" onClick={() => handleSort('year')}>
-                YEAR {renderSortIcon('year')}
-              </th>
-              <th className="cursor-pointer py-3 d-none d-md-table-cell" onClick={() => handleSort('country')}>
-                COUNTRY {renderSortIcon('country')}
-              </th>
-              <th className="cursor-pointer py-3 d-none d-md-table-cell" onClick={() => handleSort('originalLanguage')}>
-                LANGUAGE {renderSortIcon('originalLanguage')}
-              </th>
-              <th className="cursor-pointer py-3 d-none d-md-table-cell" onClick={() => handleSort('category')}>
-                CAT {renderSortIcon('category')}
-              </th>
-              <th className="cursor-pointer py-3 d-none d-lg-table-cell" onClick={() => handleSort('pages')}>
-                PAGES {renderSortIcon('pages')}
-              </th>
-              <th className="text-end pe-3 py-3">ACTIONS</th>
+              <th scope="col" className="ps-3" aria-label="Read" />
+              {sortHeader('title', 'Title')}
+              {sortHeader('author', 'Author')}
+              {sortHeader('year', 'Year', 'd-none d-lg-table-cell')}
+              {sortHeader('country', 'Country', 'd-none d-md-table-cell')}
+              {sortHeader('originalLanguage', 'Language', 'd-none d-md-table-cell')}
+              {sortHeader('category', 'Cat.', 'd-none d-md-table-cell')}
+              {sortHeader('pages', 'Pages', 'd-none d-lg-table-cell')}
+              <th scope="col" className="text-end pe-3">Actions</th>
             </tr>
           </thead>
           <tbody>
@@ -604,13 +610,15 @@ export default function BookTable({
                     <input 
                       type="checkbox" 
                       className="form-check-input cursor-pointer" 
-                      checked={b.read} 
+                      aria-label={`Mark ${b.title} as read`} checked={b.read}
                       onChange={() => onToggleRead(b.id)} 
                     />
                   </td>
-                  <td className="fw-bold">
+                  <td>
                     <div className="d-block">
-                      <span>{b.title}</span>
+                      <button className="book-details-toggle" aria-expanded={expandedBookId === b.id}>
+                        {b.title}{expandedBookId === b.id ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
+                      </button>
                       {b.startedOn && !b.read && <span className="badge text-bg-info ms-2">In progress</span>}
                     </div>
                     {b.tags && b.tags.length > 0 && (
@@ -640,7 +648,7 @@ export default function BookTable({
                           <CountryFlag countryName={b.country} /> {b.country}
                         </span>
                       </div>
-                      <div className="d-flex align-items-center gap-3 text-secondary opacity-75">
+                      <div className="d-flex flex-wrap align-items-center gap-2 text-secondary opacity-75">
                         <span className="d-inline-flex align-items-center gap-1">
                           <FileText size={11} className="opacity-50" />
                           <span>{b.pages} {b.category && `(${b.category})`}</span>
@@ -709,9 +717,9 @@ export default function BookTable({
                         className="btn btn-outline-secondary border-0" 
                         style={{ padding: '0.4rem' }} 
                         onClick={() => onEditBook(b)}
-                        title="Edit"
+                        aria-label={`Edit ${b.title}`} title="Edit"
                       >
-                        <Edit2 size={14} />
+                        <Edit2 size={14} aria-hidden="true" />
                       </button>
                       <button 
                         className={`btn border-0 transition-all ${deletingId === b.id ? 'btn-danger text-white px-2 fw-bold' : 'btn-outline-secondary text-danger'}`} 
@@ -726,7 +734,7 @@ export default function BookTable({
                 </tr>
                  {expandedBookId === b.id && (
                   <tr key={`${b.id}-expanded`} className="animate-fade">
-                    <td colSpan={8} className="p-0 border-0">
+                    <td colSpan={9} className="p-0 border-0">
                       <div className="p-4 border-bottom" style={{ background: 'var(--bs-tertiary-bg)' }}>
                         <div className="row g-4">
                           <div className="col-12 col-md-8">
@@ -769,7 +777,7 @@ export default function BookTable({
               </React.Fragment>
             ))}
              <tr ref={sentinelRef}>
-              <td colSpan={8} className="text-center p-2 text-muted small border-0">
+              <td colSpan={9} className="text-center p-2 text-muted small border-0">
                 {visibleCount < sortedBooks.length ? 'Loading more...' : ''}
               </td>
             </tr>

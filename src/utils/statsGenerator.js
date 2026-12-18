@@ -1,3 +1,4 @@
+import { collectionCountry } from './collection.js'
 import { jsPDF } from 'jspdf';
 import { normalizeToASCII, parseYear } from './dataUtils';
 
@@ -68,7 +69,7 @@ export const calculateStats = (books) => {
     contagemContinente[cont] = (contagemContinente[cont] || 0) + 1;
 
     // País
-    const pais = b.country ? b.country.trim() : 'Unknown Country';
+    const pais = collectionCountry(b.country) || 'Unknown Country';
     contagemPais[pais] = (contagemPais[pais] || 0) + 1;
 
     // Idioma Original
@@ -130,7 +131,7 @@ export const generateStatsMarkdown = (books, stats) => {
   const s = stats || calculateStats(books);
   if (!s) return '';
 
-  let md = `# Library Statistics Report\n\n`;
+  let md = `# World Literary Canon · Collection Statistics\n\n`;
   md += `**Total Books**: ${s.totalBooks}\n\n`;
 
   md += `## Books by Continent\n`;
@@ -219,7 +220,7 @@ export const exportStatsPDF = (books, stats) => {
     doc.setFont('Helvetica', 'normal');
     doc.setFontSize(8);
     doc.setTextColor(100, 116, 139); // Slate-500
-    doc.text('BIBLIOS - LIBRARY STATISTICS REPORT', margin, 10);
+    doc.text('BIBLIOS - WORLD LITERARY CANON - STATISTICS', margin, 10);
     doc.text(`Page ${pageNumber}`, pageWidth - margin, 10, { align: 'right' });
     doc.setDrawColor(226, 232, 240); // Slate-200
     doc.setLineWidth(0.2);
@@ -312,5 +313,5 @@ export const exportStatsPDF = (books, stats) => {
   renderSection('Books by Country', s.byCountry);
   renderSection('Books by Author (Only if the author has more than one)', s.byAuthor, 'No author with more than one book registered');
 
-  doc.save('library_statistics_report.pdf');
+  doc.save('collection_statistics_report.pdf');
 };

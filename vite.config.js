@@ -8,7 +8,16 @@ export default defineConfig({
     configureServer: installApi,
     configurePreviewServer: installApi
   }],
-  server: { host: 'localhost', port: 3000, cors: false },
+  server: {
+    host: 'localhost', port: 3000, cors: false,
+    fs: {
+      // Supplying deny replaces Vite's defaults. Keep its credential rules too.
+      deny: [
+        '.env', '.env.*', '*.{crt,pem,key,p12,pfx,cer,der}', '.npmrc', '.yarnrc.yml', '**/.git/**',
+        '*.csv', '*.{db,sqlite,sqlite3}', '*.{db,sqlite,sqlite3}-{wal,shm,journal}'
+      ]
+    }
+  },
   preview: { host: 'localhost', cors: false },
   build: {
     chunkSizeWarningLimit: 1000,

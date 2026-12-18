@@ -1,6 +1,6 @@
 # Biblios · plano de melhorias e retomada
 
-Ponto de controle de 17/12/2026, após a integração de `origin/main` em `12aff25` e a conciliação local. O objetivo imediato é preservar a curadoria e elevar a qualidade dos dados e do código. Manter as datas implementadas. Adiar a investigação das datas restantes e novas funcionalidades.
+Ponto de controle de 18/12/2026, após a integração de `origin/main` em `12aff25` e a conciliação local. O objetivo imediato é preservar a curadoria e elevar a qualidade dos dados e do código. Manter as datas implementadas. Adiar a investigação das datas restantes e novas funcionalidades.
 
 ## Como retomar em uma sessão nova
 
@@ -8,11 +8,25 @@ Ponto de controle de 17/12/2026, após a integração de `origin/main` em `12aff
 2. A fonte de verdade é o SQLite privado em `~/.biblios/biblios.db`, salvo caminho explícito em `BIBLIOS_DB`. Rodar `npm run db:audit`. Comparar com o quadro abaixo. Havendo diferenças, verificar caminho, revisão e edições posteriores antes de agir.
 3. Em outra máquina, transferir o backup privado mais recente, executar `npm run db:restore -- "/caminho/backup.db"` e auditar. O Git não contém um catálogo inicial. `npm run db:init` cria uma biblioteca vazia. Não importar CSV para recuperar o banco.
 4. Usar `npm run dev` e abrir localhost:3000. Recarregar abas antigas após atualizações em lote. Para qualquer experimento, trabalhar em cópia descartável com caminho absoluto fora do projeto.
-5. Começar pela redundância do backup e pela revisão dos caracteres corrompidos. Para descrições, usar a fila **final**. Recalcular contagens após cada lote.
+5. Biblios — World Literary Canon. Priorizar igualmente a exploração do cânone e a manutenção das fichas. Leituras são uma dimensão pessoal secundária. Manter validações locais e melhorias internas. Adiar descrições e datas. Não enviar textos extensos ao contexto.
+
+## Experiência de uso
+
+As duas tarefas principais têm o mesmo peso. Avaliar mudanças nos dois percursos antes de considerar a tela pronta.
+
+- **Escolher a próxima leitura.** Ver os não lidos, refinar por região, idioma ou extensão e consultar os detalhes de uma obra sem perder o contexto.
+- **Manter a biblioteca.** Cadastrar, localizar pelo título ou autor e corrigir uma ficha com acesso direto à edição.
+- [x] Collection concentra pesquisa, consulta, cadastro e edição. Filtros de leitura em Filters. Estado da lista preservado ao alternar as abas. O cabeçalho mostra o acervo completo e o seletor de categoria é compartilhado.
+- [x] Tabela responsiva com títulos em peso regular, edição por ícone e cabeçalhos ordenáveis pelo teclado. Validada de 320 a 1.366 pixels.
+- [x] Overview mostra categorias, distribuição geográfica e histórica e tabelas de autores e idiomas. Histórico pessoal recolhido ao final. Atlas permite filtrar continente, região e país e exportar a busca local. Settings agrupa o editor geográfico, CSV, tema e comandos de manutenção.
+- [ ] Considerar Timeline como perspectiva futura depois de estabilizar as três áreas principais.
+- [ ] Revisar o cadastro individual e em lote, agrupar os campos opcionais e preservar rascunhos quando houver falha.
+- [ ] Dar contexto à busca sem resultados e testar a continuidade dos filtros ao alternar entre categorias e telas.
+- [ ] Rever teclado, foco, contraste e tamanho dos alvos de toque nas telas de cadastro e edição.
 
 ## Ponto de controle verificado
 
-O único acervo é o SQLite. Após consolidar sete pares e retirar a atribuição incorreta a Koeppen, há **1.841 obras**, 224 lidas, 196 com conclusão, 155 descrições vazias e 529 genéricas. Mantidos os IDs dos sobreviventes e a ordem relativa.
+O único acervo é o SQLite. Após consolidar sete pares e retirar a atribuição incorreta a Koeppen, há **1.841 obras**, 225 lidas, 196 com conclusão, 155 descrições vazias e 529 genéricas. Mantidos os IDs dos sobreviventes e a ordem relativa.
 
 No SQLite há 1.276 grafias distintas de autor, 186 países e 96 idiomas. Nenhuma lacuna geográfica, divergência com o Atlas ou idioma indeterminado na auditoria. Integridade SQLite e ciclo de exportação/importação CSV verificados. As contagens incluem repetições. Uma descrição preenchida ainda pode precisar de revisão.
 
@@ -26,7 +40,7 @@ No SQLite há 1.276 grafias distintas de autor, 186 países e 96 idiomas. Nenhum
 
 ## Recuperação e privacidade · prioridade imediata
 
-A cópia atual é `~/Backups/Biblios/1841-koeppen.db`. A cópia anterior à correção de Koeppen fica em `~/Backups/Biblios/1842-aa06a727.db`. O diretório `~/.biblios/reports/dedup-aa06a727/` contém:
+A cópia verificada após a revisão de UX é `~/Backups/Biblios/canon-vha50nrl/biblios.db`. O arquivo `~/Backups/Biblios/1841-cortes-NlT1kVUb.db` é anterior à revisão. A versão anterior aos reparos de texto é `~/Backups/Biblios/1841-koeppen.db`. A cópia anterior à correção de Koeppen fica em `~/Backups/Biblios/1842-aa06a727.db`. O diretório `~/.biblios/reports/dedup-aa06a727/` contém:
 
 - `antes.db` com 1.849 registros, `depois.db` com 1.842, `SHA256SUMS` e o procedimento específico `consolidar.py`. Não reaplicar em outro banco.
 - `legado.tar.gz` com arquivos anteriores e `limpeza.patch` com os ajustes intermediários. Os catálogos CSV e JSON, as listas históricas e seus scripts foram retirados da versão atual. Mantidos os padrões do Atlas e as hipóteses de tradução para consulta.
@@ -39,29 +53,30 @@ Há também um backup anterior à migração em `~/Backups/Biblios/2026-12-17_14
 Ensaio de recuperação a partir da raiz do projeto, em shell novo:
 
 ```sh
-D="$HOME/.biblios/reports/dedup-aa06a727"
+D="$HOME/Backups/Biblios/canon-vha50nrl"
 (cd "$D" && shasum -a 256 -c SHA256SUMS) || exit 1
 T=$(mktemp -d) || exit 1
 export BIBLIOS_DB="$T/biblios.db"
-npm run db:restore -- "$HOME/Backups/Biblios/1841-koeppen.db" || exit 1
+npm run db:restore -- "$D/biblios.db" || exit 1
 npm run db:audit && npm run dev
 ```
 
 - [ ] Fazer uma segunda cópia criptografada em dispositivo independente. As cópias verificadas estão na mesma máquina. Testar a restauração e a leitura dos relatórios nesse destino.
 - [ ] Para restauração real, conferir se há edições mais recentes, criar backup consistente com `npm run db:backup` se houver banco válido, parar os servidores e preservar o banco anterior com eventuais arquivos auxiliares em diretório separado. Executar db:restore no destino livre, auditar e reabrir. Nunca servir o backup original com Vite.
-- [ ] Retirar exportações pessoais do diretório servido ou bloquear acesso no Vite. O .gitignore protege apenas o Git. Manter API em loopback, sem exposição em rede. Validar bloqueio por HTTP e revisar permissões de backups.
+- [x] Export do Goodreads movido para `~/.biblios/imports/goodreads_library_export.csv` com SHA-256 conferido. Backups locais com permissão 0600. Testes HTTP em dev e preview com CSV e SQLite fictícios. Manter dados privados fora do projeto e API restrita à máquina local.
 
 ## Curadoria · próxima sequência
 
 ### 1. Corrigir problemas verificáveis
 
-- [ ] Examinar as 27 descrições com o caractere de substituição `�` e as sete acima de 4.000 caracteres. Recuperar a grafia de fonte comprovada, registrar evidência e verificar se houve truncamento, OCR, publicidade ou notas pessoais. Separar correções públicas de textos privados.
+- [x] Recuperados os caracteres de 27 descrições. Evidências privadas em `~/.biblios/reports/textos-6xdQDNg3/alteracoes.json`. Histórico Git para 26 e [TripFiction](https://www.tripfiction.com/books/monkey-king-journey-to-the-west/) para a grafia em Monkey. Auditoria agora lista U+FFFD e textos acima de 4.000 caracteres.
+- [x] Cortes estruturais nos IDs 866, 1160, 1210, 1417, 1418, 1578 e 1585. Originais, intervalos e hashes em `~/.biblios/reports/cortes-NlT1kVUb/`. Conferência estrutural sem leitura editorial integral.
 - [x] Consolidar sete pares. IDs removidos → preservados: 317 → 315 (*Father and Son*), 589 → 561 (*The Queue*), 856 → 562 (*The Shrouded Woman*), 1636 → 671 (*The Hostage*), 1093 → 535 (*Hadriana in All My Dreams*, autor corrigido para René Depestre), 540 → 1500 (*Death in Spring*, preservada a descrição de 540), 549 → 785 (*The Confusions of Young Törless*). Nenhuma leitura, data ou tag afetada.
 - [x] Avisar no cadastro, edição de título ou autor, lote e CSV. A comparação aproximada em `src/utils/duplicates.js` complementa a auditoria exata. Revisar falsos positivos e traduções sem palavras em comum manualmente.
 - [x] Removida a ficha 598, atribuição incorreta de *The Hive* a Wolfgang Koeppen. Preservados *The Hothouse* (599) e *The Hive* de Camilo José Cela (1490).
 - [ ] Revisar valores recorrentes como 250 páginas e ano 1950 apenas como indícios. Distinguir data original e edição. Preservar anos antigos e aproximações. Validar páginas em exemplar ou catálogo da editora com ISBN, formato e edição confirmados.
 
-### 2. Descrições e Calibre
+### 2. Descrições e Calibre · adiado
 
 **Calibre sempre em leitura.** Nunca alterar biblioteca, banco, OPFs, plugins ou configurações. O caminho ativo vem de `CALIBRE_OVERRIDE_DATABASE_PATH` ou de `~/Library/Preferences/calibre/macos-env.txt`. A instalação verificada usa `~/Library/Application Support/Calibre Local Metadata/metadata.db` com 49.334 registros. Evitar cópias antigas. Páginas do plugin e número de palavras são estimativas. Excluir páginas do pareamento e da validação fina.
 
@@ -83,21 +98,22 @@ npm run db:audit && npm run dev
 
 ### 3. Datas · adiado por decisão do usuário
 
-Há 28 lidos sem conclusão e nenhum início registrado. Dos 19 casos anteriores, sete só tinham data de coletânea, dois não tinham data e dez eram incertos. As nove leituras incorporadas agora também estão sem data. Preservar as datas de 1º de janeiro até confirmar precisão.
+Há 29 lidos sem conclusão e nenhum início registrado. Dos 19 casos anteriores, sete só tinham data de coletânea, dois não tinham data e dez eram incertos. As nove leituras incorporadas agora também estão sem data. Preservar as datas de 1º de janeiro até confirmar precisão.
 
 - [ ] Usar o export privado do Goodreads e `~/.biblios/reconcile/datas-goodreads.csv`. Escolher a primeira conclusão datada entre edições individuais, usar somente Date Read, evitar Date Added e propagação de coletâneas. Sete divergências antigas já foram autorizadas e corrigidas. Não inferir início.
 - [ ] Listar pendências em leitura com `SELECT id,title,author FROM books WHERE read=1 AND finishedOn IS NULL ORDER BY author,title`. Verificar identidade antes de gravar. Deixar histórico de releituras e filtro dedicado para etapa posterior.
 
 ## Engenharia e critérios de conclusão
 
-- [ ] **Segurança prioritária.** O GitHub sinalizou 41 alertas de dependências no push de 17/12, incluindo um crítico e 14 altos. Conferir o estado atual no [Dependabot](https://github.com/lgalvao/biblios/security/dependabot), comparar com npm audit no lockfile atual e separar dependências de produção e desenvolvimento. Priorizar exposição real e gravidade, atualizar em lotes pequenos e verificar testes, build e alertas restantes.
+- [x] Em 18/12/2026, zero alertas abertos na API do Dependabot e zero vulnerabilidades no npm audit do lockfile local, que já apresentava alterações antes desta etapa. Verificar novamente após mudanças de dependências.
 
 - [ ] **Identidade.** Evitar reuso de IDs após remoção e substituição CSV. Testar reordenação total, homônimos, leituras privadas e reaplicação sem efeito. Para transportar a biblioteca inteira, usar exclusivamente backup SQLite.
-- [ ] **Persistência.** Em `server/library.js`, esquema v1, `books` ordenada por position e `library` com mappings e revision. Ampliar testes de migrações, rollback, IDs reutilizados e concorrência. Centralizar validações de datas, páginas e Atlas. Validar substituições antes do backup e garantir recuperação de falhas.
+- [x] Separar backups da camada HTTP em `server/backups.js`, validar substituição e revisão antes do backup, publicar arquivos 0600 após conferir integridade e revalidar a revisão na transação. Ensaiada restauração com igualdade de todas as linhas. Limite da API de 16 milhões de bytes UTF-8.
+- [ ] **Persistência.** Ampliar testes das migrações em `server/library.js` e consolidar validação de campos entre cliente e servidor.
 - [ ] **API e interface.** `server/api.js` atende GET/POST /api/books e GET /api/regions em dev e preview. Distribuição estática sozinha é insuficiente. Em `src/useLibrary.js` e `src/App.jsx`, testar duas abas, revisão obsoleta com HTTP 409, falha de rede e preservação de rascunho. Extrair lógica de BookTable, BookModal, MappingsEditor, WorldMap e Dashboard em passos pequenos com testes.
 - [ ] **Importação e exportação.** `src/utils/catalogCsv.js` usa 12 colunas básicas e StartedOn/FinishedOn opcionais. Importação completa substitui o acervo e regenera IDs. CSV não guarda Atlas ou revisão. Exportação compacta de quatro colunas é apenas para consulta. Testar Unicode, aspas, multilinha, PDF, mensagens de perda e cancelamento.
 - [ ] **Consistência.** Conferir aliases e agrupamentos do Reino Unido, Laos e Cabo Verde entre mapa, filtros, estatísticas e exportação. Cobrir Long verse, séculos, anos BC e perda de precisão em cleanYear. Consultar `src/utils/geography.js`, `atlasDefaults.js`, `catalogKeys.js`, `reading.js` e `server/catalogMaintenance.js`.
-- [ ] **Automação.** Adicionar CI com os comandos abaixo em diretório temporário. Incluir ensaio de backup/restauração e navegador real para CRUD, datas, duas abas, Atlas, CSV e PDF. Os testes jsdom emitem avisos de navegação em downloads. A validação de navegador real continua pendente.
+**Verificação local.** Executar os comandos abaixo antes de fechar uma etapa relevante. Conferir manualmente os fluxos alterados em uma cópia da biblioteca. O jsdom não verifica downloads reais.
 
 ```sh
 npm ci
@@ -109,4 +125,4 @@ T=$(mktemp -d) || exit 1
 BIBLIOS_DB="$T/empty.db" npm run db:init && BIBLIOS_DB="$T/empty.db" npm run db:audit
 ```
 
-Referência da entrega em instalação limpa com Node 26.7 e Python 3.9.6, 215 testes JavaScript e cinco Python. Antes de encerrar cada lote, atualizar este plano, separar evidências privadas, registrar totais antes/depois e revisar o diff público. Só depois da estabilização avaliar entidades de autor, obra e edição, traduções, eventos de leitura e expansão editorial.
+Referência da entrega em instalação limpa com Node 26.7 e Python 3.9.6, 224 testes JavaScript e cinco Python. Antes de encerrar cada lote, atualizar este plano, separar evidências privadas, registrar totais antes/depois e revisar o diff público. Só depois da estabilização avaliar entidades de autor, obra e edição, traduções, eventos de leitura e expansão editorial.

@@ -1,69 +1,39 @@
+import { collectionCountry, collectionSummary } from '../utils/collection';
 import { readingHistory } from '../utils/reading';
 import { useMemo, useState } from 'react';
 import { ResponsiveContainer, Cell, Tooltip, BarChart, Bar, XAxis, YAxis, CartesianGrid } from 'recharts';
-import { Book, CheckCircle, Compass, Globe, Languages, FileText, Search, Download } from 'lucide-react';
+import { Book, Users, Layers, Compass, Globe, Languages, FileText, Search, Download } from 'lucide-react';
 import { normalizeForSearch, parseYear } from '../utils/dataUtils';
 import CountryFlag from './CountryFlag';
 
-export default function Dashboard({ books, onOpenStatsReport }) {
+export default function Dashboard({ books, onOpenStatsReport, category = 'all', onCategoryChange }) {
   const [searchTerm, setSearchQuery] = useState('');
 
-  // books list is already pre-filtered based on selected category in App.jsx
-  const filteredBooks = books;
 
-  const history = useMemo(() => readingHistory(filteredBooks), [filteredBooks]);
+  const history = useMemo(() => readingHistory(books), [books]);
 
   const highestCount = Math.max(1, ...history.years.map(([, count]) => count));
 
   // 1. Basic Stats & KPI Data
   const stats = useMemo(() => {
-    const total = filteredBooks.length;
+    const total = books.length;
     if (total === 0) return null;
-    const read = filteredBooks.filter(b => b.read).length;
-    const continentCounts = {};
-    const regionCounts = {};
-    const countrySet = new Set();
-    const langSet = new Set();
-    let totalPages = 0;
-    let readPages = 0;
-
-    filteredBooks.forEach(b => {
-      if (b.continent) {
-        let nomeContinente = b.continent;
-        if (nomeContinente === 'Asia' || nomeContinente === 'Oceania') {
-          nomeContinente = 'Asia and Oceania';
-        }
-        continentCounts[nomeContinente] = (continentCounts[nomeContinente] || 0) + 1;
-      }
-      if (b.region) regionCounts[b.region] = (regionCounts[b.region] || 0) + 1;
-      if (b.country) {
-        let country = b.country.trim().toLowerCase();
-        if (['england', 'scotland', 'wales', 'northern ireland', 'united kingdom', 'uk', 'united kingdom of great britain and northern ireland'].includes(country)) {
-          country = 'uk';
-        }
-        countrySet.add(country);
-      }
-      if (b.originalLanguage) langSet.add(b.originalLanguage.trim().toLowerCase());
-      const p = parseInt(b.pages, 10) || 0;
-      totalPages += p;
-      if (b.read) readPages += p;
-    });
-
-    const topContinent = Object.entries(continentCounts).sort((a, b) => b[1] - a[1])[0]?.[0] || 'N/A';
-    const regionCount = Object.keys(regionCounts).length;
-
+    const read = books.filter(b => b.read).length;
+    const totalPages = books.reduce((sum, b) => sum + Number(b.pages || 0), 0);
+    const readPages = books.reduce((sum, b) => sum + (b.read ? Number(b.pages || 0) : 0), 0);
     return {
-      total, read, percent: total > 0 ? Math.round((read / total) * 100) : 0,
-      topContinent, regionCount, countryCount: countrySet.size,
-      totalPages, readPages, pagesPercent: totalPages > 0 ? Math.round((readPages / totalPages) * 100) : 0,
-      languageCount: langSet.size
+      ...collectionSummary(books), read, totalPages, readPages,
+      percent: Math.round(read / total * 100),
+      regionCount: new Set(books.map(b => b.region).filter(Boolean)).size,
+      categoryCount: new Set(books.map(b => b.category).filter(Boolean)).size
     };
-  }, [filteredBooks]);
+  }, [books]);
+
 
   // 2. Charts Data
   const chartData = useMemo(() => {
     const continents = {};
-    filteredBooks.forEach(b => {
+    books.forEach(b => {
       if (b.continent) {
         let name = b.continent;
         if (name === 'North America' || name === 'South America' || name === 'Central America') {
@@ -76,7 +46,7 @@ export default function Dashboard({ books, onOpenStatsReport }) {
       }
     });
     return Object.entries(continents).map(([name, value]) => ({ name, value }));
-  }, [filteredBooks]);
+  }, [books]);
 
   const eraData = useMemo(() => {
     const eras = {
@@ -89,7 +59,7 @@ export default function Dashboard({ books, onOpenStatsReport }) {
       '1975-1999': 0,
       '2000+': 0
     };
-    filteredBooks.forEach(b => {
+    books.forEach(b => {
       const yr = parseYear(b.year);
       
       if (yr === null || yr < 1850) eras['Pre-1850']++;
@@ -102,7 +72,7 @@ export default function Dashboard({ books, onOpenStatsReport }) {
       else eras['2000+']++;
     });
     return Object.entries(eras).map(([name, count]) => ({ name, count }));
-  }, [filteredBooks]);
+  }, [books]);
 
   // 3. Detailed Analytics Data (from Stats.jsx)
   const detailedStats = useMemo(() => {
@@ -112,17 +82,13 @@ export default function Dashboard({ books, onOpenStatsReport }) {
       continent: {},
       language: {},
       century: {},
-      tag: {}
+      tag: {}, author: new Map(), category: new Map()
     };
 
-    filteredBooks.forEach(b => {
+    books.forEach(b => {
       // Country
       if (b.country) {
-        let country = b.country.trim();
-        const cLower = country.toLowerCase();
-        if (['england', 'scotland', 'wales', 'northern ireland', 'united kingdom', 'uk', 'united kingdom of great britain and northern ireland'].includes(cLower)) {
-          country = 'UK';
-        }
+        const country = collectionCountry(b.country);
         data.country[country] = (data.country[country] || 0) + 1;
       }
       // Region
@@ -153,6 +119,10 @@ export default function Dashboard({ books, onOpenStatsReport }) {
         data.century['Unknown'] = (data.century['Unknown'] || 0) + 1;
       }
 
+      for (const field of ['author', 'category']) {
+        const name = b[field]?.trim();
+        if (name) data[field].set(name, (data[field].get(name) || 0) + 1);
+      }
       // Tags
       if (b.tags && Array.isArray(b.tags)) {
         b.tags.forEach(t => {
@@ -171,9 +141,11 @@ export default function Dashboard({ books, onOpenStatsReport }) {
       continent: format(data.continent),
       language: format(data.language),
       century: format(data.century),
+      author: Array.from(data.author, ([label, count]) => ({ label, count })),
+      category: Array.from(data.category, ([label, count]) => ({ label, count })),
       tag: format(data.tag)
     };
-  }, [filteredBooks]);
+  }, [books]);
 
   const handleExportCountryStats = (e) => {
     if (e) e.stopPropagation();
@@ -206,7 +178,7 @@ export default function Dashboard({ books, onOpenStatsReport }) {
 
   if (!stats) return null;
 
-  const COLORS = ['#0d6efd', '#6610f2', '#6f42c1', '#d63384', '#dc3545', '#fd7e14', '#ffc107', '#198754', '#20c997', '#0dcaf0'];
+  const COLORS = ['#42887d', '#bc9150', '#8197aa', '#b76d58', '#958aba', '#778758'];
 
   const renderTable = (title, items) => {
     const s = normalizeForSearch(searchTerm);
@@ -263,26 +235,26 @@ export default function Dashboard({ books, onOpenStatsReport }) {
   return (
     <div className="animate-fade">
       
-      {/* Library Dashboard Header */}
-      <div className="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4 bg-light p-3 rounded border shadow-sm">
-        <div className="d-flex align-items-center gap-2">
-          <Book className="text-primary" size={20} />
-          <div>
-            <h5 className="fw-bold mb-0" style={{ fontSize: '1rem' }}>Library Dashboard</h5>
-            <p className="small text-muted mb-0" style={{ fontSize: '0.75rem' }}>Visual statistics of your book collection</p>
-          </div>
+      {category === 'all' && onCategoryChange && detailedStats.category.length ? (
+        <div className="category-breakdown" role="group" aria-label="Works by category">
+          {detailedStats.category.slice().sort((a, b) => b.count - a.count).map(({ label, count }) => (
+            <button key={label} onClick={() => onCategoryChange(label)}>
+              <span>{label}</span><strong>{count.toLocaleString('en-US')}</strong>
+              <span className="category-bar" style={{ width: (100 * count / stats.Works) + '%' }} />
+            </button>
+          ))}
         </div>
-      </div>
-
-      {/* KPI Cards */}
-      <div className="row g-3 mb-4">
+      ) : (
+        <>
+          {category !== 'all' && <h2 className="h5 mb-3">{category} in the collection</h2>}
+      <div className="row g-2 mb-4">
         {[
-          { label: 'Total Books', value: stats.total, icon: <Book size={20}/>, color: 'primary' },
-          { label: 'Read Books', value: `${stats.read} (${stats.percent}%)`, icon: <CheckCircle size={20}/>, color: 'success' },
-          { label: 'Pages Read', value: `${stats.readPages.toLocaleString()} / ${stats.totalPages.toLocaleString()}`, icon: <FileText size={20}/>, color: 'info' },
+          { label: 'Works', value: stats.Works, icon: <Book size={20}/>, color: 'primary' },
+          { label: 'Authors', value: stats.Authors, icon: <Users size={20}/>, color: 'primary' },
+          { label: 'Categories', value: stats.categoryCount, icon: <Layers size={20}/>, color: 'primary' },
           { 
             label: 'Countries', 
-            value: stats.countryCount, 
+            value: stats.Countries,
             icon: <Globe size={20}/>, 
             color: 'warning',
             action: (
@@ -298,13 +270,13 @@ export default function Dashboard({ books, onOpenStatsReport }) {
             )
           },
           { label: 'Regions', value: stats.regionCount, icon: <Compass size={20}/>, color: 'danger' },
-          { label: 'Languages', value: stats.languageCount, icon: <Languages size={20}/>, color: 'secondary' },
+          { label: 'Languages', value: stats.Languages, icon: <Languages size={20}/>, color: 'secondary' },
         ].map((kpi, i) => (
-          <div key={i} className="col-12 col-sm-6 col-lg-4">
-            <div className="card shadow-sm border-0 h-100 p-3">
+          <div key={i} className="col-6 col-md-4 col-xl-2">
+            <div className="card shadow-sm border-0 h-100 p-2">
               <div className="d-flex align-items-center justify-content-between w-100 gap-3">
                 <div className="d-flex align-items-center gap-3">
-                  <div className={`bg-${kpi.color} bg-opacity-10 text-${kpi.color} p-3 rounded`}>
+                  <div className={`bg-${kpi.color} bg-opacity-10 text-${kpi.color} p-2 rounded d-none d-xxl-block`}>
                     {kpi.icon}
                   </div>
                   <div>
@@ -323,32 +295,14 @@ export default function Dashboard({ books, onOpenStatsReport }) {
         ))}
       </div>
 
-      <section className="card shadow-sm border-0 p-4 mb-4" aria-label="Reading history">
-        <h5 className="fw-bold text-uppercase small">Reading history</h5>
-        <div className="small text-muted">
-          {history.inProgress} in progress · {history.undated} completed without a finish date
-        </div>
-        {history.years.length > 0 && (
-          <div className="mt-3">
-            <div className="small fw-bold mb-2">Books completed by year</div>
-            {history.years.map(([year, count]) => (
-              <div key={year} className="d-flex align-items-center gap-3 mb-1 small">
-                <span>{year}</span>
-                <div className="progress flex-grow-1" style={{ height: 8 }}>
-                  <div className="progress-bar bg-success" style={{ width: `${100 * count / highestCount}%` }} />
-                </div>
-                <strong>{count}</strong>
-              </div>
-            ))}
-          </div>
-        )}
-      </section>
+        </>
+      )}
 
       {/* Charts */}
       <div className="row g-4 mb-5">
         <div className="col-12 col-xl-6">
           <div className="card shadow-sm border-0 p-4 h-100 d-flex flex-column" style={{ minHeight: '420px' }}>
-            <h5 className="fw-bold mb-4 text-uppercase small text-muted">Continents Distribution</h5>
+            <h5 className="fw-bold mb-4 text-uppercase small text-muted">Works by continent</h5>
             <div style={{ width: '100%', height: '320px', position: 'relative' }}>
               <ResponsiveContainer width="100%" height="100%" minWidth={0}>
                 <BarChart 
@@ -367,7 +321,7 @@ export default function Dashboard({ books, onOpenStatsReport }) {
                     width={90}
                   />
                   <Tooltip cursor={{ fill: 'rgba(0,0,0,0.02)' }} />
-                  <Bar dataKey="value" radius={[0, 4, 4, 0]} animationDuration={800}>
+                  <Bar dataKey="value" name="Works" radius={[0, 4, 4, 0]} animationDuration={800}>
                     {[...chartData].sort((a, b) => b.value - a.value).map((entry, idx) => (
                       <Cell key={`cell-${idx}`} fill={COLORS[idx % COLORS.length]} />
                     ))}
@@ -396,7 +350,7 @@ export default function Dashboard({ books, onOpenStatsReport }) {
                   />
                   <YAxis axisLine={false} tickLine={false} fontSize={11} />
                   <Tooltip cursor={{fill: 'rgba(0,0,0,0.05)'}} />
-                  <Bar dataKey="count" fill="#0d6efd" radius={[4, 4, 0, 0]} animationDuration={1000} />
+                  <Bar dataKey="count" name="Works" fill="var(--canon-accent)" radius={[4, 4, 0, 0]} animationDuration={1000} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -409,12 +363,12 @@ export default function Dashboard({ books, onOpenStatsReport }) {
         <div className="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
           <div>
             <h5 className="fw-bold mb-1">Collection Analytics</h5>
-            <p className="small text-muted mb-0">Detailed breakdown lists for all metrics in your library</p>
+            <p className="small text-muted mb-0">Explore authors, languages, places and periods</p>
           </div>
-          <div className="d-flex align-items-center gap-2">
+          <div className="d-flex flex-wrap align-items-center gap-2">
             <button 
               className="btn btn-sm btn-outline-primary fw-semibold d-flex align-items-center gap-2"
-              onClick={() => onOpenStatsReport && onOpenStatsReport(filteredBooks)}
+              onClick={() => onOpenStatsReport && onOpenStatsReport(books)}
             >
               <FileText size={14} />
               <span>Generate Statistics Report</span>
@@ -438,9 +392,33 @@ export default function Dashboard({ books, onOpenStatsReport }) {
           <div className="col-12 col-md-6 col-xl-4">{renderTable('Continents', detailedStats.continent)}</div>
           <div className="col-12 col-md-6 col-xl-4">{renderTable('Original Languages', detailedStats.language)}</div>
           <div className="col-12 col-md-6 col-xl-4">{renderTable('Chronology (Centuries)', detailedStats.century)}</div>
+          <div className="col-12 col-md-6 col-xl-4">{renderTable('Authors', detailedStats.author)}</div>
+          <div className="col-12 col-md-6 col-xl-4">{renderTable('Categories', detailedStats.category)}</div>
           <div className="col-12 col-md-6 col-xl-4">{renderTable('Tags', detailedStats.tag)}</div>
         </div>
       </div>
+
+      <details className="card shadow-sm border-0 p-3 my-4">
+        <summary className="fw-semibold">My reading history</summary>
+        <p className="mt-3 mb-1">{stats.read} {stats.read === 1 ? 'work' : 'works'} read ({stats.percent}%) · {stats.readPages.toLocaleString()} / {stats.totalPages.toLocaleString()} pages</p>
+        <div className="small text-muted">
+          {history.inProgress} in progress · {history.undated} completed without a finish date
+        </div>
+        {history.years.length > 0 && (
+          <div className="mt-3">
+            <div className="small fw-bold mb-2">Books completed by year</div>
+            {history.years.map(([year, count]) => (
+              <div key={year} className="d-flex align-items-center gap-3 mb-1 small">
+                <span>{year}</span>
+                <div className="progress flex-grow-1" style={{ height: 8 }}>
+                  <div className="progress-bar bg-success" style={{ width: `${100 * count / highestCount}%` }} />
+                </div>
+                <strong>{count}</strong>
+              </div>
+            ))}
+          </div>
+        )}
+      </details>
 
     </div>
   );

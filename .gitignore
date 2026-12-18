@@ -29,7 +29,7 @@ metadata.db
 coverage/
 
 # Local library and personal reading exports
-/goodreads_library_export*.csv
+goodreads_library_export*.csv
 *.db
 *.db-journal
 *.db-shm
@@ -41,3 +41,9 @@ coverage/
 /fetched_pages_report.md
 *.sqlite
 *.sqlite3
+*.sqlite-wal
+*.sqlite-shm
+*.sqlite-journal
+*.sqlite3-wal
+*.sqlite3-shm
+*.sqlite3-journal

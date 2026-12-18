@@ -45,7 +45,7 @@ it('cancels a duplicate CSV before replacing any books', async () => {
   vi.stubGlobal('fetch', request)
   vi.stubGlobal('confirm', confirm)
   const { container } = render(<App />)
-  await waitFor(() => expect(screen.queryByText('Loading library…')).not.toBeInTheDocument())
+  await waitFor(() => expect(screen.queryByText('Loading collection…')).not.toBeInTheDocument())
   const input = container.querySelector('input[type=file]')
   const csv = 'Title,Author,Year,Country,Region,Continent,Read,OriginalLanguage,Pages,Description,Tags,Category\n' +
     'Death in Spring,Merce Rodoreda,1986,Spain,Southern Europe,Europe,,Catalan,150,,,Novel\n' +
@@ -53,4 +53,27 @@ it('cancels a duplicate CSV before replacing any books', async () => {
   fireEvent.change(input, { target: { files: [new File([csv], 'test.csv')] } })
   await waitFor(() => expect(confirm).toHaveBeenCalledWith(expect.stringContaining('Death in Spring')))
   expect(request).toHaveBeenCalledTimes(1)
+})
+
+it('keeps the canon primary and preserves a collection search across tabs', async () => {
+  vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} })
+  const book = { id: 1, title: 'One', author: 'A', country: 'Brazil', year: '1970',
+    category: 'Drama', tags: [], read: false, originalLanguage: 'Portuguese' }
+  vi.stubGlobal('localStorage', { getItem: () => null, setItem: vi.fn() })
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({
+    books: [book], mappings: { geoscheme: {}, aliases: {} }, revision: 'first'
+  }) }))
+  render(<App />)
+  expect(await screen.findByText('World Literary Canon')).toBeInTheDocument()
+  expect(screen.getByRole('navigation').querySelectorAll('button')).toHaveLength(3)
+  const search = await screen.findByRole('textbox', { name: 'Search collection' })
+  fireEvent.change(search, { target: { value: 'One' } })
+  expect(screen.queryByRole('combobox', { name: 'Reading status' })).not.toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Overview' }))
+  fireEvent.click(await screen.findByRole('button', { name: /Drama/ }, { timeout: 5000 }))
+  fireEvent.click(screen.getByRole('button', { name: 'Collection' }))
+  expect(search).toHaveValue('One')
+  expect(screen.getByLabelText('Category:')).toHaveValue('Drama')
+  fireEvent.click(screen.getByLabelText('Settings'))
+  expect(screen.getByText('Atlas Editor')).toBeVisible()
 })

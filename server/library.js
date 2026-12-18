@@ -78,9 +78,28 @@ export function snapshot(db) {
   }
 }
 
-export function change(db, request) {
+function validateRequest(request) {
+  check(request && typeof request === 'object')
   const { revision, action, books, mappings } = request
-  check(typeof revision === "string" && Array.isArray(books) && (books.length || mappings) && new Set(books.map(b => b?.id)).size === books.length)
+  check(['add', 'edit', 'delete', 'replace'].includes(action))
+  check(typeof revision === 'string' && revision.length > 0)
+  check(Array.isArray(books) && (books.length || mappings))
+  check(new Set(books.map(b => b?.id)).size === books.length)
+  if (mappings !== undefined) check(action === 'edit' && validMappings(mappings))
+}
+
+export function validateReplacement(db, request) {
+  validateRequest(request)
+  check(request.action === 'replace')
+  if (!db.prepare('SELECT 1 FROM library WHERE revision=?').get(request.revision)) {
+    throw Object.assign(new Error('Library changed'), { status: 409 })
+  }
+  request.books.forEach(values)
+}
+
+export function change(db, request) {
+  validateRequest(request)
+  const { revision, action, books, mappings } = request
   db.exec('BEGIN IMMEDIATE')
   try {
     const next = randomUUID()
@@ -91,7 +110,7 @@ export function change(db, request) {
       if (action === 'replace') db.exec('DELETE FROM books')
       insert(db, books)
     } else if (action === 'delete') {
-      check(books.length === 1 && Number.isSafeInteger(books[0].id))
+      check(books.length === 1 && Number.isSafeInteger(books[0]?.id))
       check(db.prepare('DELETE FROM books WHERE id=?').run(books[0].id).changes)
     } else if (action === 'edit') {
       const assignments = columns.map(key => key + '=?')
@@ -99,7 +118,6 @@ export function change(db, request) {
       for (const book of books) check(stmt.run(...values(book), book.id).changes)
     } else check(false)
     if (mappings) {
-      check(action === 'edit' && validMappings(mappings))
       db.prepare('UPDATE library SET mappings=?').run(JSON.stringify(mappings))
     }
     db.exec('COMMIT')

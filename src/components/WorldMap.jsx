@@ -45,7 +45,7 @@ export default function WorldMap({ selectedCountry, onCountryClick, books }) {
     const targetCode = (code === 'gl') ? 'dk' : code;
     const count = booksByCode[targetCode]?.length || 0;
     
-    return `${name}${count > 0 ? ` (${count} book${count > 1 ? 's' : ''})` : ' (No books)'}`;
+    return `${name}${count > 0 ? ` (${count} work${count > 1 ? 's' : ''})` : ' (No works)'}`;
   };
 
   const [scale, setScale] = useState(1);
@@ -202,7 +202,7 @@ export default function WorldMap({ selectedCountry, onCountryClick, books }) {
   };
 
   return (
-    <div className="map-view-wrapper" style={{ position: 'relative', width: '100%', height: '100%', minHeight: '420px', overflow: 'hidden' }}>
+    <div className="map-view-wrapper" style={{ position: 'relative', width: '100%', overflow: 'hidden' }}>
       <svg 
         ref={svgRef}
         version="1.2" 

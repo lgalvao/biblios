@@ -208,7 +208,7 @@ describe('statsGenerator', () => {
     it('should format stats into correct markdown format', () => {
       const markdown = generateStatsMarkdown(testBooks);
       
-      expect(markdown).toContain('# Library Statistics Report');
+      expect(markdown).toContain('# World Literary Canon · Collection Statistics');
       expect(markdown).toContain('**Total Books**: 8');
       expect(markdown).toContain('## Books by Continent');
       expect(markdown).toContain('- Europe: 3');
@@ -231,7 +231,7 @@ describe('statsGenerator', () => {
       expect(jsPDF).toHaveBeenCalled();
 
       const mockDoc = jsPDF.mock.results[0].value;
-      expect(mockDoc.save).toHaveBeenCalledWith('library_statistics_report.pdf');
+      expect(mockDoc.save).toHaveBeenCalledWith('collection_statistics_report.pdf');
       expect(mockDoc.text).toHaveBeenCalledWith('Statistics Report', 15, 20);
     });
 

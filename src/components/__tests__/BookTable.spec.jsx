@@ -61,6 +61,7 @@ describe('BookTable Component tests', () => {
     render(<BookTable {...defaultProps} />);
     
     // Retrieve all select elements and find the one that has "All Languages" option
+    fireEvent.click(screen.getByRole('button', { name: 'Filters' }));
     const selects = screen.getAllByRole('combobox');
     const langSelect = selects.find(sel => 
       Array.from(sel.options).some(opt => opt.text === 'All Languages')
@@ -127,6 +128,7 @@ describe('BookTable Component tests', () => {
   it('filters books by pages count (shorter/longer/between values)', () => {
     render(<BookTable {...defaultProps} />);
 
+    fireEvent.click(screen.getByRole('button', { name: 'Filters' }));
     const selects = screen.getAllByRole('combobox');
     const pageSelect = selects.find(sel => 
       Array.from(sel.options).some(opt => opt.text === 'Any Pages')
@@ -180,7 +182,9 @@ describe('BookTable Component tests', () => {
 
     // Click on TITLE to sort desc
     const titleHeader = screen.getByRole('columnheader', { name: /TITLE/i });
-    fireEvent.click(titleHeader);
+    expect(titleHeader).toHaveAttribute('aria-sort', 'ascending');
+    fireEvent.click(titleHeader.querySelector('button'));
+    expect(titleHeader).toHaveAttribute('aria-sort', 'descending');
 
     // After desc sort, 'The Door' should be first
     const titlesAfter = screen.getAllByText(/Memoirs of a Peasant Boy|The Door/);
@@ -188,7 +192,11 @@ describe('BookTable Component tests', () => {
 
     // Click on AUTHOR to sort asc
     const authorHeader = screen.getByRole('columnheader', { name: /AUTHOR/i });
-    fireEvent.click(authorHeader);
+    const previewIcon = authorHeader.querySelector('svg');
+    fireEvent.click(authorHeader.querySelector('button'));
+    expect(authorHeader.querySelector('svg')).toBe(previewIcon);
+    expect(titleHeader).not.toHaveAttribute('aria-sort');
+    expect(authorHeader).toHaveAttribute('aria-sort', 'ascending');
     
     // Magda Szabó before Xosé Neira Vilas
     const authorsAfter = screen.getAllByText(/Xosé Neira Vilas|Magda Szabó/);
@@ -196,16 +204,16 @@ describe('BookTable Component tests', () => {
 
     // Click on other headers to cover sorting branches
     const yearHeader = screen.getByRole('columnheader', { name: /YEAR/i });
-    fireEvent.click(yearHeader);
+    fireEvent.click(yearHeader.querySelector('button'));
     
     const countryHeader = screen.getByRole('columnheader', { name: /COUNTRY/i });
-    fireEvent.click(countryHeader);
+    fireEvent.click(countryHeader.querySelector('button'));
 
     const languageHeader = screen.getByRole('columnheader', { name: /LANGUAGE/i });
-    fireEvent.click(languageHeader);
+    fireEvent.click(languageHeader.querySelector('button'));
 
     const pagesHeader = screen.getByRole('columnheader', { name: /PAGES/i });
-    fireEvent.click(pagesHeader);
+    fireEvent.click(pagesHeader.querySelector('button'));
   });
 
   it('handles country click in mobile responsive view', () => {
@@ -281,6 +289,8 @@ describe('BookTable Component tests', () => {
     render(<BookTable {...defaultProps} />);
     
     const editBtns = screen.getAllByTitle('Edit');
+    expect(editBtns[0]).toHaveAccessibleName('Edit ' + mockBooks[0].title);
+    expect(editBtns[0].textContent).toBe('');
     fireEvent.click(editBtns[0]);
     
     expect(defaultProps.onEditBook).toHaveBeenCalledWith(mockBooks[0]);
@@ -289,21 +299,21 @@ describe('BookTable Component tests', () => {
   it('filters books by read status, continent, region, tag and search', () => {
     render(<BookTable {...defaultProps} />);
 
-    const searchInput = screen.getByPlaceholderText(/Search library.../i);
+    const searchInput = screen.getByPlaceholderText(/Search collection.../i);
+    fireEvent.click(screen.getByRole('button', { name: 'Filters' }));
     const selects = screen.getAllByRole('combobox');
-    const readSelect = selects.find(sel => Array.from(sel.options).some(opt => opt.text === 'Reading'));
     const continentSelect = selects.find(sel => Array.from(sel.options).some(opt => opt.text === 'All Continents'));
     const regionSelect = selects.find(sel => Array.from(sel.options).some(opt => opt.text === 'All Regions'));
     selects.find(sel => Array.from(sel.options).some(opt => opt.text === 'All Tags'));
 
     // Filter by Read
-    fireEvent.change(readSelect, { target: { value: 'read' } });
+    fireEvent.change(screen.getByLabelText('Reading status'), { target: { value: 'read' } });
     expect(screen.getByText('Memoirs of a Peasant Boy')).toBeInTheDocument();
     expect(screen.queryByText('The Door')).not.toBeInTheDocument();
-    fireEvent.change(readSelect, { target: { value: 'unread' } });
+    fireEvent.change(screen.getByLabelText('Reading status'), { target: { value: 'unread' } });
     expect(screen.queryByText('Memoirs of a Peasant Boy')).not.toBeInTheDocument();
     expect(screen.getByText('The Door')).toBeInTheDocument();
-    fireEvent.change(readSelect, { target: { value: 'all' } });
+    fireEvent.change(screen.getByLabelText('Reading status'), { target: { value: 'all' } });
 
     // Filter by Continent
     fireEvent.change(continentSelect, { target: { value: 'Europe' } });
@@ -322,7 +332,7 @@ describe('BookTable Component tests', () => {
     // Para testar o botão X, precisamos re-renderizar com search preenchido
     const propsWithSearch = { ...defaultProps, search: 'Door' };
     render(<BookTable {...propsWithSearch} />);
-    const clearSearchBtn = screen.getByRole('button', { name: '' }).closest('div').querySelector('.btn-outline-secondary');
+    const clearSearchBtn = screen.getByRole('button', { name: 'Clear search' });
     fireEvent.click(clearSearchBtn);
     expect(defaultProps.onSearchChange).toHaveBeenCalledWith('');
   });
@@ -452,6 +462,7 @@ describe('BookTable Component tests', () => {
     ];
     render(<BookTable {...defaultProps} books={booksWithNullPages} />);
 
+    fireEvent.click(screen.getByRole('button', { name: 'Filters' }));
     const selects = screen.getAllByRole('combobox');
     const pageSelect = selects.find(sel => Array.from(sel.options).some(opt => opt.text === 'Any Pages'));
     

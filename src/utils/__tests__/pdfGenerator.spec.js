@@ -91,10 +91,10 @@ describe('pdfGenerator', () => {
     expect(jsPDF).toHaveBeenCalled();
 
     const mockDoc = jsPDF.mock.results[0].value;
-    expect(mockDoc.save).toHaveBeenCalledWith('biblios_library_report.pdf');
+    expect(mockDoc.save).toHaveBeenCalledWith('biblios_collection_report.pdf');
 
     // Should render the report title
-    expect(mockDoc.text).toHaveBeenCalledWith('Library Report', 10, 15);
+    expect(mockDoc.text).toHaveBeenCalledWith('Collection Report', 10, 15);
 
     // Should render the grouped continent titles
     expect(mockDoc.text).toHaveBeenCalledWith('SOUTH AMERICA', 10, expect.any(Number));
