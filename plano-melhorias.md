@@ -2,7 +2,6 @@
 
 ## 1. Qualidade técnica e experiência de edição
 
-- [ ] **Identificadores permanentes.** Transferir a geração de IDs para a persistência. Evitar reutilização após exclusão e definir como preservar a identidade das obras na reimportação de CSV, inclusive com homônimos e linhas reordenadas.
 - [ ] **Validação e persistência.** Compartilhar as regras de validação entre formulário, importação e servidor. Ampliar testes locais de migração do SQLite, falhas de gravação e recuperação.
 - [ ] **Rascunhos.** Permitir recuperar alterações após recarregar a página e comparar campos em conflito antes de salvar. Testar com duas abas e falha de rede.
 - [ ] **Componentes.** Separar lógica de filtros, edição e agregação da apresentação em BookTable, BookModal, Dashboard, MapView e MappingsEditor. Fazer uma extração por vez, com testes de regressão.

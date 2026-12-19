@@ -64,10 +64,10 @@ const columns = ['title', 'author', 'year', 'country', 'region', 'continent', 'r
   'originalLanguage', 'pages', 'description', 'tags', 'category', 'startedOn', 'finishedOn']
 
 export function exportCatalog(books) {
-  const header = columns.map(key => key[0].toUpperCase() + key.slice(1)).join(',')
+  const header = [...columns.map(key => key[0].toUpperCase() + key.slice(1)), 'ID'].join(',')
   const rows = books.map(book => {
     const record = { ...book, read: book.read ? '1' : '', tags: book.tags?.join(';') }
-    return columns.map(key => escapeCSVField(record[key])).join(',')
+    return [...columns, 'id'].map(key => escapeCSVField(record[key])).join(',')
   })
   return [header, ...rows].join('\r\n')
 }
@@ -77,6 +77,8 @@ export function mapCsvToBooks(rows) {
   const headers = rows[0].map(value => value.trim().toLowerCase())
   if (new Set(headers).size !== headers.length) throw new Error('Duplicate CSV column.')
   const indexes = columns.map(key => headers.indexOf(key.toLowerCase()))
+  const idIndex = headers.indexOf('id')
+  const seen = new Set()
   const books = []
   for (let i = 1; i < rows.length; i++) {
     const row = rows[i]
@@ -99,7 +101,14 @@ export function mapCsvToBooks(rows) {
     const geo = getGeoInfo(book.country)
     if (!headers.includes('region')) book.region = geo.region
     if (!headers.includes('continent')) book.continent = geo.continent
-    books.push({ ...book, id: books.length + 1 })
+    const id = row[idIndex]?.trim()
+    if (id) {
+      if (!/^[1-9]\d*$/.test(id) || !Number.isSafeInteger(Number(id))) fail('Invalid ID.')
+      book.id = Number(id)
+      if (seen.has(book.id)) fail('Duplicate ID.')
+      seen.add(book.id)
+    }
+    books.push(book)
   }
   return books
 }

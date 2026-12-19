@@ -29,3 +29,13 @@ it('preserves author spelling in batch input without inventing a description', (
   expect(parsed.author).toBe(book.author)
   expect(parsed.description).toBe('')
 })
+
+it('preserves arbitrary IDs on reorder and never invents one from a row number', () => {
+  const books = [{ ...book, id: 501 }, { ...book, id: 11 }]
+  expect(importCatalog(exportCatalog(books))).toEqual(books)
+  expect(mapCsvToBooks([['Title', 'Author'], ['Novel', 'Writer']])[0]).not.toHaveProperty('id')
+  expect(() => importCatalog(exportCatalog([book, book]))).toThrow('Duplicate ID')
+  for (const id of ['-1', '1.2', '0', '9007199254740992']) {
+    expect(() => importCatalog(exportCatalog([{ ...book, id }]))).toThrow('Invalid ID')
+  }
+})

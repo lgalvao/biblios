@@ -42,9 +42,9 @@ a segunda precisa recarregar e reaplicar a alteração.
 
 Use `npm run db:backup` para criar uma cópia SQLite consistente. O comando
 imprime o caminho da cópia. Guarde uma cópia em outro dispositivo. O banco
-fica fora do Git. Exportar CSV serve para intercâmbio e não inclui os IDs
-nem os mapeamentos do Atlas. A importação CSV substitui o catálogo após
-confirmação. O servidor valida o lote e a revisão antes de criar o backup.
+fica fora do Git. A cópia SQLite inclui os mapeamentos do Atlas e o contador
+de IDs. O CSV completo inclui a coluna ID, mas omite os mapeamentos e o contador.
+A importação CSV substitui o catálogo após confirmação. O servidor valida o lote e a revisão antes de criar o backup.
 Se a cópia falhar ou outra conexão alterar o acervo durante o backup,
 a substituição é cancelada. O limite de cada requisição é 16.000.000 bytes.
 
@@ -53,6 +53,22 @@ com eventuais arquivos auxiliares e execute `npm run db:restore -- "/caminho/bac
 e recarregue as abas. Para conferir um backup sem substituir a base, use
 `BIBLIOS_DB=/caminho/backup.db npm run db:audit`. Para abrir a interface, use
 `npm run preview` após o build com BIBLIOS_DB apontando para uma cópia descartável.
+
+### Identidade das obras
+
+Na primeira abertura, a versão 2 do banco preserva os IDs existentes e inicia o
+contador no maior ID atual. Recarregue abas abertas antes da migração. Cada
+cadastro recebe um novo ID na transação de gravação. Excluir uma obra não libera
+o número. Desfazer recupera o registro original com o mesmo ID.
+
+Ao editar um CSV completo, mantenha o ID junto à obra ao ordenar as linhas.
+Uma base recém-criada aceita os IDs de um catálogo exportado. Em uma base já
+utilizada, IDs desconhecidos, repetidos ou incompatíveis com título e autor
+bloqueiam a substituição. Corrija título e autor simultaneamente pelo editor.
+Para linhas sem ID, inclusive em arquivos antigos, o Biblios procura uma
+correspondência única por título, autor e ano. Se houver ambiguidade, use uma
+exportação com IDs. Linhas sem correspondência recebem IDs novos.
+A exportação resumida de quatro colunas da Collection continua sendo um relatório.
 
 ## Explorar a coleção
 

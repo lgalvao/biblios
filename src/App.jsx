@@ -1,3 +1,4 @@
+import { reconcileIds } from './utils/bookIdentity';
 import { findDuplicates, confirmDuplicates } from './utils/duplicates';
 import { importCatalog, exportCatalog } from './utils/catalogCsv';
 import { useState, useEffect, useLayoutEffect, useRef, useMemo, lazy, Suspense } from 'react';
@@ -15,7 +16,7 @@ import CatalogTools from './components/CatalogTools';
 import { collectionSummary } from './utils/collection';
 
 function App() {
-  const { books, syncStatus, save, saveMappings } = useLibrary();
+  const { books, syncStatus, save, saveMappings, pristine } = useLibrary();
 
   const summary = useMemo(() => collectionSummary(books), [books]);
   const uniqueAuthors = useMemo(() => {
@@ -134,8 +135,7 @@ function App() {
       if (!await save('edit', [data])) return;
       showToast(`Updated "${data.title}".`);
     } else {
-      const maxId = books.reduce((max, b) => Math.max(max, b.id), lastDeletedBook?.id ?? 0);
-      const added = (Array.isArray(data) ? data : [data]).map((b, i) => ({ ...b, id: maxId + i + 1 }));
+      const added = Array.isArray(data) ? data : [data];
       if (!await save('add', added)) return;
       showToast(added.length === 1 ? `Added "${added[0].title}".` : `Added ${added.length} books.`);
     }
@@ -152,7 +152,7 @@ function App() {
   };
 
   const handleUndoDelete = async () => {
-    if (lastDeletedBook && await save('add', [lastDeletedBook])) {
+    if (lastDeletedBook && await save('restore', [lastDeletedBook])) {
       setLastDeletedBook(null);
       showToast(`Restored "${lastDeletedBook.title}".`);
     }
@@ -182,7 +182,7 @@ function App() {
     reader.onload = async (event) => {
       const text = event.target.result;
       try {
-        const parsedBooks = importCatalog(text);
+        const parsedBooks = reconcileIds(importCatalog(text), books, pristine);
         if (!confirmDuplicates(findDuplicates(parsedBooks))) return;
         if (!window.confirm(`Replace all ${books.length} books with ${parsedBooks.length} imported books? A backup will be created first.`)) return;
         if (!await save('replace', parsedBooks)) return;

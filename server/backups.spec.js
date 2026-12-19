@@ -20,7 +20,7 @@ beforeEach(() => {
   db = openLibrary(join(dir, 'test.db'))
   initialize(db, [book], { aliases: {}, geoscheme: {} })
   original = snapshot(db)
-  request = { action: 'replace', revision: original.revision, books: [{ ...book, id: 2 }] }
+  request = { action: 'replace', revision: original.revision, books: [{ ...book, pages: 125 }] }
 })
 afterEach(() => {
   db.close()
@@ -30,7 +30,7 @@ afterEach(() => {
 it('validates the whole replacement and revision before any backup', async () => {
   const backup = vi.fn()
   for (const invalid of [null, { ...request, books: [] }, { ...request, mappings: {} },
-    { ...request, books: [book, book] }, { ...request, books: [book, { ...book, id: 2, pages: 0 }] }]) {
+    { ...request, books: [book, book] }, { ...request, books: [{ ...book, id: 99 }] }, { ...request, books: [book, { ...book, id: 2, pages: 0 }] }]) {
     await expect(saveChange(db, invalid, backup)).rejects.toMatchObject({ status: 400 })
   }
   await expect(saveChange(db, { ...request, revision: 'stale' }, backup)).rejects.toMatchObject({ status: 409 })
@@ -78,4 +78,19 @@ it('limits UTF-8 bytes and preserves characters split across chunks', async () =
   const chunks = () => Readable.from([data.subarray(0, offset), data.subarray(offset)])
   await expect(readRequest(chunks(), data.length)).resolves.toEqual(request)
   await expect(readRequest(chunks(), data.length - 1)).rejects.toMatchObject({ status: 413 })
+})
+
+it('migrates a v1 catalog once and remembers the counter after closing and reopening', () => {
+  const path = db.location()
+  db.exec('ALTER TABLE library DROP COLUMN deletedFingerprint; ALTER TABLE library DROP COLUMN lastId; PRAGMA user_version=1')
+  db.close()
+  db = openLibrary(path)
+  const migrated = snapshot(db)
+  expect(migrated.books).toEqual(original.books)
+  expect(migrated.mappings).toEqual(original.mappings)
+  expect(migrated.revision).not.toBe(original.revision)
+  const deleted = change(db, { revision: migrated.revision, action: 'delete', books: [{ id: 1 }] })
+  db.close()
+  db = openLibrary(path)
+  expect(change(db, { ...deleted, action: 'add', books: [{ ...book, id: null }] }).ids).toEqual([2])
 })

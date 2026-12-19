@@ -41,7 +41,11 @@ export function installApi(server) {
       res.end(JSON.stringify(data))
     }
     try {
-      if (req.method === 'GET' && path === '/api/books') return send(200, snapshot(db))
+      if (req.method === 'GET' && path === '/api/books') {
+        const state = snapshot(db)
+        const pristine = !state.books.length && db.prepare('SELECT lastId FROM library').get().lastId === 0
+        return send(200, { ...state, pristine })
+      }
       if (req.method === 'GET' && path === '/api/regions') {
         return send(200, JSON.parse(db.prepare('SELECT mappings FROM library').get().mappings))
       }

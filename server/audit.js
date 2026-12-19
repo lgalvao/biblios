@@ -59,11 +59,11 @@ try {
     }
   }
   if (invalid.length) throw new Error('Registros inválidos: ' + invalid.join(', '))
-  // CSV exports do not include database IDs. Empty date fields are optional.
+  // Empty date fields are optional.
   const imported = books.length ? importCatalog(exportCatalog(books)) : []
   deepStrictEqual(imported.length, books.length)
   books.forEach((book, i) => deepStrictEqual(imported[i],
-    { startedOn: '', finishedOn: '', ...book, id: i + 1 }, 'CSV divergente para ID ' + book.id))
+    { startedOn: '', finishedOn: '', ...book }, 'CSV divergente para ID ' + book.id))
   if (books.length) console.log('Todos os campos exportáveis preservados no ciclo CSV.')
 } finally {
   db.close()

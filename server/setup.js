@@ -4,7 +4,7 @@ import { dirname } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { deepStrictEqual } from 'node:assert'
 import { argv } from 'node:process'
-import { databasePath, initialize, openLibrary, snapshot } from './library.js'
+import { databasePath, initialize, openLibrary, snapshot, schemaVersion } from './library.js'
 import atlas from '../src/data/region-mapping.json' with { type: 'json' }
 import { defaultAliases } from '../src/utils/atlasDefaults.js'
 
@@ -33,7 +33,8 @@ try {
   try {
     if (mode === 'empty') initialize(db, [], { geoscheme: atlas.geoscheme, aliases: defaultAliases })
     deepStrictEqual(db.prepare('PRAGMA integrity_check').get().integrity_check, 'ok')
-    deepStrictEqual(db.prepare('PRAGMA user_version').get().user_version, 1)
+    deepStrictEqual(db.prepare('PRAGMA user_version').get().user_version, schemaVersion)
+    deepStrictEqual(db.prepare('SELECT lastId >= (SELECT coalesce(max(id), 0) FROM books) AS valid FROM library').get().valid, 1)
     const { books, mappings, revision } = snapshot(db)
     if (!revision || typeof revision !== 'string') throw new Error('Missing revision')
     const check = openLibrary(':memory:')
