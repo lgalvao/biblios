@@ -1,6 +1,6 @@
 import { findDuplicates, confirmDuplicates } from './utils/duplicates';
 import { importCatalog, exportCatalog } from './utils/catalogCsv';
-import { useState, useEffect, useRef, useMemo, lazy, Suspense } from 'react';
+import { useState, useEffect, useLayoutEffect, useRef, useMemo, lazy, Suspense } from 'react';
 import { useLibrary } from './useLibrary';
 const Dashboard = lazy(() => import('./components/Dashboard'));
 const BookTable = lazy(() => import('./components/BookTable'));
@@ -53,6 +53,34 @@ function App() {
     if (selectedCategory === 'all') return books;
     return books.filter(b => b.category === selectedCategory);
   }, [books, selectedCategory]);
+
+  const [origin, setOrigin] = useState(null);
+  const atlasCategory = origin?.tab === 'map' ? origin.category : selectedCategory;
+  const atlasBooks = useMemo(() => atlasCategory === 'all' ? books :
+    books.filter(book => book.category === atlasCategory), [books, atlasCategory]);
+  const returnPosition = useRef(null);
+
+  function openSelection(selection) {
+    setOrigin({ tab: activeTab, category: selectedCategory, top: window.scrollY, trigger: document.activeElement });
+    collectionRef.current.openSelection(selection);
+    setActiveTab('list');
+  }
+
+  function backToOrigin() {
+    returnPosition.current = origin;
+    setSelectedCategory(origin.category);
+    setOrigin(null);
+    setActiveTab(origin.tab);
+  }
+
+  useLayoutEffect(() => {
+    const position = returnPosition.current;
+    if (position) {
+      position.trigger?.focus({ preventScroll: true });
+      document.documentElement.scrollTop = position.top;
+      returnPosition.current = null;
+    }
+  }, [activeTab]);
 
   const [isStatsModalOpen, setIsStatsModalOpen] = useState(false);
   const [statsBooksList, setStatsBooksList] = useState([]);
@@ -182,7 +210,7 @@ function App() {
   }
 
   return (
-    <div aria-busy={syncStatus === 'saving'} className="app-container container-fluid px-md-4 py-2 py-md-3" inert={syncStatus === 'saving'}>
+    <div aria-busy={syncStatus === 'saving'} className={`app-container container-fluid px-md-4 py-2 py-md-3 ${activeTab === 'map' ? 'atlas-page' : ''}`} inert={syncStatus === 'saving'}>
       {syncStatus === 'saving' && <span role="status" className="position-fixed bottom-0 end-0 p-2 bg-body">Saving…</span>}
       <header className="canon-header">
         <div className="canon-brand">
@@ -208,6 +236,7 @@ function App() {
           {Object.entries({list: 'Collection', dashboard: 'Overview', map: 'Atlas'}).map(([tab, label]) => (
             <button key={tab} aria-current={activeTab === tab ? 'page' : undefined}
               onClick={() => {
+                if (tab === origin?.tab) return backToOrigin();
                 if (tab === 'list') collectionRef.current?.collapseDetails();
                 setActiveTab(tab);
               }}>{label}</button>
@@ -256,9 +285,16 @@ function App() {
             </div>
           ) : (
             <div>
-              {activeTab === 'dashboard' && <Dashboard category={selectedCategory} onCategoryChange={setSelectedCategory} books={filteredBooks} onOpenStatsReport={handleOpenStatsModal} />}
+              {(activeTab === 'dashboard' || origin?.tab === 'dashboard') && (
+                <div hidden={activeTab !== 'dashboard'}>
+                  <Dashboard visible={activeTab === 'dashboard'} category={selectedCategory} onCategoryChange={setSelectedCategory}
+                    books={filteredBooks} onOpenGroup={group => openSelection({ group })} onOpenStatsReport={handleOpenStatsModal} />
+                </div>
+              )}
               <div hidden={activeTab !== 'list'}>
                 <BookTable ref={collectionRef}
+                  onBack={origin ? backToOrigin : null}
+                  originName={origin?.tab === 'map' ? 'Atlas' : 'Overview'}
                   books={books}
                   onToggleRead={handleToggleRead}
                   onEditBook={(book) => { setEditingBook(book); setIsModalOpen(true); }}
@@ -278,7 +314,12 @@ function App() {
                   onOpenStatsReport={handleOpenStatsModal}
                 />
               </div>
-              {activeTab === 'map' && <MapView key={selectedCategory} books={filteredBooks} onToggleRead={handleToggleRead} onExportFilteredCSV={handleExportCSV} />}
+              {(activeTab === 'map' || origin?.tab === 'map') && (
+                <div hidden={activeTab !== 'map'}>
+                  <MapView key={atlasCategory} books={atlasBooks} allBooks={books}
+                    onOpenSelection={openSelection} onExportFilteredCSV={handleExportCSV} />
+                </div>
+              )}
               {activeTab === 'mappings' && (
                 <MappingsEditor 
                   onSyncSuccess={() => showToast("Region mappings saved and synced successfully!", "success")}

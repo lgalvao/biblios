@@ -70,7 +70,7 @@ it('keeps the canon primary and preserves a collection search across tabs', asyn
   fireEvent.change(search, { target: { value: 'One' } })
   expect(screen.queryByRole('combobox', { name: 'Reading status' })).not.toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'Overview' }))
-  fireEvent.click(await screen.findByRole('button', { name: /Drama/ }, { timeout: 5000 }))
+  fireEvent.click(await screen.findByRole('button', { name: /^Drama/ }, { timeout: 5000 }))
   fireEvent.click(screen.getByRole('button', { name: 'Collection' }))
   expect(search).toHaveValue('One')
   expect(screen.getByLabelText('Category:')).toHaveValue('Drama')
@@ -123,7 +123,7 @@ it('broadens a search without losing the query and restores the expanded work af
   fireEvent.click(screen.getByRole('button', { name: '20th Century' }))
   expect(screen.getByText('The Chairs')).toBeVisible()
   fireEvent.click(screen.getByRole('button', { name: 'Overview' }))
-  await screen.findByRole('button', { name: /Drama/ }, { timeout: 5000 })
+  await screen.findByRole('button', { name: /^Drama/ }, { timeout: 5000 })
   fireEvent.click(screen.getByRole('button', { name: 'Collection' }))
   expect(screen.getByText('2 works')).toBeVisible()
   fireEvent.click(screen.getByText(/Back to previous results/))
@@ -134,4 +134,97 @@ it('broadens a search without losing the query and restores the expanded work af
   expect(screen.getByText('Ficciones')).toHaveAttribute('aria-expanded', 'false')
   expect(search).toHaveValue('borges argentina')
   expect(screen.queryByText('The Chairs')).not.toBeInTheDocument()
+})
+
+async function exportSelection() {
+  const download = vi.fn(() => 'blob:test')
+  vi.stubGlobal('URL', class extends URL {
+    static createObjectURL = download
+    static revokeObjectURL = vi.fn()
+  })
+  const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+  fireEvent.click(screen.getByTitle('Export'))
+  fireEvent.click(screen.getByRole('button', { name: /CSV 4 columns/ }))
+  click.mockRestore()
+  return new Promise(resolve => {
+    const reader = new FileReader()
+    reader.onload = () => resolve(reader.result)
+    reader.readAsText(download.mock.calls[0][0])
+  })
+}
+
+it('opens the exact Overview selection, exports it and returns to the breakdown', async () => {
+  vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} })
+  vi.stubGlobal('localStorage', { getItem: () => null, setItem: vi.fn() })
+  const books = Array.from({ length: 14 }, (_, id) => ({
+    id: id + 1, title: 'Volume ' + id, author: 'Writer', year: '1900',
+    country: id === 13 ? 'France' : id % 2 ? 'Scotland' : 'England',
+    category: id === 12 ? 'Drama' : 'Novel', tags: [], read: false
+  }))
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({
+    books, mappings: { geoscheme: {}, aliases: {} }, revision: 'first'
+  }) }))
+  render(<App />)
+  const search = await screen.findByLabelText('Search collection')
+  fireEvent.change(search, { target: { value: 'absent' } })
+  const category = screen.getByLabelText('Category:')
+  fireEvent.change(category, { target: { value: 'Novel' } })
+  fireEvent.click(screen.getByText('Overview'))
+  const breakdown = await screen.findByPlaceholderText('Search breakdowns...')
+  fireEvent.change(breakdown, { target: { value: 'UK' } })
+  fireEvent.click(screen.getByRole('button', { name: 'View country UK in Collection (12)' }))
+  expect(search).toHaveValue('')
+  expect(screen.getByText('12 works')).toBeVisible()
+  const csv = await exportSelection()
+  expect(csv.split('\r\n').slice(1).map(row => row.split(',')[0])).toEqual(books.slice(0, 12).map(b => b.title))
+  fireEvent.click(screen.getByLabelText('Remove Country filter: UK'))
+  expect(screen.getByText('13 works')).toBeVisible()
+  fireEvent.click(screen.getByText('Clear filters'))
+  fireEvent.click(screen.getByText(/Back to Overview/))
+  expect(category).toHaveValue('Novel')
+  expect(breakdown).toBeVisible()
+  expect(breakdown).toHaveValue('UK')
+})
+
+it('carries the Atlas title or author phrase and restores the map after broadening', async () => {
+  vi.stubGlobal('localStorage', { getItem: () => null, setItem: vi.fn() })
+  const base = { title: 'A', author: 'José Silva', category: 'Novel', country: 'Brazil',
+    continent: 'South America', region: 'South America', tags: [], read: false, year: '1970' }
+  const books = [
+    { ...base, id: 1, title: 'First' },
+    { ...base, id: 2, title: 'Second', author: 'José da Silva', tags: ['Jose Silva'] },
+    { ...base, id: 3, title: 'Third', category: 'Drama' },
+    { ...base, id: 4, title: 'Fourth', country: 'Chile' }
+  ]
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({
+    books, mappings: { geoscheme: {}, aliases: {} }, revision: 'first'
+  }) }))
+  render(<App />)
+  fireEvent.change(await screen.findByLabelText('Search collection'), { target: { value: 'missing' } })
+  const choose = (label, value) => fireEvent.change(screen.getByLabelText(label), { target: { value } })
+  choose('Category:', 'Novel')
+  fireEvent.click(screen.getByText('Atlas'))
+  await screen.findByLabelText('Atlas continent')
+  choose('Atlas continent', 'South America')
+  choose('Atlas region', 'South America')
+  choose('Atlas country', 'Brazil')
+  choose('Filter works in country', 'jose silva')
+  fireEvent.click(screen.getByText('View in Collection (1)'))
+  expect(screen.getByText('1 work')).toBeVisible()
+  expect(screen.getByRole('button', { name: 'First' })).toBeVisible()
+  const csv = await exportSelection()
+  expect(csv.split('\r\n').slice(1)).toEqual(['First,José Silva,,Brazil'])
+  fireEvent.click(screen.getByLabelText('Remove Title or author filter: jose silva'))
+  expect(screen.getByText('2 works')).toBeVisible()
+  fireEvent.click(screen.getByLabelText('Remove Country filter: Brazil'))
+  expect(screen.getByText('3 works')).toBeVisible()
+  fireEvent.click(screen.getByText('Clear filters'))
+  expect(screen.getByText('4 works')).toBeVisible()
+  fireEvent.click(screen.getByText(/Back to Atlas/))
+  expect(screen.getByLabelText('Category:')).toHaveValue('Novel')
+  expect(screen.getByLabelText('Atlas region')).toHaveValue('South America')
+  expect(screen.getByLabelText('Atlas continent')).toHaveValue('South America')
+  expect(screen.getByLabelText('Atlas country')).toHaveValue('Brazil')
+  expect(screen.getByLabelText('Filter works in country')).toHaveValue('jose silva')
+  expect(screen.getByText('View in Collection (1)')).toBeVisible()
 })

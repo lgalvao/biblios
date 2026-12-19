@@ -1,4 +1,6 @@
-import { indexCollection, searchCollection, collectionOptions, centuryLabel } from '../utils/collectionSearch';
+import SortHeader from './SortHeader';
+import { matchesOverview } from '../utils/overview';
+import { matchesAtlasQuery, indexCollection, searchCollection, collectionOptions, centuryLabel } from '../utils/collectionSearch';
 import WorkDetails from './WorkDetails';
 import React, { useState, useMemo, useEffect, useLayoutEffect, useImperativeHandle, useRef } from 'react';
 import { Search, Edit2, Trash2, ChevronUp, ChevronDown, X, Download, FileText, Calendar, Copy } from 'lucide-react';
@@ -9,6 +11,7 @@ import CountryFlag from './CountryFlag';
 
 export default function BookTable({
   ref,
+  onBack, originName,
   books, 
   onToggleRead, 
   onEditBook, 
@@ -42,9 +45,10 @@ export default function BookTable({
   const [sortColumn, setSortColumn] = useState('title');
   const [sortDirection, setSortDirection] = useState('asc');
   const [expandedBookId, setExpandedBookId] = useState(null);
-  useImperativeHandle(ref, () => ({
-    collapseDetails: () => setExpandedBookId(null)
-  }), []);
+  const [atlasQuery, setAtlasQuery] = useState('');
+  const [group, setGroup] = useState(null);
+  const selectionReturn = useRef(null);
+  const focusSelection = useRef(false);
   const [showExportDropdown, setShowExportDropdown] = useState(false);
   const [searchAllFields, setSearchAllFields] = useState(false);
   const [visibleCount, setVisibleCount] = useState(50);
@@ -97,6 +101,8 @@ export default function BookTable({
   const searchResults = useMemo(() => searchCollection(index, search), [index, search]);
   const filteredBooks = useMemo(() => {
     return searchResults.filter(({ book: b, century }) => {
+      if (atlasQuery && !matchesAtlasQuery(b, atlasQuery)) return false;
+      if (group && !matchesOverview(b, group)) return false;
       if (selectedCategory !== 'all' && b.category !== selectedCategory) return false;
       if (filterCentury !== 'all' && century !== Number(filterCentury)) return false;
       const matchesRead = filterRead === 'all' || (filterRead === 'read' && b.read) ||
@@ -131,7 +137,7 @@ export default function BookTable({
 
       return matchesRead && matchesContinent && matchesRegion && matchesTag && matchesFilterCountry && matchesFilterLang && matchesFilterAuthor && matchesPages;
     }).map(item => item.book);
-  }, [searchResults, selectedCategory, filterCentury, filterRead, filterContinent, filterRegion, filterTag, selectedCountry, selectedLanguage, selectedAuthor, filterPagesDir, filterPagesVal, filterPagesValMax]);
+  }, [searchResults, atlasQuery, group, selectedCategory, filterCentury, filterRead, filterContinent, filterRegion, filterTag, selectedCountry, selectedLanguage, selectedAuthor, filterPagesDir, filterPagesVal, filterPagesValMax]);
 
   const exportCSV = () => {
     const headers = ['Title', 'Author', 'Pages', 'Country'];
@@ -248,6 +254,8 @@ export default function BookTable({
     setFilterPagesValMax('');
   };
   const clearFilters = () => {
+    setGroup(null);
+    setAtlasQuery('');
     onCountryFilterChange('');
     onLanguageFilterChange('');
     onAuthorFilterChange('');
@@ -259,7 +267,39 @@ export default function BookTable({
     setFilterTag('all');
     clearPages();
   };
+  useImperativeHandle(ref, () => ({
+    collapseDetails: () => setExpandedBookId(null),
+    openSelection({ group, continent, region, query, category = selectedCategory }) {
+      clearFilters();
+      onSearchChange('');
+      onCategoryFilterChange(group?.field === 'category' ? group.label : category);
+      if (group && group.field !== 'category') setGroup(group);
+      if (continent) setFilterContinent(continent);
+      if (region) setFilterRegion(region);
+      if (query) setAtlasQuery(query);
+      setPreviousView(null);
+      setExpandedBookId(null);
+      setFiltersOpen(false);
+      setSearchAllFields(false);
+      setShowExportDropdown(false);
+      setDeletingId(null);
+      setVisibleCount(50);
+      focusSelection.current = true;
+    }
+  }));
+
+  useLayoutEffect(() => {
+    if (!focusSelection.current) return;
+    focusSelection.current = false;
+    scrollArea.current.scrollTop = 0;
+    selectionReturn.current?.focus({ preventScroll: true });
+    document.documentElement.scrollTop = 0;
+  });
+
   const chips = [
+    atlasQuery && ['Title or author', atlasQuery, () => setAtlasQuery('')],
+    group && [group.field[0].toUpperCase() + group.field.slice(1), group.label, () => setGroup(null)],
+    onBack && selectedCategory !== 'all' && ['Category', selectedCategory, () => onCategoryFilterChange('all')],
     selectedCountry && ['Country', selectedCountry, () => onCountryFilterChange('')],
     selectedAuthor && ['Author', selectedAuthor, () => onAuthorFilterChange('')],
     selectedLanguage && ['Language', selectedLanguage, () => onLanguageFilterChange('')],
@@ -283,6 +323,8 @@ export default function BookTable({
 
   const returnToList = () => {
     const view = previousView;
+    setAtlasQuery(view.atlasQuery);
+    setGroup(view.group);
     onSearchChange(view.search);
     onCountryFilterChange(view.selectedCountry);
     onLanguageFilterChange(view.selectedLanguage);
@@ -307,7 +349,7 @@ export default function BookTable({
 
   const explore = (setter, value) => {
     setPreviousView({
-      search, selectedCountry, selectedLanguage, selectedAuthor, selectedCategory,
+      atlasQuery, group, search, selectedCountry, selectedLanguage, selectedAuthor, selectedCategory,
       filterRead, filterCentury, filterContinent, filterRegion, filterTag,
       filterPagesDir, filterPagesVal, filterPagesValMax, searchAllFields,
       sortColumn, sortDirection, filtersOpen, expandedBookId, scrollTop: scrollArea.current.scrollTop
@@ -319,19 +361,10 @@ export default function BookTable({
     setExpandedBookId(null);
   };
 
-  const sortHeader = (column, label, visibility = '') => {
-    const active = sortColumn === column;
-    const ascending = sortDirection === 'asc';
-    const Icon = active && !ascending ? ChevronDown : ChevronUp;
-    return (
-      <th scope="col" className={visibility}
-        aria-sort={active ? (ascending ? 'ascending' : 'descending') : undefined}>
-        <button type="button" className="column-sort" onClick={() => handleSort(column)}>
-          {label}<Icon size={12} aria-hidden="true" />
-        </button>
-      </th>
-    );
-  };
+  const sortHeader = (column, label, visibility) => (
+    <SortHeader column={column} label={label} className={visibility}
+      activeColumn={sortColumn} direction={sortDirection} onSort={handleSort} />
+  );
 
   return (
     <div className="card shadow-sm border-0 rounded-3 overflow-hidden">
@@ -583,11 +616,12 @@ export default function BookTable({
           </button>
         </div>
 
-        {(chips.length > 0 || previousView) && (
+        {(chips.length > 0 || previousView || onBack) && (
           <div className="filter-chips">
+            {onBack && <button ref={selectionReturn} className="return-selection" onClick={onBack}>← Back to {originName}</button>}
             {previousView && <button className="return-selection" onClick={returnToList}>← Back to previous results</button>}
-            {chips.map(([name, value, remove]) => (
-              <button key={name} onClick={remove} aria-label={`Remove ${name} filter: ${value}`}>
+            {chips.map(([name, value, remove], index) => (
+              <button key={name + index} onClick={remove} aria-label={`Remove ${name} filter: ${value}`}>
                 {name}: {value} <X size={13} aria-hidden="true" />
               </button>
             ))}

@@ -1,13 +1,30 @@
-import { centuryLabel, centuryOf } from '../utils/collectionSearch';
-import { collectionCountry, collectionSummary } from '../utils/collection';
+import { overviewGroups } from '../utils/overview';
+import { collectionSummary } from '../utils/collection';
 import { readingHistory } from '../utils/reading';
 import { useMemo, useState } from 'react';
-import { ResponsiveContainer, Cell, Tooltip, BarChart, Bar, XAxis, YAxis, CartesianGrid } from 'recharts';
+import { ResponsiveContainer, Rectangle, Cell, Tooltip, BarChart, Bar, XAxis, YAxis, CartesianGrid } from 'recharts';
 import { Book, Users, Layers, Compass, Globe, Languages, FileText, Search, Download } from 'lucide-react';
-import { normalizeForSearch, parseYear } from '../utils/dataUtils';
+import { normalizeForSearch } from '../utils/dataUtils';
 import CountryFlag from './CountryFlag';
 
-export default function Dashboard({ books, onOpenStatsReport, category = 'all', onCategoryChange }) {
+function GroupBar({ payload, onOpen, ...props }) {
+  if (!payload.count) return null;
+  return (
+    <g role="button" tabIndex={0} className="overview-bar"
+      aria-label={`View ${payload.label} in Collection (${payload.count})`}
+      onClick={() => onOpen(payload)}
+      onKeyDown={event => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          onOpen(payload);
+        }
+      }}>
+      <Rectangle {...props} />
+    </g>
+  );
+}
+
+export default function Dashboard({ books, visible = true, onOpenGroup, onOpenStatsReport, category = 'all', onCategoryChange }) {
   const [searchTerm, setSearchQuery] = useState('');
 
 
@@ -32,112 +49,8 @@ export default function Dashboard({ books, onOpenStatsReport, category = 'all', 
 
 
   // 2. Charts Data
-  const chartData = useMemo(() => {
-    const continents = {};
-    books.forEach(b => {
-      if (b.continent) {
-        let name = b.continent;
-        if (name === 'North America' || name === 'South America' || name === 'Central America') {
-          name = 'Americas';
-        }
-        if (name === 'Asia' || name === 'Oceania') {
-          name = 'Asia and Oceania';
-        }
-        continents[name] = (continents[name] || 0) + 1;
-      }
-    });
-    return Object.entries(continents).map(([name, value]) => ({ name, value }));
-  }, [books]);
-
-  const eraData = useMemo(() => {
-    const eras = {
-      'Pre-1850': 0,
-      '1850-1874': 0,
-      '1875-1899': 0,
-      '1900-1924': 0,
-      '1925-1949': 0,
-      '1950-1974': 0,
-      '1975-1999': 0,
-      '2000+': 0
-    };
-    books.forEach(b => {
-      const yr = parseYear(b.year);
-      
-      if (yr === null || yr < 1850) eras['Pre-1850']++;
-      else if (yr < 1875) eras['1850-1874']++;
-      else if (yr < 1900) eras['1875-1899']++;
-      else if (yr < 1925) eras['1900-1924']++;
-      else if (yr < 1950) eras['1925-1949']++;
-      else if (yr < 1975) eras['1950-1974']++;
-      else if (yr < 2000) eras['1975-1999']++;
-      else eras['2000+']++;
-    });
-    return Object.entries(eras).map(([name, count]) => ({ name, count }));
-  }, [books]);
-
-  // 3. Detailed Analytics Data (from Stats.jsx)
-  const detailedStats = useMemo(() => {
-    const data = {
-      country: {},
-      region: {},
-      continent: {},
-      language: {},
-      century: {},
-      tag: {}, author: new Map(), category: new Map()
-    };
-
-    books.forEach(b => {
-      // Country
-      if (b.country) {
-        const country = collectionCountry(b.country);
-        data.country[country] = (data.country[country] || 0) + 1;
-      }
-      // Region
-      if (b.region) data.region[b.region] = (data.region[b.region] || 0) + 1;
-      // Continent
-      if (b.continent) {
-        let name = b.continent;
-        if (name === 'North America' || name === 'South America' || name === 'Central America') {
-          name = 'Americas';
-        }
-        if (name === 'Asia' || name === 'Oceania') {
-          name = 'Asia and Oceania';
-        }
-        data.continent[name] = (data.continent[name] || 0) + 1;
-      }
-      // Language
-      if (b.originalLanguage) data.language[b.originalLanguage] = (data.language[b.originalLanguage] || 0) + 1;
-      
-      const century = centuryLabel(centuryOf(b.year));
-      data.century[century] = (data.century[century] || 0) + 1;
-
-      for (const field of ['author', 'category']) {
-        const name = b[field]?.trim();
-        if (name) data[field].set(name, (data[field].get(name) || 0) + 1);
-      }
-      // Tags
-      if (b.tags && Array.isArray(b.tags)) {
-        b.tags.forEach(t => {
-          if (t) {
-            data.tag[t] = (data.tag[t] || 0) + 1;
-          }
-        });
-      }
-    });
-
-    const format = (obj) => Object.entries(obj).map(([label, count]) => ({ label, count }));
-
-    return {
-      country: format(data.country),
-      region: format(data.region),
-      continent: format(data.continent),
-      language: format(data.language),
-      century: format(data.century),
-      author: Array.from(data.author, ([label, count]) => ({ label, count })),
-      category: Array.from(data.category, ([label, count]) => ({ label, count })),
-      tag: format(data.tag)
-    };
-  }, [books]);
+  const detailedStats = useMemo(() => overviewGroups(books), [books]);
+  const chartData = [...detailedStats.continent].sort((a, b) => b.count - a.count);
 
   const handleExportCountryStats = (e) => {
     if (e) e.stopPropagation();
@@ -190,25 +103,21 @@ export default function Dashboard({ books, onOpenStatsReport, category = 'all', 
         <div className="table-responsive" style={{ maxHeight: '350px' }}>
           <table className="table table-hover table-sm mb-0 align-middle">
             <tbody>
-              {sorted.map((item, idx) => (
-                <tr key={idx} className="cursor-default">
-                  <td className="ps-3 fw-medium py-2">
-                    {title === 'Countries' ? (
-                      <><CountryFlag countryName={item.label} /> {item.label}</>
-                    ) : title === 'Tags' ? (
-                      <span className="text-secondary-emphasis">{item.label}</span>
-                    ) : (
-                      item.label
-                    )}
-                  </td>
-                  <td className="text-end pe-3 py-2">
-                    <span className="badge bg-primary bg-opacity-10 text-primary fw-bold" style={{ fontSize: '0.75rem' }}>{item.count}</span>
+              {sorted.map(item => (
+                <tr key={item.label}>
+                  <td className="p-0">
+                    <button type="button" className="overview-row px-3 py-2"
+                      aria-label={`View ${item.field} ${item.label} in Collection (${item.count})`}
+                      onClick={() => onOpenGroup(item)}>
+                      <span>{title === 'Countries' && <CountryFlag countryName={item.label} />} {item.label}</span>
+                      <span className="badge bg-primary bg-opacity-10 text-primary">{item.count}</span>
+                    </button>
                   </td>
                 </tr>
               ))}
               {sorted.length === 0 && (
                 <tr>
-                  <td colSpan={2} className="text-center py-3 text-muted small">No matches found</td>
+                  <td className="text-center py-3 text-muted small">No matches found</td>
                 </tr>
               )}
             </tbody>
@@ -290,16 +199,16 @@ export default function Dashboard({ books, onOpenStatsReport, category = 'all', 
           <div className="card shadow-sm border-0 p-4 h-100 d-flex flex-column" style={{ minHeight: '420px' }}>
             <h5 className="fw-bold mb-4 text-uppercase small text-muted">Works by continent</h5>
             <div style={{ width: '100%', height: '320px', position: 'relative' }}>
-              <ResponsiveContainer width="100%" height="100%" minWidth={0}>
+              {visible && <ResponsiveContainer width="100%" height="100%" minWidth={0}>
                 <BarChart 
                   layout="vertical" 
-                  data={[...chartData].sort((a, b) => b.value - a.value)} 
+                  data={chartData}
                   margin={{ top: 10, right: 30, left: 30, bottom: 10 }}
                 >
                   <CartesianGrid strokeDasharray="3 3" horizontal={false} strokeOpacity={0.1} />
                   <XAxis type="number" axisLine={false} tickLine={false} fontSize={11} />
                   <YAxis 
-                    dataKey="name" 
+                    dataKey="label"
                     type="category" 
                     axisLine={false} 
                     tickLine={false} 
@@ -307,13 +216,13 @@ export default function Dashboard({ books, onOpenStatsReport, category = 'all', 
                     width={90}
                   />
                   <Tooltip cursor={{ fill: 'rgba(0,0,0,0.02)' }} />
-                  <Bar dataKey="value" name="Works" radius={[0, 4, 4, 0]} animationDuration={800}>
-                    {[...chartData].sort((a, b) => b.value - a.value).map((entry, idx) => (
+                  <Bar shape={<GroupBar onOpen={onOpenGroup} />} dataKey="count" name="Works" radius={[0, 4, 4, 0]} animationDuration={800}>
+                    {chartData.map((entry, idx) => (
                       <Cell key={`cell-${idx}`} fill={COLORS[idx % COLORS.length]} />
                     ))}
                   </Bar>
                 </BarChart>
-              </ResponsiveContainer>
+              </ResponsiveContainer>}
             </div>
           </div>
         </div>
@@ -321,11 +230,11 @@ export default function Dashboard({ books, onOpenStatsReport, category = 'all', 
           <div className="card shadow-sm border-0 p-4 h-100 d-flex flex-column" style={{ minHeight: '420px' }}>
             <h5 className="fw-bold mb-4 text-uppercase small text-muted">Chronology of Works</h5>
             <div style={{ width: '100%', height: '320px', position: 'relative' }}>
-              <ResponsiveContainer width="100%" height="100%" minWidth={0}>
-                <BarChart data={eraData} margin={{ top: 10, right: 10, left: -20, bottom: 20 }}>
+              {visible && <ResponsiveContainer width="100%" height="100%" minWidth={0}>
+                <BarChart data={detailedStats.period} margin={{ top: 10, right: 10, left: -20, bottom: 20 }}>
                   <CartesianGrid strokeDasharray="3 3" vertical={false} strokeOpacity={0.1} />
                   <XAxis 
-                    dataKey="name" 
+                    dataKey="label"
                     axisLine={false} 
                     tickLine={false} 
                     fontSize={9.5} 
@@ -336,9 +245,9 @@ export default function Dashboard({ books, onOpenStatsReport, category = 'all', 
                   />
                   <YAxis axisLine={false} tickLine={false} fontSize={11} />
                   <Tooltip cursor={{fill: 'rgba(0,0,0,0.05)'}} />
-                  <Bar dataKey="count" name="Works" fill="var(--canon-accent)" radius={[4, 4, 0, 0]} animationDuration={1000} />
+                  <Bar shape={<GroupBar onOpen={onOpenGroup} />} dataKey="count" name="Works" fill="var(--canon-accent)" radius={[4, 4, 0, 0]} animationDuration={1000} />
                 </BarChart>
-              </ResponsiveContainer>
+              </ResponsiveContainer>}
             </div>
           </div>
         </div>

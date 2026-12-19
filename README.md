@@ -65,6 +65,26 @@ Abra o título e escolha o autor, o país, o idioma ou o século para consultar
 obras relacionadas no catálogo inteiro. **Back to previous results** recupera a
 seleção anterior na sessão atual. **Clear filters** mantém a consulta digitada.
 
+Em **Overview**, abra uma barra ou linha para ver as obras do indicador.
+No **Atlas**, escolha continente, região ou país. O painel do país inicia em ordem alfabética de título. Clique em Title, Author ou Year para ordenar e repita o clique para inverter. A tabela mostra título,
+autor e ano e aceita uma busca contínua por título ou autor. Feche com Esc ou
+clique no oceano. **View in Collection** abre o recorte sem os filtros anteriores
+da tabela. Use **Back to Atlas** ou **Back to Overview** para retornar.
+
+### Mapa local
+
+A projeção Equal Earth preserva áreas relativas. As cores distinguem territórios
+vizinhos e permanecem fixas entre filtros. Cinza indica ausência de obras no
+recorte e dourado indica a seleção. O mapa usa as unidades cartográficas do
+[Natural Earth 1:50m](https://www.naturalearthdata.com/downloads/50m-cultural-vectors/50m-admin-0-details/),
+versão 5.1.2, sem a Antártida. Os nomes literários associados à mesma geometria
+continuam disponíveis separadamente.
+
+O arquivo `src/data/atlas.topo.json` acompanha o projeto e dispensa acesso à rede
+durante o uso. Para reproduzi-lo a partir do GeoJSON original, execute
+`node scripts/build-atlas.js` ou forneça o caminho do arquivo local como argumento.
+O script verifica o hash da fonte antes de gerar a topologia.
+
 ## Cadastro e edição
 
 Use **Add work** para cadastrar e o lápis para editar. **Fetch Metadata** envia o

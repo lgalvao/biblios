@@ -1,21 +1,6 @@
 # Biblios — Plano de melhorias
 
-## 1. Próxima etapa — Do Overview e do Atlas à Collection
-
-Permitir que o usuário veja quais obras compõem cada indicador e volte à exploração sem perder a seleção.
-
-- [ ] **Overview.** Tornar as barras dos gráficos e as linhas das tabelas acionáveis. Começar por país, autor e século. Depois cobrir idioma, região, continente, categoria, período e tag.
-- [ ] **Atlas.** Adicionar “View in Collection” à seleção geográfica. Levar em conta continente, região, país, categoria e a busca local por título ou autor.
-- [ ] **Collection.** Mostrar a origem da seleção e os critérios aplicados. Evitar que filtros anteriores ocultem obras do conjunto escolhido. Permitir remover cada critério e voltar à tela de origem com a seleção anterior.
-- [ ] **Lacunas.** Distinguir países sem obras no cânone daqueles sem obras na categoria ou nos filtros atuais. Permitir ampliar a consulta quando houver obras fora do recorte.
-
-### Como validar
-
-- [ ] Ao abrir um indicador de 12 obras, conferir que a Collection apresenta as mesmas 12 e que a exportação contém esse conjunto.
-- [ ] Testar agrupamentos como Américas, Ásia e Oceania e Reino Unido, além de períodos que atravessam séculos. Compartilhar as regras de agrupamento entre as telas.
-- [ ] Verificar ida e volta com uma busca anterior na Collection, categoria global ativa e filtros no Atlas. Testar teclado, celular e temas claro e escuro.
-
-## 2. Qualidade técnica e experiência de edição
+## 1. Qualidade técnica e experiência de edição
 
 - [ ] **Identificadores permanentes.** Transferir a geração de IDs para a persistência. Evitar reutilização após exclusão e definir como preservar a identidade das obras na reimportação de CSV, inclusive com homônimos e linhas reordenadas.
 - [ ] **Validação e persistência.** Compartilhar as regras de validação entre formulário, importação e servidor. Ampliar testes locais de migração do SQLite, falhas de gravação e recuperação.
@@ -25,8 +10,9 @@ Permitir que o usuário veja quais obras compõem cada indicador e volte à expl
 - [ ] **Importação e relatórios.** Conferir Unicode, aspas e campos multilinha em CSV, caracteres especiais em PDF e avisos de perda de dados antes de substituir a coleção.
 - [ ] **Proteção do acervo.** Criar uma cópia criptografada em dispositivo independente e testar a restauração do SQLite e dos relatórios privados.
 
-## 3. Para depois da estabilização
+## 2. Para depois da estabilização
 
+- [ ] Revisar as classificações históricas das nações do Reino Unido no relatório privado `~/.biblios/reports/uk-history-*.csv`. O CSV perdeu granularidade antes da migração para SQLite (comparar `e67b60b` e `82b2727`). Das 144 obras gravadas como UK em 19/12/2026, 81 têm correspondência histórica por título, autor e ano (67 England, 8 Scotland, 3 Wales, 3 Northern Ireland). Validar essas correspondências antes de restaurar e investigar as 63 restantes sem inferir nacionalidade pelo autor. Preservar as nações na Collection e no Overview, com agrupamento territorial e detalhamento no Atlas. Fazer backup e simular antes de gravar.
 - [ ] Avaliar a Timeline como forma de explorar o cânone por período histórico.
 - [ ] Retomar a curadoria de anos, páginas e descrições com registro das fontes e simulação antes de importar. Consultar o Calibre somente em leitura e excluir suas estimativas de páginas da validação.
 - [ ] Retomar as datas pendentes do Goodreads usando a primeira conclusão registrada em edição individual. Não inferir datas a partir de coletâneas ou da inclusão na estante.

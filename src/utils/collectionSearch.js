@@ -45,3 +45,10 @@ export function collectionOptions(books) {
     centuries: [...new Set(books.map(b => centuryOf(b.year)))].sort((a, b) => b - a)
   }
 }
+
+// The Atlas matches a continuous phrase within either title or author.
+export function matchesAtlasQuery(book, query) {
+  const phrase = normalizeForSearch(query)
+  return !phrase || normalizeForSearch(book.title).includes(phrase) ||
+    normalizeForSearch(book.author).includes(phrase)
+}
