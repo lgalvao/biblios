@@ -75,21 +75,34 @@ export default function BookModal({ saving, saveError, book, onSave, onClose, bo
     if (!dirty.current || window.confirm('Discard unsaved changes?')) onClose();
   };
 
+  const authorFieldSources = useRef({});
+
+  const updateManualField = (field, setter, value) => {
+    authorFieldSources.current[field] = 'manual';
+    setter(value);
+  };
+
   const handleAuthorChange = (val) => {
     setAuthor(val);
-    if (!val.trim()) return;
     const key = catalogKey(val);
-    const matches = books.filter(b => catalogKey(b.author) === key);
+    const matches = key ? books.filter(b => catalogKey(b.author) === key) : [];
     const countries = new Set(matches.map(b => b.country).filter(Boolean));
     const languages = new Set(matches.map(b => b.originalLanguage).filter(Boolean));
-    if (!country.trim() && countries.size === 1) {
-      const match = matches.find(b => b.country);
-      const geo = getGeoInfo(match.country);
-      setCountry(match.country);
-      setRegion(match.region || geo.region);
-      setContinent(match.continent || geo.continent);
-    }
-    if (!originalLanguage.trim() && languages.size === 1) setOriginalLanguage([...languages][0]);
+    const match = countries.size === 1 ? matches.find(b => b.country) : null;
+    const geo = getGeoInfo(match?.country || '');
+
+    const updateSuggestion = (field, current, setter, suggested) => {
+      const source = authorFieldSources.current[field];
+      if (source === 'manual' || (current.trim() && source !== 'author')) return;
+      authorFieldSources.current[field] = suggested ? 'author' : undefined;
+      setter(suggested || '');
+    };
+
+    updateSuggestion('country', country, setCountry, match?.country);
+    const suggestedCountry = authorFieldSources.current.country === 'author';
+    updateSuggestion('region', region, setRegion, suggestedCountry && match && (match.region || geo.region));
+    updateSuggestion('continent', continent, setContinent, suggestedCountry && match && (match.continent || geo.continent));
+    updateSuggestion('language', originalLanguage, setOriginalLanguage, languages.size === 1 && [...languages][0]);
   };
 
   const handleFetchMetadata = async () => {
@@ -121,10 +134,10 @@ export default function BookModal({ saving, saveError, book, onSave, onClose, bo
   const isKnownCountry = !!(geo.continent && geo.region);
 
   const handleCountryChange = (val) => {
-    setCountry(val);
     const geo = getGeoInfo(val);
-    setRegion(geo.region);
-    setContinent(geo.continent);
+    updateManualField('country', setCountry, val);
+    updateManualField('region', setRegion, geo.region);
+    updateManualField('continent', setContinent, geo.continent);
   };
 
   const handleAddTag = () => {
@@ -337,7 +350,7 @@ export default function BookModal({ saving, saveError, book, onSave, onClose, bo
                 </div>
                 <div className="col-6 col-md-3">
                   <label htmlFor="book-language" className="form-label">Original language</label>
-                  <input id="book-language" type="text" className="form-control" value={originalLanguage} onChange={e => setOriginalLanguage(e.target.value)} list="language-options" />
+                  <input id="book-language" type="text" className="form-control" value={originalLanguage} onChange={e => updateManualField('language', setOriginalLanguage, e.target.value)} list="language-options" />
                   <datalist id="language-options">
                     {languages.map(l => <option key={l} value={l} />)}
                   </datalist>
@@ -360,14 +373,14 @@ export default function BookModal({ saving, saveError, book, onSave, onClose, bo
                   <>
                     <div className="col-12 col-md-4 animate-fade">
                       <label htmlFor="book-continent" className="form-label">Continent</label>
-                      <input id="book-continent" type="text" className="form-control" value={continent} onChange={e => setContinent(e.target.value)} list="continent-options" required />
+                      <input id="book-continent" type="text" className="form-control" value={continent} onChange={e => updateManualField('continent', setContinent, e.target.value)} list="continent-options" required />
                       <datalist id="continent-options">
                         {allContinents.map(c => <option key={c} value={c} />)}
                       </datalist>
                     </div>
                     <div className="col-12 col-md-4 animate-fade">
                       <label htmlFor="book-region" className="form-label">Region</label>
-                      <input id="book-region" type="text" className="form-control" value={region} onChange={e => setRegion(e.target.value)} list="region-options" />
+                      <input id="book-region" type="text" className="form-control" value={region} onChange={e => updateManualField('region', setRegion, e.target.value)} list="region-options" />
                       <datalist id="region-options">
                         {allRegions.map(r => <option key={r} value={r} />)}
                       </datalist>

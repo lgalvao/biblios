@@ -1,11 +1,12 @@
+import ReportActions from './ReportActions';
 import SortHeader from './SortHeader';
 import { matchesOverview } from '../utils/overview';
 import { matchesAtlasQuery, indexCollection, searchCollection, collectionOptions, centuryLabel } from '../utils/collectionSearch';
 import WorkDetails from './WorkDetails';
 import React, { useState, useMemo, useEffect, useLayoutEffect, useImperativeHandle, useRef } from 'react';
-import { Search, Edit2, Trash2, ChevronUp, ChevronDown, X, Download, FileText, Calendar, Copy } from 'lucide-react';
+import { Search, Edit2, Trash2, ChevronUp, ChevronDown, X, Download, FileText, Calendar, Copy, CircleHelp } from 'lucide-react';
 import { escapeCSVField } from '../utils/catalogCsv';
-import { formatMDExport, sortBooks } from '../utils/dataUtils';
+import { formatMDExport, normalizeForSearch, sortBooks } from '../utils/dataUtils';
 import { exportPDFReport } from '../utils/pdfGenerator';
 import CountryFlag from './CountryFlag';
 
@@ -26,10 +27,10 @@ export default function BookTable({
   onAuthorFilterChange,
   selectedCategory = 'all',
   onCategoryFilterChange = () => {},
-  onShowToast,
-  onOpenStatsReport
+  onShowToast
 }) {
   const [previousView, setPreviousView] = useState(null);
+  const collection = useRef(null);
   const scrollArea = useRef(null);
   const restorePosition = useRef(null);
   const [filterCentury, setFilterCentury] = useState('all');
@@ -248,6 +249,19 @@ export default function BookTable({
 
   const { authors, countries, continents, regions, languages, tags, centuries } = useMemo(() => collectionOptions(books), [books]);
 
+  const [searchHelpOpen, setSearchHelpOpen] = useState(false);
+  const [authorQuery, setAuthorQuery] = useState('');
+  const filtersButton = useRef(null);
+  const authorMatches = useMemo(() => {
+    const query = normalizeForSearch(authorQuery.trim());
+    return authors.filter(author => author === selectedAuthor || normalizeForSearch(author).includes(query));
+  }, [authorQuery, authors, selectedAuthor]);
+
+  const toggleFilters = () => {
+    if (filtersOpen) setAuthorQuery('');
+    setFiltersOpen(!filtersOpen);
+  };
+
   const clearPages = () => {
     setFilterPagesDir('all');
     setFilterPagesVal('');
@@ -293,7 +307,7 @@ export default function BookTable({
     focusSelection.current = false;
     scrollArea.current.scrollTop = 0;
     selectionReturn.current?.focus({ preventScroll: true });
-    document.documentElement.scrollTop = 0;
+    collection.current.scrollTop = 0;
   });
 
   const chips = [
@@ -316,7 +330,8 @@ export default function BookTable({
 
   useLayoutEffect(() => {
     if (restorePosition.current !== null) {
-      scrollArea.current.scrollTop = restorePosition.current;
+      collection.current.scrollTop = restorePosition.current.card;
+      scrollArea.current.scrollTop = restorePosition.current.table;
       restorePosition.current = null;
     }
   }, [previousView]);
@@ -343,7 +358,7 @@ export default function BookTable({
     setSortColumn(view.sortColumn);
     setSortDirection(view.sortDirection);
     setExpandedBookId(view.expandedBookId);
-    restorePosition.current = view.scrollTop;
+    restorePosition.current = view.position;
     setPreviousView(null);
   };
 
@@ -352,9 +367,10 @@ export default function BookTable({
       atlasQuery, group, search, selectedCountry, selectedLanguage, selectedAuthor, selectedCategory,
       filterRead, filterCentury, filterContinent, filterRegion, filterTag,
       filterPagesDir, filterPagesVal, filterPagesValMax, searchAllFields,
-      sortColumn, sortDirection, filtersOpen, expandedBookId, scrollTop: scrollArea.current.scrollTop
+      sortColumn, sortDirection, filtersOpen, expandedBookId,
+      position: { card: collection.current.scrollTop, table: scrollArea.current.scrollTop }
     });
-    restorePosition.current = 0;
+    restorePosition.current = { card: 0, table: 0 };
     clearFilters();
     onSearchChange('');
     setter(value);
@@ -367,7 +383,7 @@ export default function BookTable({
   );
 
   return (
-    <div className="card shadow-sm border-0 rounded-3 overflow-hidden">
+    <div ref={collection} className="collection-card card shadow-sm border-0 rounded-3">
       
       {/* Controls */}
       <div className="card-header bg-white border-bottom p-3 library-controls">
@@ -382,7 +398,7 @@ export default function BookTable({
               <input 
                 type="text" 
                 className="form-control border-start-0 bg-light" 
-                aria-label="Search collection" placeholder="Search collection..." title='Combine words across fields or use "quotes" for a phrase'
+                aria-label="Search collection" placeholder="Search collection..."
                 value={search}
                 onChange={(e) => onSearchChange(e.target.value)}
               />
@@ -407,17 +423,27 @@ export default function BookTable({
                 htmlFor="searchAllFieldsSwitch"
                 style={{ fontSize: '0.75rem', fontWeight: 500 }}
               >
-                All fields
+                Include more fields
               </label>
             </div>
+            <button type="button" className="btn btn-sm btn-outline-secondary border-0 flex-shrink-0"
+              aria-label="Search help" aria-expanded={searchHelpOpen} aria-controls="collection-search-help"
+              onClick={() => setSearchHelpOpen(!searchHelpOpen)}>
+              <CircleHelp size={16} aria-hidden="true" />
+            </button>
           </div>
 
           <div className="library-tools">
             <button className="btn btn-sm btn-outline-secondary" aria-expanded={filtersOpen}
-              aria-controls="library-filters" onClick={() => setFiltersOpen(!filtersOpen)}>
+              ref={filtersButton} aria-controls="library-filters" onClick={toggleFilters}>
               Filters {filtersOpen ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
             </button>
-            <div className="position-relative" ref={dropdownRef}>
+            <div className="position-relative" ref={dropdownRef} onKeyDown={event => {
+              if (event.key === 'Escape' && showExportDropdown) {
+                setShowExportDropdown(false);
+                dropdownRef.current.querySelector('button').focus();
+              }
+            }}>
               <button 
                 className="btn btn-sm btn-outline-secondary d-flex align-items-center gap-1.5"
                 onClick={() => setShowExportDropdown(!showExportDropdown)}
@@ -428,6 +454,7 @@ export default function BookTable({
               </button>
               {showExportDropdown && (
                 <ul className="dropdown-menu show position-absolute library-export mt-1 shadow-sm" style={{ zIndex: 1000, minWidth: '120px' }}>
+                  <li className="dropdown-header">List of works</li>
                   <li>
                     <button className="dropdown-item d-flex align-items-center gap-2" onClick={exportCSV}>
                       <FileText size={14} className="text-secondary" />
@@ -453,18 +480,9 @@ export default function BookTable({
                     </button>
                   </li>
                   <li><hr className="dropdown-divider" /></li>
-                  <li>
-                    <button 
-                      className="dropdown-item d-flex align-items-center gap-2 fw-semibold text-primary" 
-                      onClick={() => {
-                        if (onOpenStatsReport) onOpenStatsReport(filteredBooks);
-                        setShowExportDropdown(false);
-                      }}
-                    >
-                      <FileText size={14} />
-                      <span>Statistics Report</span>
-                    </button>
-                  </li>
+                  <ReportActions books={filteredBooks} onShowToast={onShowToast}
+                    scope={selectedCategory === 'all' ? 'Current results' : selectedCategory + ' results'}
+                    close={() => setShowExportDropdown(false)} />
                 </ul>
               )}
             </div>
@@ -474,15 +492,25 @@ export default function BookTable({
           </div>
         </div>
 
+        <div id="collection-search-help" className="small text-body-secondary mt-2" hidden={!searchHelpOpen}>
+          <p className="mb-1">Search covers title, author, country, original language, category and tags.
+            Turn on <strong>Include more fields</strong> to also search description, publication year, continent, region and pages.</p>
+          <p className="mb-0">Combine words across fields or put a phrase in quotation marks.</p>
+        </div>
+
         <div id="library-filters" hidden={!filtersOpen}>
-          <div className="small text-body-secondary mt-3">Combine terms across fields or use quotation marks for an exact phrase.</div>
-          <div className="row g-2 mt-1">
+          <div className="row g-2 mt-2">
             <div className="col-12 col-md-6 col-lg-4">
-              <select className="form-select form-select-sm" aria-label="Author" value={selectedAuthor || ''}
+              <div className="input-group input-group-sm">
+              <input type="search" className="form-control" aria-label="Find an author"
+                placeholder="Find an author" value={authorQuery} onChange={e => setAuthorQuery(e.target.value)} />
+              <select className="form-select" aria-label="Author" value={selectedAuthor || ''}
                 onChange={e => onAuthorFilterChange(e.target.value)}>
                 <option value="">All authors</option>
-                {filtersOpen && authors.map(author => <option key={author}>{author}</option>)}
+                {filtersOpen && authorMatches.map(author => <option key={author}>{author}</option>)}
+                {!authorMatches.length && <option disabled>No matching authors</option>}
               </select>
+              </div>
             </div>
             <div className="col-6 col-md-3 col-lg-2">
               <select className="form-select form-select-sm" aria-label="Country" value={selectedCountry || ''}
@@ -498,6 +526,22 @@ export default function BookTable({
                 {centuries.map(n => <option key={n} value={n}>{centuryLabel(n)}</option>)}
               </select>
             </div>
+            {/* Language Select */}
+            <div className="col-6 col-md-3 col-lg-2">
+              <select
+                className="form-select form-select-sm bg-light"
+                aria-label="Language" value={selectedLanguage || 'all'}
+                onChange={(e) => onLanguageFilterChange(e.target.value === 'all' ? '' : e.target.value)}
+              >
+                <option value="all">All Languages</option>
+                {languages.map(l => <option key={l} value={l}>{l}</option>)}
+              </select>
+            </div>
+
+          </div>
+          <details className="mt-2">
+            <summary className="small text-body-secondary">More filters</summary>
+            <div className="row g-2 mt-0">
             {/* Continent Select */}
             <div className="col-6 col-md-3 col-lg-2">
               <select className="form-select form-select-sm bg-light" aria-label="Continent" value={filterContinent} onChange={(e) => setFilterContinent(e.target.value)}>
@@ -514,34 +558,21 @@ export default function BookTable({
               </select>
             </div>
 
-            {/* Language Select */}
-            <div className="col-6 col-md-3 col-lg-2">
-              <select
-                className="form-select form-select-sm bg-light"
-                aria-label="Language" value={selectedLanguage || 'all'}
-                onChange={(e) => onLanguageFilterChange(e.target.value === 'all' ? '' : e.target.value)}
-              >
-                <option value="all">All Languages</option>
-                {languages.map(l => <option key={l} value={l}>{l}</option>)}
-              </select>
-            </div>
-
             <div className="col-6 col-md-3 col-lg-2">
               <select className="form-select form-select-sm bg-light" aria-label="Reading status"
                 value={filterRead} onChange={e => setFilterRead(e.target.value)}>
-                <option value="all">Any reading status</option>
+                <option value="all">Reading status</option>
                 <option value="unread">Unread</option>
                 <option value="progress">In progress</option>
                 <option value="read">Read</option>
               </select>
             </div>
-            {/* Tag Select */}
-            <div className="col-6 col-md-3 col-lg-2">
+            {tags.length > 0 && <div className="col-6 col-md-3 col-lg-2">
               <select className="form-select form-select-sm bg-light" aria-label="Tag" value={filterTag} onChange={(e) => setFilterTag(e.target.value)}>
                 <option value="all">All Tags</option>
                 {tags.map(t => <option key={t} value={t}>{t}</option>)}
               </select>
-            </div>
+            </div>}
 
             {/* Pages Range Filter */}
             <div className="col-12 col-md-6 col-lg-6">
@@ -585,7 +616,12 @@ export default function BookTable({
                 )}
               </div>
             </div>
-          </div>
+            </div>
+          </details>
+          <button className="btn btn-sm btn-outline-secondary d-md-none mt-2" onClick={() => {
+            toggleFilters();
+            filtersButton.current?.focus();
+          }}>Show {filteredBooks.length} {filteredBooks.length === 1 ? 'work' : 'works'}</button>
         </div>
 
         {/* Mobile-only Sort Bar */}
@@ -631,7 +667,7 @@ export default function BookTable({
       </div>
 
       {/* Table */}
-      <div ref={scrollArea} className="table-responsive" style={{ maxHeight: 'calc(100vh - 280px)', minHeight: '400px', overflowY: 'auto' }}>
+      <div ref={scrollArea} className="table-responsive">
         <table className="collection-table table table-hover align-middle mb-0" style={{ fontSize: '0.85rem' }}>
           <thead className="table-light sticky-top" style={{ zIndex: 10 }}>
             <tr>
@@ -660,7 +696,7 @@ export default function BookTable({
                     <>
                       <p>Try fewer words, a different spelling or another title.</p>
                       <button className="btn canon-add" onClick={() => onSearchChange('')}>Clear query</button>
-                      {!searchAllFields && <button className="btn btn-sm btn-outline-secondary ms-2" onClick={() => setSearchAllFields(true)}>Search all fields</button>}
+                      {!searchAllFields && <button className="btn btn-sm btn-outline-secondary ms-2" onClick={() => setSearchAllFields(true)}>Include more fields</button>}
                     </>
                   )}
                 </td>
@@ -789,7 +825,7 @@ export default function BookTable({
                         <Edit2 size={14} aria-hidden="true" />
                       </button>
                       <button 
-                        className={`btn border-0 transition-all ${deletingId === b.id ? 'btn-danger text-white px-2 fw-bold' : 'btn-outline-secondary text-danger'}`} 
+                        className={`btn border-0 transition-all ${deletingId === b.id ? 'btn-danger text-white px-2 fw-bold' : 'btn-outline-secondary'}`}
                         style={{ padding: '0.4rem', fontSize: deletingId === b.id ? '0.7rem' : 'inherit' }} 
                         onClick={(e) => handleDeleteClick(e, b.id)}
                         title={deletingId === b.id ? "Confirm delete" : "Delete"}

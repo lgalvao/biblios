@@ -81,7 +81,14 @@ Abra o título e escolha o autor, o país, o idioma ou o século para consultar
 obras relacionadas no catálogo inteiro. **Back to previous results** recupera a
 seleção anterior na sessão atual. **Clear filters** mantém a consulta digitada.
 
-Em **Overview**, abra uma barra ou linha para ver as obras do indicador.
+Em **Overview**, selecione uma categoria ou use **All** para explorar o cânone
+inteiro. Abra uma barra ou linha para consultar as obras do indicador. A busca
+na lista localiza nomes na dimensão ativa. O CSV em **Export** inclui todas as
+linhas encontradas, na ordem escolhida, inclusive as de outras páginas.
+Os relatórios PDF e Markdown cobrem o recorte da categoria inteira, com uma
+seção de autores com duas ou mais obras. Para exportar estatísticas de uma
+busca de obras específica, use **Export** na Collection.
+
 No **Atlas**, escolha continente, região ou país. O painel do país inicia em ordem alfabética de título. Clique em Title, Author ou Year para ordenar e repita o clique para inverter. A tabela mostra título,
 autor e ano e aceita uma busca contínua por título ou autor. Feche com Esc ou
 clique no oceano. **View in Collection** abre o recorte sem os filtros anteriores

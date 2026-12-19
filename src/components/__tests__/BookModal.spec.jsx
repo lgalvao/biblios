@@ -30,6 +30,31 @@ describe('BookModal Component tests', () => {
     onClose: vi.fn()
   };
 
+  it('updates author suggestions and preserves a manually corrected language', () => {
+    const books = mockBooks.map((book, index) => ({
+      ...book,
+      originalLanguage: index ? 'English' : 'Portuguese',
+    }));
+    render(<BookModal {...defaultProps} books={books} />);
+
+    const author = screen.getByLabelText(/Author/i);
+    const country = screen.getByLabelText(/Country/i);
+    const language = screen.getByLabelText(/Original language/i);
+
+    fireEvent.change(author, { target: { value: 'Machado de Assis' } });
+    expect(country.value).toBe('Brazil');
+    expect(language.value).toBe('Portuguese');
+
+    fireEvent.change(author, { target: { value: 'George Orwell' } });
+    expect(country.value).toBe('England');
+    expect(language.value).toBe('English');
+
+    fireEvent.change(language, { target: { value: 'French' } });
+    fireEvent.change(author, { target: { value: 'Unknown author' } });
+    expect(country.value).toBe('');
+    expect(language.value).toBe('French');
+  });
+
   it('preenche automaticamente país, região e continente quando um autor conhecido é digitado/selecionado', () => {
     render(<BookModal {...defaultProps} />);
 

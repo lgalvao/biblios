@@ -28,8 +28,8 @@ export default defineConfig({
             if (id.includes('react') || id.includes('scheduler') || id.includes('prop-types')) {
               return 'vendor-react';
             }
-            if (id.includes('recharts') || id.includes('d3') || id.includes('victory') || id.includes('internmap') || id.includes('lodash')) {
-              return 'vendor-charts';
+            if (id.includes('/d3-') || id.includes('/topojson-client/') || id.includes('/internmap/')) {
+              return 'vendor-geo';
             }
             if (id.includes('lucide-react')) {
               return 'vendor-icons';

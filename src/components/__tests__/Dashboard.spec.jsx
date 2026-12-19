@@ -1,18 +1,6 @@
-import { describe, it, expect, vi } from 'vitest';
+import { it, expect, vi } from 'vitest';
 import { render, screen, fireEvent, within } from '@testing-library/react';
 import Dashboard from '../Dashboard';
-
-// Mock Recharts to avoid container size errors in jsdom
-vi.mock('recharts', () => ({
-  ResponsiveContainer: ({ children }) => <div data-testid="responsive-container">{children}</div>,
-  Cell: () => <div data-testid="recharts-cell" />,
-  Tooltip: () => <div data-testid="recharts-tooltip" />,
-  BarChart: ({ children }) => <div data-testid="recharts-barchart">{children}</div>,
-  Bar: () => <div data-testid="recharts-bar" />,
-  XAxis: () => <div data-testid="recharts-xaxis" />,
-  YAxis: () => <div data-testid="recharts-yaxis" />,
-  CartesianGrid: () => <div data-testid="recharts-cartesiangrid" />
-}));
 
 const mockBooks = [
   {
@@ -45,178 +33,111 @@ const mockBooks = [
   }
 ];
 
-describe('Dashboard Component tests', () => {
-  it('renders basic KPI cards correctly', () => {
-    render(<Dashboard books={mockBooks} />);
+const button = name => screen.getByRole('button', { name })
+const dimension = name => within(screen.getByRole('group', { name: 'Explore by' })).getByText(name)
 
-    expect(screen.getByText('Works').closest('.card')).toHaveTextContent('2');
-    expect(screen.getByText('Authors', { selector: 'p' }).closest('.card')).toHaveTextContent('2');
-    const history = screen.getByText('My reading history');
-    expect(history.closest('details').open).toBe(false);
-    fireEvent.click(history);
-    expect(history.closest('details')).toHaveTextContent('1 work read (50%)');
-    expect(history.closest('details')).toHaveTextContent('100 / 300');
-  });
+it('keeps personal data collapsed and avoids redundant category cards', () => {
+  const books = mockBooks.map(b => ({ ...b, category: 'Drama', tags: [] }))
+  const open = vi.fn()
+  render(<Dashboard books={books} category="Drama" onOpenGroup={open} />)
+  expect(screen.getByText('2 authors')).toBeVisible()
+  expect(screen.queryByText('Categories')).toBeNull()
+  expect(screen.queryByText('Tags')).toBeNull()
+  expect(screen.getAllByRole('table')).toHaveLength(1)
+  fireEvent.click(button('View in Collection'))
+  expect(open).toHaveBeenCalledWith()
+  const history = screen.getByText('My reading history').closest('details')
+  expect(history.open).toBe(false)
+  fireEvent.click(screen.getByText('My reading history'))
+  expect(history).toHaveTextContent('1 work read (50%)')
+  expect(history).toHaveTextContent('100 / 300')
+})
 
-  it('renders all breakdown tables including Tags', () => {
-    render(<Dashboard books={mockBooks} />);
+it('offers one searchable dimension and one empty state', () => {
+  render(<Dashboard books={mockBooks} />)
+  fireEvent.click(dimension('Tags'))
+  expect(screen.getByText('fiction').closest('tr')).toHaveTextContent('2')
+  expect(screen.getByText('classic').closest('tr')).toHaveTextContent('1')
+  const search = screen.getByLabelText('Search tags')
+  fireEvent.change(search, { target: { value: 'hist' } })
+  expect(screen.getByText('history')).toBeVisible()
+  expect(screen.queryByText('classic')).toBeNull()
+  fireEvent.change(search, { target: { value: 'no match' } })
+  expect(screen.getAllByText(/No matching tags/)).toHaveLength(1)
+  fireEvent.click(button('Clear search'))
+  expect(search).toHaveValue('')
+  fireEvent.click(dimension('Languages'))
+  expect(screen.getByText('Spanish')).toBeVisible()
+  expect(screen.queryByText('classic')).toBeNull()
+})
 
-    expect(screen.getByRole('heading', { name: 'Countries', level: 6 })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Regions', level: 6 })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Continents', level: 6 })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Original Languages', level: 6 })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Chronology (Centuries)', level: 6 })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Tags', level: 6 })).toBeInTheDocument();
+it('returns null when empty', () => {
+  expect(render(<Dashboard books={[]} />).container.firstChild).toBeNull()
+})
 
-    // Verify tag counts: fiction has 2 occurrences, classic and history have 1
-    expect(screen.getByText('fiction')).toBeInTheDocument();
-    expect(screen.getByText('classic')).toBeInTheDocument();
-    expect(screen.getByText('history')).toBeInTheDocument();
+it('opens every century and period, including BC, unknown and ordinal suffixes', () => {
+  const open = vi.fn()
+  const years = ['1', '1010', '1110', '1211', '2005', '2102', '2201', 'Unknown', '370 BC']
+  render(<Dashboard books={years.map(year => ({ ...mockBooks[0], year }))} onOpenGroup={open} />)
+  fireEvent.click(button(/earlier centuries/))
+  for (const label of ['1st', '11th', '12th', '13th', '21st', '22nd', '23rd']) {
+    expect(screen.getByText(label + ' Century')).toBeVisible()
+  }
+  expect(screen.getByText('Unknown')).toBeVisible()
+  fireEvent.click(screen.getByText('4th Century BC'))
+  expect(open).toHaveBeenCalledWith({ field: 'century', label: '4th Century BC', count: 1 })
+  fireEvent.click(button('Periods'))
+  fireEvent.click(screen.getByText('Pre-1850'))
+  expect(open).toHaveBeenCalledWith({ field: 'period', label: 'Pre-1850', count: 5 })
+})
 
-    // Verify values in rows
-    const fictionRow = screen.getByText('fiction').closest('tr');
-    expect(fictionRow).toHaveTextContent('2');
+it('uses UK, Americas and Asia and Oceania throughout', () => {
+  const countries = ['England', 'Scotland', 'Wales', 'Northern Ireland', 'UK']
+  const continents = ['South America', 'Central America', 'North America', 'Asia', 'Oceania']
+  render(<Dashboard books={countries.map((country, i) => ({ ...mockBooks[0], country, continent: continents[i] }))} />)
+  expect(button('View Americas in Collection (3)')).toBeVisible()
+  expect(button('View Asia and Oceania in Collection (2)')).toBeVisible()
+  fireEvent.click(dimension('Countries'))
+  expect(button('View country UK in Collection (5)')).toBeVisible()
+})
 
-    const classicRow = screen.getByText('classic').closest('tr');
-    expect(classicRow).toHaveTextContent('1');
-  });
+it('shows only meaningful tags', () => {
+  render(<Dashboard books={[{ ...mockBooks[0], tags: ['Valid', '', null, undefined] }]} />)
+  fireEvent.click(dimension('Tags'))
+  expect(screen.getByText('Valid')).toBeVisible()
+})
 
-  it('filters breakdown lists via search input', () => {
-    render(<Dashboard books={mockBooks} />);
-
-    const searchInput = screen.getByPlaceholderText('Search breakdowns...');
-    expect(searchInput).toBeInTheDocument();
-
-    // Filter by "hist"
-    fireEvent.change(searchInput, { target: { value: 'hist' } });
-
-    // history should be visible but classic should be gone
-    expect(screen.getByText('history')).toBeInTheDocument();
-    expect(screen.queryByText('classic')).not.toBeInTheDocument();
-
-    // Search for nonexistent
-    fireEvent.change(searchInput, { target: { value: 'nonexistent' } });
-    expect(screen.getAllByText('No matches found').length).toBeGreaterThan(0);
-  });
-
-  it('returns null when books list is empty', () => {
-    const { container } = render(<Dashboard books={[]} />);
-    expect(container.firstChild).toBeNull();
-  });
-
-  it('handles various ordinal numbers and centuries', () => {
-    const centuryBooks = [
-      { id: 1, year: '100', title: '1st', author: 'A' }, // 1st Century
-      { id: 2, year: '1100', title: '11th', author: 'A' }, // 11th Century
-      { id: 3, year: '1200', title: '12th', author: 'A' }, // 12th Century
-      { id: 4, year: '1300', title: '13th', author: 'A' }, // 13th Century
-      { id: 5, year: '2100', title: '21st', author: 'A' }, // 21st Century
-      { id: 6, year: '2200', title: '22nd', author: 'A' }, // 22nd Century
-      { id: 7, year: '2300', title: '23rd', author: 'A' }, // 23rd Century
-      { id: 8, year: 'Unknown', title: 'U', author: 'A' },
-      { id: 9, year: '370 BC', title: 'BC Book', author: 'A' } // 4th Century BC
-    ];
-    render(<Dashboard books={centuryBooks} />);
-    expect(screen.getByText('1st Century')).toBeInTheDocument();
-    expect(screen.getByText('11th Century')).toBeInTheDocument();
-    expect(screen.getByText('12th Century')).toBeInTheDocument();
-    expect(screen.getByText('13th Century')).toBeInTheDocument();
-    expect(screen.getByText('21st Century')).toBeInTheDocument();
-    expect(screen.getByText('22nd Century')).toBeInTheDocument();
-    expect(screen.getByText('23rd Century')).toBeInTheDocument();
-    expect(screen.getByText('Unknown')).toBeInTheDocument();
-    expect(screen.getByText('4th Century BC')).toBeInTheDocument();
-  });
-
-  it('normaliza países do Reino Unido, agrupa Américas e mescla Ásia e Oceania', () => {
-    const geoBooks = [
-      { id: 1, country: 'England', continent: 'Europe', title: 'T', author: 'A' },
-      { id: 2, country: 'Scotland', continent: 'Europe', title: 'T', author: 'A' },
-      { id: 3, country: 'Wales', continent: 'Europe', title: 'T', author: 'A' },
-      { id: 4, country: 'Northern Ireland', continent: 'Europe', title: 'T', author: 'A' },
-      { id: 5, country: 'United Kingdom', continent: 'Europe', title: 'T', author: 'A' },
-      { id: 6, country: 'Brazil', continent: 'South America', title: 'T', author: 'A' },
-      { id: 7, country: 'USA', continent: 'North America', title: 'T', author: 'A' },
-      { id: 8, country: 'Guatemala', continent: 'Central America', title: 'T', author: 'A' },
-      { id: 9, country: 'Japan', continent: 'Asia', title: 'T', author: 'A' },
-      { id: 10, country: 'Australia', continent: 'Oceania', title: 'T', author: 'A' }
-    ];
-    render(<Dashboard books={geoBooks} />);
-    
-    // O Reino Unido deve ser agrupado como UK
-    const ukRow = screen.getByText('UK').closest('tr');
-    expect(ukRow).toHaveTextContent('5');
-    
-    // As Américas devem ser agrupadas como Americas no detailedStats.continent
-    const americasRow = screen.getByText('Americas').closest('tr');
-    expect(americasRow).toHaveTextContent('3');
-
-    // Ásia e Oceania devem ser agrupadas como Asia and Oceania no detailedStats.continent
-    const asiaOceaniaRow = screen.getByText('Asia and Oceania').closest('tr');
-    expect(asiaOceaniaRow).toHaveTextContent('2');
-  });
-
-  it('calculates era distribution correctly', () => {
-    const eraBooks = [
-      { id: 1, year: '1800', title: 'Pre', author: 'A' },
-      { id: 2, year: '1860', title: '1850', author: 'A' },
-      { id: 3, year: '1880', title: '1875', author: 'A' },
-      { id: 4, year: '1910', title: '1900', author: 'A' },
-      { id: 5, year: '1930', title: '1925', author: 'A' },
-      { id: 6, year: '1960', title: '1950', author: 'A' },
-      { id: 7, year: '1980', title: '1975', author: 'A' },
-      { id: 8, year: '2010', title: '2000', author: 'A' }
-    ];
-    render(<Dashboard books={eraBooks} />);
-    // This is mostly validated by checking if it renders without crash as we mocked BarChart
-    expect(screen.getAllByTestId('recharts-barchart').length).toBe(2);
-  });
-
-  it('handles books with empty or improperly formatted tags', () => {
-    const books = [
-      { id: 1, title: 'B1', country: 'Brazil', year: '1900', tags: ['Valid', '', null, undefined] }
-    ];
-    render(<Dashboard books={books} onSelectCountry={vi.fn()} onSelectTag={vi.fn()} />);
-    
-    // Valid tag should be shown
-    expect(screen.getByText('Valid')).toBeInTheDocument();
-  });
-
-
-  it('renders Country CSV export button and triggers export click', () => {
-    // Mock URL functions
-    const createObjectURLMock = vi.fn(() => 'blob:mock-url');
-    const revokeObjectURLMock = vi.fn();
-    window.URL.createObjectURL = createObjectURLMock;
-    window.URL.revokeObjectURL = revokeObjectURLMock;
-
-    // Mock HTMLAnchorElement click
-    const clickMock = vi.fn();
-    const originalCreateElement = document.createElement;
-    document.createElement = vi.fn().mockImplementation((tagName) => {
-      const element = originalCreateElement.call(document, tagName);
-      if (tagName === 'a') {
-        element.click = clickMock;
-      }
-      return element;
-    });
-
-    render(<Dashboard books={mockBooks} />);
-
-    // Check that CSV button is in Countries card
-    const countriesCard = screen.getByText('Countries', { selector: 'p' }).closest('.card');
-    const csvButton = within(countriesCard).getByRole('button', { name: /CSV/i });
-    expect(countriesCard).toContainElement(csvButton);
-
-    // Click CSV button
-    fireEvent.click(csvButton);
-
-    // Verify it created a blob URL and clicked the download link
-    expect(createObjectURLMock).toHaveBeenCalled();
-    expect(clickMock).toHaveBeenCalled();
-    expect(revokeObjectURLMock).toHaveBeenCalled();
-
-    // Restore original createElement
-    document.createElement = originalCreateElement;
-  });
-});
+it('exports all matching rows in display order and scopes the report to the whole category', async () => {
+  const books = Array.from({ length: 13 }, (_, i) => ({
+    ...mockBooks[0], author: i ? 'Writer ' + i : 'Other', category: 'Drama'
+  }))
+  const create = vi.fn(() => 'blob:test')
+  const revoke = vi.fn()
+  vi.stubGlobal('URL', class extends URL {
+    static createObjectURL = create
+    static revokeObjectURL = revoke
+  })
+  const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+  try {
+    render(<Dashboard books={books} category="Drama" />)
+    fireEvent.change(screen.getByLabelText('Search authors'), { target: { value: 'writer' } })
+    fireEvent.click(within(screen.getByRole('table')).getByText('Authors'))
+    fireEvent.click(button('Next page'))
+    expect(screen.getByText('Writer 12')).toBeVisible()
+    fireEvent.click(screen.getByText('Export'))
+    expect(screen.getByText('Authors · 12 rows')).toBeVisible()
+    expect(screen.getByText('Statistics · Drama · 13 works')).toBeVisible()
+    fireEvent.click(button('Export list as CSV'))
+    const text = await new Promise(resolve => {
+      const reader = new FileReader()
+      reader.onload = () => resolve(reader.result)
+      reader.readAsText(create.mock.calls[0][0])
+    })
+    expect(text.split('\r\n')).toEqual(['Authors,Works', ...Array.from({ length: 12 }, (_, i) => 'Writer ' + (i + 1) + ',1')])
+    expect(click).toHaveBeenCalled()
+    expect(revoke).toHaveBeenCalled()
+  } finally {
+    click.mockRestore()
+    vi.unstubAllGlobals()
+  }
+})

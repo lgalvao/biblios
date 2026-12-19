@@ -1,205 +1,49 @@
-import { collectionCountry } from './collection.js'
-import { jsPDF } from 'jspdf';
-import { normalizeToASCII, parseYear } from './dataUtils';
+import { overviewGroups, rankedGroups } from './overview.js'
+import { jsPDF } from 'jspdf'
+import { normalizeToASCII } from './dataUtils.js'
 
-// Converte número de século para numeral romano em Inglês
-const seculoParaRomano = (num) => {
-  const romanos = {
-    21: 'XXI',
-    20: 'XX',
-    19: 'XIX',
-    18: 'XVIII',
-    17: 'XVII',
-    16: 'XVI',
-    15: 'XV',
-    14: 'XIV',
-    13: 'XIII',
-    12: 'XII',
-    11: 'XI',
-    10: 'X',
-    9: 'IX',
-    8: 'VIII',
-    7: 'VII',
-    6: 'VI',
-    5: 'V',
-    4: 'IV',
-    3: 'III',
-    2: 'II',
-    1: 'I'
-  };
-  return romanos[num] ? `${romanos[num]} Century` : `${num} Century`;
-};
-
-// Extrai o século a partir da string do ano
-const obterSeculoDoAno = (anoStr) => {
-  const yr = parseYear(anoStr);
-  if (yr === null || yr === 0) return 'Unknown Century';
-  
-  const isBc = yr < 0;
-  const absYr = Math.abs(yr);
-  const seculo = Math.floor((absYr - 1) / 100) + 1;
-  const romano = seculoParaRomano(seculo);
-  
-  return isBc ? `${romano} BC` : romano;
-};
-
-/**
- * Calcula as estatísticas dos livros fornecidos.
- */
-export const calculateStats = (books) => {
-  if (!books) return null;
-  const totalBooks = books.length;
-  const contagemContinente = {};
-  const contagemPais = {};
-  const contagemIdioma = {};
-  const contagemSeculo = {};
-  const contagemAutor = {};
-  const contagemCategoria = {};
-
-  books.forEach(b => {
-    // Categoria
-    const cat = b.category || 'Unknown';
-    contagemCategoria[cat] = (contagemCategoria[cat] || 0) + 1;
-
-    // Continente
-    let cont = b.continent ? b.continent.trim() : 'Unknown Continent';
-    if (cont === 'Asia' || cont === 'Oceania') {
-      cont = 'Asia and Oceania';
-    }
-    contagemContinente[cont] = (contagemContinente[cont] || 0) + 1;
-
-    // País
-    const pais = collectionCountry(b.country) || 'Unknown Country';
-    contagemPais[pais] = (contagemPais[pais] || 0) + 1;
-
-    // Idioma Original
-    const idioma = b.originalLanguage ? b.originalLanguage.trim() : 'Unknown Language';
-    contagemIdioma[idioma] = (contagemIdioma[idioma] || 0) + 1;
-
-    // Século
-    const seculo = obterSeculoDoAno(b.year);
-    contagemSeculo[seculo] = (contagemSeculo[seculo] || 0) + 1;
-
-    // Autor
-    const autor = b.author ? b.author.trim() : 'Unknown Author';
-    contagemAutor[autor] = (contagemAutor[autor] || 0) + 1;
-  });
-
-  const ordenarEstatísticas = (objetoContagem) => {
-    return Object.entries(objetoContagem)
-      .map(([label, count]) => ({ label, count }))
-      .sort((a, b) => {
-        if (b.count !== a.count) {
-          return b.count - a.count; // Contagem decrescente
-        }
-        return a.label.localeCompare(b.label); // Ordem alfabética crescente
-      });
-  };
-
-  const byContinent = ordenarEstatísticas(contagemContinente);
-  const byCountry = ordenarEstatísticas(contagemPais);
-  const byLanguage = ordenarEstatísticas(contagemIdioma);
-  const byCentury = ordenarEstatísticas(contagemSeculo);
-  const byCategory = ordenarEstatísticas(contagemCategoria);
-
-  // Apenas autores com mais de 1 livro
-  const byAuthorFiltered = Object.entries(contagemAutor)
-    .filter(([, count]) => count > 1)
-    .map(([label, count]) => ({ label, count }))
-    .sort((a, b) => {
-      if (b.count !== a.count) {
-        return b.count - a.count;
-      }
-      return a.label.localeCompare(b.label);
-    });
-
+export function calculateStats(books) {
+  if (!books) return null
+  const groups = overviewGroups(books)
+  const rank = field => rankedGroups(groups[field]).map(({ label, count }) => ({ label, count }))
   return {
-    totalBooks,
-    byContinent,
-    byCountry,
-    byLanguage,
-    byCentury,
-    byCategory,
-    byAuthor: byAuthorFiltered
-  };
-};
-
-/**
- * Gera o conteúdo do relatório de estatísticas no formato Markdown.
- */
-export const generateStatsMarkdown = (books, stats) => {
-  const s = stats || calculateStats(books);
-  if (!s) return '';
-
-  let md = `# World Literary Canon · Collection Statistics\n\n`;
-  md += `**Total Books**: ${s.totalBooks}\n\n`;
-
-  md += `## Books by Continent\n`;
-  if (s.byContinent.length === 0) {
-    md += `- No data available\n`;
-  } else {
-    s.byContinent.forEach(item => {
-      md += `- ${item.label}: ${item.count}\n`;
-    });
+    totalBooks: books.length,
+    byContinent: rank('continent'),
+    byCountry: rank('country'),
+    byRegion: rank('region'),
+    byLanguage: rank('language'),
+    byCentury: groups.century.map(({ label, count }) => ({ label, count })),
+    byCategory: rank('category'),
+    byAuthor: rank('author').filter(item => item.count > 1)
   }
-  md += `\n`;
+}
 
-  md += `## Books by Category\n`;
-  if (s.byCategory.length === 0) {
-    md += `- No data available\n`;
-  } else {
-    s.byCategory.forEach(item => {
-      md += `- ${item.label}: ${item.count}\n`;
-    });
+function sections(stats) {
+  return [
+    ['Works by Continent', stats.byContinent],
+    ['Works by Region', stats.byRegion],
+    ...(stats.byCategory.length > 1 ? [['Works by Category', stats.byCategory]] : []),
+    ['Works by Century', stats.byCentury],
+    ['Works by Original Language', stats.byLanguage],
+    ['Works by Country', stats.byCountry],
+    ['Authors with two or more works', stats.byAuthor]
+  ]
+}
+
+export function generateStatsMarkdown(books, stats, scope = 'Full canon') {
+  const s = stats || calculateStats(books)
+  if (!s) return ''
+  const lines = ['# World Literary Canon · Collection Statistics', '', scope, '', `**Total Works**: ${s.totalBooks}`, '']
+  for (const [title, items] of sections(s)) {
+    lines.push('## ' + title, '')
+    if (!items.length) lines.push('- No data available')
+    for (const item of items) lines.push(`- ${item.label}: ${item.count}`)
+    lines.push('')
   }
-  md += `\n`;
+  return lines.join('\n')
+}
 
-  md += `## Books by Century\n`;
-  if (s.byCentury.length === 0) {
-    md += `- No data available\n`;
-  } else {
-    s.byCentury.forEach(item => {
-      md += `- ${item.label}: ${item.count}\n`;
-    });
-  }
-  md += `\n`;
-
-  md += `## Books by Original Language\n`;
-  if (s.byLanguage.length === 0) {
-    md += `- No data available\n`;
-  } else {
-    s.byLanguage.forEach(item => {
-      md += `- ${item.label}: ${item.count}\n`;
-    });
-  }
-  md += `\n`;
-
-  md += `## Books by Country\n`;
-  if (s.byCountry.length === 0) {
-    md += `- No data available\n`;
-  } else {
-    s.byCountry.forEach(item => {
-      md += `- ${item.label}: ${item.count}\n`;
-    });
-  }
-  md += `\n`;
-
-  md += `## Books by Author (Only if the author has more than one)\n`;
-  if (s.byAuthor.length === 0) {
-    md += `- No author with more than one book registered\n`;
-  } else {
-    s.byAuthor.forEach(item => {
-      md += `- ${item.label}: ${item.count}\n`;
-    });
-  }
-
-  return md;
-};
-
-/**
- * Exporta o relatório de estatísticas em formato PDF e inicia o download.
- */
-export const exportStatsPDF = (books, stats) => {
+export const exportStatsPDF = (books, stats, scope = 'Full canon') => {
   const s = stats || calculateStats(books);
   if (!s || s.totalBooks === 0) return;
 
@@ -254,7 +98,7 @@ export const exportStatsPDF = (books, stats) => {
   doc.setFontSize(8.5);
   doc.setTextColor(71, 85, 105); // Slate-600
   const dataGeracao = new Date().toLocaleDateString('en-US');
-  doc.text(`Generated on ${dataGeracao}  |  Total Books: ${s.totalBooks}`, margin, y);
+  doc.text(`${normalizeToASCII(scope)}  |  ${dataGeracao}  |  Total Works: ${s.totalBooks}`, margin, y);
   y += 10;
 
   const renderSection = (titulo, items, emptyMessage = 'No data available') => {
@@ -264,11 +108,11 @@ export const exportStatsPDF = (books, stats) => {
     y += 2;
     doc.setFont('Helvetica', 'bold');
     doc.setFontSize(10.5);
-    doc.setTextColor(13, 110, 253); // Azul Primário
+    doc.setTextColor(24, 93, 83);
     doc.text(normalizeToASCII(titulo.toUpperCase()), margin, y);
 
     // Linha divisória da Seção
-    doc.setDrawColor(13, 110, 253);
+    doc.setDrawColor(24, 93, 83);
     doc.setLineWidth(0.3);
     doc.line(margin, y + 1.5, pageWidth - margin, y + 1.5);
     y += 5.5;
@@ -306,12 +150,6 @@ export const exportStatsPDF = (books, stats) => {
     y += 3; // Espaçamento extra após a seção
   };
 
-  renderSection('Books by Continent', s.byContinent);
-  renderSection('Books by Category', s.byCategory);
-  renderSection('Books by Century', s.byCentury);
-  renderSection('Books by Original Language', s.byLanguage);
-  renderSection('Books by Country', s.byCountry);
-  renderSection('Books by Author (Only if the author has more than one)', s.byAuthor, 'No author with more than one book registered');
-
-  doc.save('collection_statistics_report.pdf');
-};
+  for (const [title, items] of sections(s)) renderSection(title, items)
+  doc.save('collection_statistics_report.pdf')
+}

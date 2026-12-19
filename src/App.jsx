@@ -8,7 +8,6 @@ const BookTable = lazy(() => import('./components/BookTable'));
 const BookModal = lazy(() => import('./components/BookModal'));
 const MapView = lazy(() => import('./components/MapView'));
 const MappingsEditor = lazy(() => import('./components/MappingsEditor'));
-const StatsReportModal = lazy(() => import('./components/StatsReportModal'));
 import './App.css';
 
 import { Plus, BookOpen } from 'lucide-react';
@@ -50,19 +49,19 @@ function App() {
   }, [books]);
 
   const selectedCategory = uniqueCategories.includes(category) ? category : 'all';
-  const filteredBooks = useMemo(() => {
-    if (selectedCategory === 'all') return books;
-    return books.filter(b => b.category === selectedCategory);
-  }, [books, selectedCategory]);
-
   const [origin, setOrigin] = useState(null);
+  const overviewCategory = origin?.tab === 'dashboard' ? origin.category : selectedCategory;
   const atlasCategory = origin?.tab === 'map' ? origin.category : selectedCategory;
   const atlasBooks = useMemo(() => atlasCategory === 'all' ? books :
     books.filter(book => book.category === atlasCategory), [books, atlasCategory]);
+  const overviewPane = useRef(null);
   const returnPosition = useRef(null);
 
   function openSelection(selection) {
-    setOrigin({ tab: activeTab, category: selectedCategory, top: window.scrollY, trigger: document.activeElement });
+    setOrigin({
+      tab: activeTab, category: selectedCategory, trigger: document.activeElement,
+      top: activeTab === 'dashboard' ? overviewPane.current.scrollTop : window.scrollY
+    });
     collectionRef.current.openSelection(selection);
     setActiveTab('list');
   }
@@ -78,19 +77,11 @@ function App() {
     const position = returnPosition.current;
     if (position) {
       position.trigger?.focus({ preventScroll: true });
-      document.documentElement.scrollTop = position.top;
+      if (position.tab === 'dashboard') overviewPane.current.scrollTop = position.top;
+      else if (window.scrollY !== position.top) window.scrollTo({ top: position.top, behavior: 'instant' });
       returnPosition.current = null;
     }
   }, [activeTab]);
-
-  const [isStatsModalOpen, setIsStatsModalOpen] = useState(false);
-  const [statsBooksList, setStatsBooksList] = useState([]);
-
-  const handleOpenStatsModal = (booksToReport) => {
-    setStatsBooksList(booksToReport || filteredBooks);
-    setIsStatsModalOpen(true);
-  };
-
 
   const [theme, setTheme] = useState(() => {
     return localStorage.getItem('books_library_theme') || 'dark';
@@ -209,8 +200,9 @@ function App() {
     </div>;
   }
 
+  const pageClass = { map: 'atlas-page', list: 'browse-page', dashboard: 'browse-page' }[activeTab] || '';
   return (
-    <div aria-busy={syncStatus === 'saving'} className={`app-container container-fluid px-md-4 py-2 py-md-3 ${activeTab === 'map' ? 'atlas-page' : ''}`} inert={syncStatus === 'saving'}>
+    <div aria-busy={syncStatus === 'saving'} className={`app-container container-fluid px-md-4 py-2 py-md-3 ${pageClass}`} inert={syncStatus === 'saving'}>
       {syncStatus === 'saving' && <span role="status" className="position-fixed bottom-0 end-0 p-2 bg-body">Saving…</span>}
       <header className="canon-header">
         <div className="canon-brand">
@@ -218,6 +210,7 @@ function App() {
           <div><h1>Biblios</h1><p>World Literary Canon</p></div>
         </div>
         <dl className="canon-metrics" aria-label="Full collection">
+          {selectedCategory !== 'all' && <div className="metric-scope"><dt>Full canon</dt><dd className="visually-hidden">All categories</dd></div>}
           {Object.entries(summary).map(([label, count]) => (
             <div key={label}><dt>{label}</dt><dd>{count.toLocaleString('en-US')}</dd></div>
           ))}
@@ -242,7 +235,7 @@ function App() {
               }}>{label}</button>
           ))}
         </div>
-        {activeTab === 'mappings' ? <strong>Settings · Atlas Editor</strong> : (
+        {activeTab === 'mappings' ? <strong>Settings · Atlas Editor</strong> : activeTab !== 'dashboard' && (
         <div className="d-flex align-items-center gap-2 px-2">
           <label htmlFor="global-category-filter" className="small fw-bold text-muted text-uppercase mb-0 text-nowrap" style={{ fontSize: '0.75rem', letterSpacing: '0.05em' }}>
             Category:
@@ -284,14 +277,14 @@ function App() {
               </p>
             </div>
           ) : (
-            <div>
+            <div className="tab-panes">
               {(activeTab === 'dashboard' || origin?.tab === 'dashboard') && (
-                <div hidden={activeTab !== 'dashboard'}>
-                  <Dashboard visible={activeTab === 'dashboard'} category={selectedCategory} onCategoryChange={setSelectedCategory}
-                    books={filteredBooks} onOpenGroup={group => openSelection({ group })} onOpenStatsReport={handleOpenStatsModal} />
+                <div className="overview-pane" ref={overviewPane} hidden={activeTab !== 'dashboard'}>
+                  <Dashboard category={overviewCategory} onCategoryChange={setSelectedCategory}
+                    books={books} onOpenGroup={group => openSelection({ group })} onShowToast={showToast} />
                 </div>
               )}
-              <div hidden={activeTab !== 'list'}>
+              <div className="collection-pane" hidden={activeTab !== 'list'}>
                 <BookTable ref={collectionRef}
                   onBack={origin ? backToOrigin : null}
                   originName={origin?.tab === 'map' ? 'Atlas' : 'Overview'}
@@ -311,7 +304,6 @@ function App() {
                   selectedCategory={selectedCategory}
                   onCategoryFilterChange={setSelectedCategory}
                   onShowToast={showToast}
-                  onOpenStatsReport={handleOpenStatsModal}
                 />
               </div>
               {(activeTab === 'map' || origin?.tab === 'map') && (
@@ -352,23 +344,6 @@ function App() {
             tags={uniqueTags}
             onSave={handleSaveBook} 
             onClose={() => { setIsModalOpen(false); setEditingBook(null); }} 
-          />
-        </Suspense>
-      )}
-
-      {/* Stats Report Modal */}
-      {isStatsModalOpen && (
-        <Suspense fallback={
-          <div className="modal-backdrop fade show d-flex align-items-center justify-content-center" style={{ zIndex: 1050 }}>
-            <div className="spinner-border text-light" role="status">
-              <span className="visually-hidden">Loading...</span>
-            </div>
-          </div>
-        }>
-          <StatsReportModal 
-            books={statsBooksList}
-            onClose={() => setIsStatsModalOpen(false)}
-            onShowToast={showToast}
           />
         </Suspense>
       )}

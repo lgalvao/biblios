@@ -123,10 +123,9 @@ describe('statsGenerator', () => {
     it('should group and sort by continent correctly', () => {
       const stats = calculateStats(testBooks);
       expect(stats.byContinent).toEqual([
+        { label: 'Americas', count: 3 },
         { label: 'Europe', count: 3 },
-        { label: 'Asia and Oceania', count: 2 },
-        { label: 'South America', count: 2 },
-        { label: 'North America', count: 1 }
+        { label: 'Asia and Oceania', count: 2 }
       ]);
     });
 
@@ -152,35 +151,20 @@ describe('statsGenerator', () => {
       ]);
     });
 
-    it('should calculate and group by century correctly, converting to roman numerals', () => {
-      const stats = calculateStats(testBooks);
-      // 1899 and 1881 are 19th century -> XIX Century
-      // 1925 and 1955 are 20th century -> XX Century
-      // 1605 and 1603 are 17th century -> XVII Century
-      // 2002 is 21st century -> XXI Century
-      // Empty year is Unknown Century
-      expect(stats.byCentury).toEqual([
-        { label: 'XIX Century', count: 2 },
-        { label: 'XVII Century', count: 2 },
-        { label: 'XX Century', count: 2 },
-        { label: 'Unknown Century', count: 1 },
-        { label: 'XXI Century', count: 1 }
-      ]);
-    });
+    it('uses the same century labels as the Overview, with chronological ties', () => {
+      expect(calculateStats(testBooks).byCentury).toEqual([
+        { label: '17th Century', count: 2 },
+        { label: '19th Century', count: 2 },
+        { label: '20th Century', count: 2 },
+        { label: '21st Century', count: 1 },
+        { label: 'Unknown', count: 1 }
+      ])
+    })
 
-    it('should handle BC years correctly and group them as Roman numerals with BC suffix', () => {
-      const bcBooks = [
-        { year: '370 BC' },
-        { year: '300 BC' },
-        { year: '45 BC' }
-      ];
-      const stats = calculateStats(bcBooks);
-      expect(stats.byCentury).toEqual([
-        { label: 'I Century BC', count: 1 },
-        { label: 'III Century BC', count: 1 },
-        { label: 'IV Century BC', count: 1 }
-      ]);
-    });
+    it('orders BC centuries from oldest to most recent', () => {
+      const stats = calculateStats(['370 BC', '300 BC', '45 BC'].map(year => ({ year })))
+      expect(stats.byCentury.map(item => item.label)).toEqual(['4th Century BC', '3rd Century BC', '1st Century BC'])
+    })
 
     it('should group by author and only include authors with more than one book', () => {
       const stats = calculateStats(testBooks);
@@ -195,6 +179,7 @@ describe('statsGenerator', () => {
       expect(calculateStats([])).toEqual({
         totalBooks: 0,
         byContinent: [],
+        byRegion: [],
         byCountry: [],
         byLanguage: [],
         byCentury: [],
@@ -209,8 +194,8 @@ describe('statsGenerator', () => {
       const markdown = generateStatsMarkdown(testBooks);
       
       expect(markdown).toContain('# World Literary Canon · Collection Statistics');
-      expect(markdown).toContain('**Total Books**: 8');
-      expect(markdown).toContain('## Books by Continent');
+      expect(markdown).toContain('**Total Works**: 8');
+      expect(markdown).toContain('## Works by Continent');
       expect(markdown).toContain('- Europe: 3');
       expect(markdown).toContain('- Asia and Oceania: 2');
       expect(markdown).toContain('- Machado de Assis: 2');
@@ -219,7 +204,7 @@ describe('statsGenerator', () => {
     it('should show empty messages when no data is present', () => {
       const markdown = generateStatsMarkdown([]);
       expect(markdown).toContain('- No data available');
-      expect(markdown).toContain('- No author with more than one book registered');
+      expect(markdown).toContain('## Authors with two or more works');
     });
   });
 
@@ -234,6 +219,19 @@ describe('statsGenerator', () => {
       expect(mockDoc.save).toHaveBeenCalledWith('collection_statistics_report.pdf');
       expect(mockDoc.text).toHaveBeenCalledWith('Statistics Report', 15, 20);
     });
+
+    it('names the selected scope and shares the grouped totals across exports', async () => {
+      const { jsPDF } = await import('jspdf')
+      const books = testBooks.map(book => ({ ...book, category: 'Drama' }))
+      const md = generateStatsMarkdown(books, null, 'Drama')
+      expect(md).toContain('Drama')
+      expect(md).toContain('- Americas: 3')
+      expect(md).not.toContain('Works by Category')
+      exportStatsPDF(books, null, 'Drama')
+      const doc = jsPDF.mock.results[0].value
+      expect(doc.text).toHaveBeenCalledWith(expect.stringContaining('Drama'), 15, 26)
+      expect(doc.text).toHaveBeenCalledWith('Americas', 15, expect.any(Number))
+    })
 
     it('should early return if books list is empty', async () => {
       const { jsPDF } = await import('jspdf');
