@@ -8,6 +8,11 @@ import { Download } from 'lucide-react';
 
 const categories = ['Novel', 'Novella', 'Nonfiction', 'Stories', 'Essays', 'Drama', 'Long verse'];
 
+function MetadataMarker({ field, edits }) {
+  if (!Object.hasOwn(edits, field)) return null;
+  return <span id={`metadata-${field}`} className="metadata-marker">Suggested</span>;
+}
+
 function CategoryOptions({ current }) {
   return [...new Set([...categories, current].filter(Boolean))].map(name => <option key={name}>{name}</option>);
 }
@@ -42,6 +47,7 @@ export default function BookModal({ saving, saveError, book, onSave, onClose, bo
   }, [author, title, books, book]);
 
   const [suggestion, setSuggestion] = useState('');
+  const [metadataEdits, setMetadataEdits] = useState({});
   const dialog = useRef(null);
   const lookup = useRef(null);
   const dirty = useRef(false);
@@ -76,14 +82,35 @@ export default function BookModal({ saving, saveError, book, onSave, onClose, bo
   };
 
   const authorFieldSources = useRef({});
+  const metadataFields = {
+    title: [title, setTitle], author: [author, setAuthor], year: [year, setYear],
+    pages: [pages, setPages], language: [originalLanguage, setOriginalLanguage],
+    description: [description, setDescription], country: [country, setCountry],
+    region: [region, setRegion], continent: [continent, setContinent]
+  };
+  const hasMetadataEdits = Object.keys(metadataEdits).length > 0;
+  const metadataDescription = field => Object.hasOwn(metadataEdits, field) ? `metadata-${field}` : undefined;
+
+  const forgetMetadataEdit = field => {
+    setMetadataEdits(edits => {
+      if (!Object.hasOwn(edits, field)) return edits;
+      const remaining = { ...edits };
+      delete remaining[field];
+      return remaining;
+    });
+  };
 
   const updateManualField = (field, setter, value) => {
+    forgetMetadataEdit(field);
     authorFieldSources.current[field] = 'manual';
     setter(value);
   };
 
-  const handleAuthorChange = (val) => {
-    setAuthor(val);
+  const handleAuthorChange = (val, apply = (field, value) => {
+    forgetMetadataEdit(field);
+    metadataFields[field][1](value);
+  }) => {
+    apply('author', val);
     const key = catalogKey(val);
     const matches = key ? books.filter(b => catalogKey(b.author) === key) : [];
     const countries = new Set(matches.map(b => b.country).filter(Boolean));
@@ -91,18 +118,18 @@ export default function BookModal({ saving, saveError, book, onSave, onClose, bo
     const match = countries.size === 1 ? matches.find(b => b.country) : null;
     const geo = getGeoInfo(match?.country || '');
 
-    const updateSuggestion = (field, current, setter, suggested) => {
+    const updateSuggestion = (field, current, suggested) => {
       const source = authorFieldSources.current[field];
       if (source === 'manual' || (current.trim() && source !== 'author')) return;
+      apply(field, suggested || '');
       authorFieldSources.current[field] = suggested ? 'author' : undefined;
-      setter(suggested || '');
     };
 
-    updateSuggestion('country', country, setCountry, match?.country);
+    updateSuggestion('country', country, match?.country);
     const suggestedCountry = authorFieldSources.current.country === 'author';
-    updateSuggestion('region', region, setRegion, suggestedCountry && match && (match.region || geo.region));
-    updateSuggestion('continent', continent, setContinent, suggestedCountry && match && (match.continent || geo.continent));
-    updateSuggestion('language', originalLanguage, setOriginalLanguage, languages.size === 1 && [...languages][0]);
+    updateSuggestion('region', region, suggestedCountry && match && (match.region || geo.region));
+    updateSuggestion('continent', continent, suggestedCountry && match && (match.continent || geo.continent));
+    updateSuggestion('language', originalLanguage, languages.size === 1 && [...languages][0]);
   };
 
   const handleFetchMetadata = async () => {
@@ -115,19 +142,48 @@ export default function BookModal({ saving, saveError, book, onSave, onClose, bo
     try {
       const match = await workMetadata(title.trim(), author.trim(), !description.trim(), controller.signal);
       if (controller.signal.aborted) return;
-      if (!title.trim() && match.title) setTitle(match.title);
-      if (!author.trim() && match.author) handleAuthorChange(match.author);
-      if (!year.trim() && match.year) setYear(String(match.year));
-      if (!pages && match.pages) setPages(String(match.pages));
-      if (match.language) setOriginalLanguage(current => current || match.language);
-      if (!description.trim() && match.description) setDescription(match.description);
-      dirty.current = true;
-      setSuggestion([match.title, match.author].filter(Boolean).join(' — ') || 'Catalog match');
+      const applied = {};
+      const apply = (field, value) => {
+        const [previous, setter] = metadataFields[field];
+        if (previous === value) return;
+        applied[field] ??= metadataEdits[field] ?? { previous, source: authorFieldSources.current[field] };
+        setter(value);
+      };
+
+      if (!title.trim() && match.title) apply('title', match.title);
+      if (!author.trim() && match.author) handleAuthorChange(match.author, apply);
+      if (!String(year).trim() && match.year) apply('year', String(match.year));
+      if (!pages && match.pages) apply('pages', String(match.pages));
+      if (!originalLanguage && !applied.language && match.language) {
+        apply('language', match.language);
+        authorFieldSources.current.language = 'metadata';
+      }
+      if (!description.trim() && match.description) apply('description', match.description);
+
+      if (Object.keys(applied).length) {
+        dirty.current = true;
+        setMetadataEdits(edits => ({ ...edits, ...applied }));
+      }
+      const matchedWork = [match.title, match.author].filter(Boolean).join(' — ') || 'Catalog match';
+      setSuggestion(Object.keys(applied).length ? 'Review suggestions for ' + matchedWork :
+        'Match found with no new values for ' + matchedWork);
     } catch (err) {
       if (!controller.signal.aborted) setError(err.message);
     } finally {
       if (lookup.current === controller) cancelLookup();
     }
+  };
+
+  const undoMetadata = () => {
+    cancelLookup();
+    for (const [field, { previous, source }] of Object.entries(metadataEdits)) {
+      metadataFields[field][1](previous);
+      authorFieldSources.current[field] = source;
+    }
+    setMetadataEdits({});
+    setError('');
+    setSuggestion('Metadata suggestions undone.');
+    dialog.current?.querySelector('#book-title')?.focus();
   };
 
   const geo = getGeoInfo(country);
@@ -242,11 +298,12 @@ export default function BookModal({ saving, saveError, book, onSave, onClose, bo
         )}
         <button type="button" className="btn-close" aria-label="Close" onClick={close} />
       </header>
-      <form onSubmit={handleSubmit} onChange={() => {
+      <form onSubmit={handleSubmit} onChange={event => {
         dirty.current = true;
         cancelLookup();
         setError('');
-        setSuggestion('');
+        const field = event.target.id.slice('book-'.length);
+        if (event.target.id.startsWith('book-')) forgetMetadataEdit(field);
       }}>
         <div className="editor-body" key={mode}>
             {mode === 'batch' ? (
@@ -309,11 +366,13 @@ export default function BookModal({ saving, saveError, book, onSave, onClose, bo
               <div className="row g-3">
                 <div className="col-12 col-md-7">
                   <label htmlFor="book-title" className="form-label">Title</label>
-                  <input id="book-title" type="text" className="form-control" value={title} onChange={e => setTitle(e.target.value)} required />
+                  <MetadataMarker field="title" edits={metadataEdits} />
+                  <input id="book-title" aria-describedby={metadataDescription('title')} type="text" className="form-control" value={title} onChange={e => setTitle(e.target.value)} required />
                 </div>
                 <div className="col-12 col-md-5">
                   <label htmlFor="book-author" className="form-label">Author</label>
-                  <input id="book-author" type="text" className="form-control" value={author} onChange={e => handleAuthorChange(e.target.value)} list="author-options" required />
+                  <MetadataMarker field="author" edits={metadataEdits} />
+                  <input id="book-author" aria-describedby={metadataDescription('author')} type="text" className="form-control" value={author} onChange={e => handleAuthorChange(e.target.value)} list="author-options" required />
                   <datalist id="author-options">
                     {authors.map(a => <option key={a} value={a} />)}
                   </datalist>
@@ -330,16 +389,23 @@ export default function BookModal({ saving, saveError, book, onSave, onClose, bo
                     disabled={isLoadingMetadata || (!title.trim() && !author.trim())}>
                     <Download size={14} /> {isLoadingMetadata ? 'Fetching…' : 'Fetch Metadata'}
                   </button>
-                  <span role="status">{suggestion ? 'Review suggestions for ' + suggestion :
+                  {hasMetadataEdits && (
+                    <button type="button" className="btn btn-sm btn-outline-secondary" onClick={undoMetadata}>
+                      Undo suggestions
+                    </button>
+                  )}
+                  <span role="status">{suggestion ||
                     'Fill empty fields from Open Library or Google Books. Verify edition details.'}</span>
                 </div>
                 <div className="col-6 col-md-3">
                   <label htmlFor="book-year" className="form-label">Publication year</label>
-                  <input id="book-year" type="text" className="form-control" value={year} onChange={e => setYear(e.target.value)} required />
+                  <MetadataMarker field="year" edits={metadataEdits} />
+                  <input id="book-year" aria-describedby={metadataDescription('year')} type="text" className="form-control" value={year} onChange={e => setYear(e.target.value)} required />
                 </div>
                 <div className="col-6 col-md-3">
                   <label htmlFor="book-pages" className="form-label">Pages</label>
-                  <input id="book-pages" type="number" min="1" step="1" className="form-control" value={pages} onChange={e => setPages(e.target.value)} />
+                  <MetadataMarker field="pages" edits={metadataEdits} />
+                  <input id="book-pages" aria-describedby={metadataDescription('pages')} type="number" min="1" step="1" className="form-control" value={pages} onChange={e => setPages(e.target.value)} />
                 </div>
                 <div className="col-6 col-md-3">
                   <label htmlFor="book-category" className="form-label">Category</label>
@@ -350,14 +416,16 @@ export default function BookModal({ saving, saveError, book, onSave, onClose, bo
                 </div>
                 <div className="col-6 col-md-3">
                   <label htmlFor="book-language" className="form-label">Original language</label>
-                  <input id="book-language" type="text" className="form-control" value={originalLanguage} onChange={e => updateManualField('language', setOriginalLanguage, e.target.value)} list="language-options" />
+                  <MetadataMarker field="language" edits={metadataEdits} />
+                  <input id="book-language" aria-describedby={metadataDescription('language')} type="text" className="form-control" value={originalLanguage} onChange={e => updateManualField('language', setOriginalLanguage, e.target.value)} list="language-options" />
                   <datalist id="language-options">
                     {languages.map(l => <option key={l} value={l} />)}
                   </datalist>
                 </div>
                 <div className={isKnownCountry || !country.trim() ? "col-12" : "col-12 col-md-4"}>
                   <label htmlFor="book-country" className="form-label">Country</label>
-                  <input id="book-country" type="text" className="form-control" value={country} onChange={e => handleCountryChange(e.target.value)} list="country-options" required />
+                  <MetadataMarker field="country" edits={metadataEdits} />
+                  <input id="book-country" aria-describedby={metadataDescription('country')} type="text" className="form-control" value={country} onChange={e => handleCountryChange(e.target.value)} list="country-options" required />
                   <datalist id="country-options">
                     {allCountries.map(c => <option key={c} value={c} />)}
                   </datalist>
@@ -373,14 +441,16 @@ export default function BookModal({ saving, saveError, book, onSave, onClose, bo
                   <>
                     <div className="col-12 col-md-4 animate-fade">
                       <label htmlFor="book-continent" className="form-label">Continent</label>
-                      <input id="book-continent" type="text" className="form-control" value={continent} onChange={e => updateManualField('continent', setContinent, e.target.value)} list="continent-options" required />
+                          <MetadataMarker field="continent" edits={metadataEdits} />
+                      <input id="book-continent" aria-describedby={metadataDescription('continent')} type="text" className="form-control" value={continent} onChange={e => updateManualField('continent', setContinent, e.target.value)} list="continent-options" required />
                       <datalist id="continent-options">
                         {allContinents.map(c => <option key={c} value={c} />)}
                       </datalist>
                     </div>
                     <div className="col-12 col-md-4 animate-fade">
                       <label htmlFor="book-region" className="form-label">Region</label>
-                      <input id="book-region" type="text" className="form-control" value={region} onChange={e => updateManualField('region', setRegion, e.target.value)} list="region-options" />
+                          <MetadataMarker field="region" edits={metadataEdits} />
+                      <input id="book-region" aria-describedby={metadataDescription('region')} type="text" className="form-control" value={region} onChange={e => updateManualField('region', setRegion, e.target.value)} list="region-options" />
                       <datalist id="region-options">
                         {allRegions.map(r => <option key={r} value={r} />)}
                       </datalist>
@@ -389,7 +459,8 @@ export default function BookModal({ saving, saveError, book, onSave, onClose, bo
                 )}
                 <div className="col-12">
                   <label htmlFor="book-description" className="form-label">Description</label>
-                  <textarea id="book-description" className="form-control" rows="3" value={description} onChange={e => setDescription(e.target.value)}></textarea>
+                  <MetadataMarker field="description" edits={metadataEdits} />
+                  <textarea id="book-description" aria-describedby={metadataDescription('description')} className="form-control" rows="3" value={description} onChange={e => setDescription(e.target.value)}></textarea>
                 </div>
                 <div className="col-12">
                   <label htmlFor="book-tags" className="form-label">Tags</label>

@@ -555,6 +555,24 @@ The Gospel According to Mark by Anonymous (Ancient Israel, 70), 60 p, Greek`
     expect(screen.getByLabelText(/Language/i).value).toBe('English');
     expect(screen.getByLabelText(/Description/i).value).toBe('A great fantasy novel.');
 
+    expect(screen.getByLabelText('Title')).not.toHaveAccessibleDescription('Suggested');
+    for (const field of ['Author', 'Publication year', 'Pages', 'Original language', 'Description']) {
+      expect(screen.getByLabelText(field)).toHaveAccessibleDescription('Suggested');
+    }
+
+    fireEvent.change(screen.getByLabelText('Pages'), { target: { value: '320' } });
+    fireEvent.change(screen.getByLabelText('Original language'), { target: { value: '' } });
+    fireEvent.change(screen.getByLabelText('Description'), { target: { value: 'My description.' } });
+    expect(screen.getByLabelText('Pages')).not.toHaveAccessibleDescription('Suggested');
+    fireEvent.click(screen.getByRole('button', { name: 'Undo suggestions' }));
+    expect(screen.getByLabelText('Title')).toHaveValue('The Hobbit');
+    expect(screen.getByLabelText('Author')).toHaveValue('');
+    expect(screen.getByLabelText('Publication year')).toHaveValue('');
+    expect(screen.getByLabelText('Pages')).toHaveValue(320);
+    expect(screen.getByLabelText('Original language')).toHaveValue('');
+    expect(screen.getByLabelText('Description')).toHaveValue('My description.');
+    expect(screen.queryByText('Suggested')).not.toBeInTheDocument();
+
     // Check that fetch was called with correct URL
     expect(fetchSpy).toHaveBeenCalledWith(expect.stringContaining('openlibrary.org/search.json'), expect.objectContaining({ signal: expect.any(AbortSignal) }));
     expect(fetchSpy).toHaveBeenCalledWith(expect.stringContaining('openlibrary.org/works/OL27479W.json'), expect.objectContaining({ signal: expect.any(AbortSignal) }));
@@ -745,6 +763,45 @@ it('ignores a late metadata response after manual input', async () => {
     await act(async () => resolve({ ok: true, json: async () => ({ docs: [{ author_name: ['Old'] }] }) }))
     expect(screen.getByLabelText('Title')).toHaveValue('After')
     expect(screen.getByLabelText('Author')).toHaveValue('')
+  } finally {
+    fetchSpy.mockRestore()
+  }
+})
+
+it('undoes author-derived values and retains manual geography on a second lookup', async () => {
+  const fetchSpy = vi.spyOn(window, 'fetch').mockImplementation(async url => ({
+    ok: true,
+    json: async () => url.includes('search.json') ? {
+      docs: [{ title: 'Lookup work', author_name: ['Catalog Author'], first_publish_year: 1970, language: ['eng'] }]
+    } : {}
+  }))
+  try {
+    render(<BookModal books={[{ title: 'Other work', author: 'Catalog Author', country: 'Brazil',
+      originalLanguage: 'Portuguese' }]} />)
+    const field = name => screen.getByLabelText(name)
+    const fetchMetadata = () => fireEvent.click(screen.getByRole('button', { name: 'Fetch Metadata' }))
+    const undo = () => fireEvent.click(screen.getByRole('button', { name: 'Undo suggestions' }))
+    fireEvent.change(field('Title'), { target: { value: 'Lookup work' } })
+    fetchMetadata()
+    await screen.findByDisplayValue('Catalog Author')
+    expect(field('Country')).toHaveAccessibleDescription('Suggested')
+    expect(field('Original language')).toHaveValue('Portuguese')
+    undo()
+    expect(field('Country')).toHaveValue('')
+    expect(field('Original language')).toHaveValue('')
+    expect(screen.queryByText(/Auto-detected/)).not.toBeInTheDocument()
+
+    fetchMetadata()
+    await screen.findByDisplayValue('Catalog Author')
+    fireEvent.change(field('Country'), { target: { value: 'France' } })
+    fetchMetadata()
+    await screen.findByText(/Match found with no new values/)
+    undo()
+    expect(field('Country')).toHaveValue('France')
+    expect(screen.getByText(/Auto-detected: Europe/)).toBeVisible()
+    expect(field('Author')).toHaveValue('')
+    expect(field('Original language')).toHaveValue('')
+    expect(field('Publication year')).toHaveValue('')
   } finally {
     fetchSpy.mockRestore()
   }

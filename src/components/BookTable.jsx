@@ -4,11 +4,27 @@ import { matchesOverview } from '../utils/overview';
 import { matchesAtlasQuery, indexCollection, searchCollection, collectionOptions, centuryLabel } from '../utils/collectionSearch';
 import WorkDetails from './WorkDetails';
 import React, { useState, useMemo, useEffect, useLayoutEffect, useImperativeHandle, useRef } from 'react';
-import { Search, Edit2, Trash2, ChevronUp, ChevronDown, X, Download, FileText, Calendar, Copy, CircleHelp } from 'lucide-react';
+import { Search, Edit2, Trash2, ChevronUp, ChevronDown, X, Download, FileText, Copy, CircleHelp } from 'lucide-react';
 import { escapeCSVField } from '../utils/catalogCsv';
 import { formatMDExport, normalizeForSearch, sortBooks } from '../utils/dataUtils';
 import { exportPDFReport } from '../utils/pdfGenerator';
 import CountryFlag from './CountryFlag';
+
+function RowFilter({ field, value, onFilter, testId }) {
+  if (!value) return '–';
+  const label = `Filter current results by ${field}: ${value}`;
+  return (
+    <button type="button" className={`${field}-link row-filter`} data-testid={testId}
+      title={label} aria-label={label}
+      onClick={event => {
+        event.stopPropagation();
+        onFilter(value);
+      }}>
+      {field === 'country' && <CountryFlag countryName={value} />}
+      <span>{value}</span>
+    </button>
+  );
+}
 
 export default function BookTable({
   ref,
@@ -29,7 +45,10 @@ export default function BookTable({
   onCategoryFilterChange = () => {},
   onShowToast
 }) {
-  const [previousView, setPreviousView] = useState(null);
+  const [explorationHistory, setExplorationHistory] = useState([]);
+  const previousResults = useRef(null);
+  const searchInput = useRef(null);
+  const workDetails = useRef(null);
   const collection = useRef(null);
   const scrollArea = useRef(null);
   const restorePosition = useRef(null);
@@ -46,6 +65,7 @@ export default function BookTable({
   const [sortColumn, setSortColumn] = useState('title');
   const [sortDirection, setSortDirection] = useState('asc');
   const [expandedBookId, setExpandedBookId] = useState(null);
+  const [descriptionExpanded, setDescriptionExpanded] = useState(false);
   const [atlasQuery, setAtlasQuery] = useState('');
   const [group, setGroup] = useState(null);
   const selectionReturn = useRef(null);
@@ -64,19 +84,25 @@ export default function BookTable({
     };
   }, []);
 
-  const handleDeleteClick = (e, bookId) => {
-    e.stopPropagation();
+  const cancelDelete = () => {
+    clearTimeout(deleteTimeoutRef.current);
+    setDeletingId(null);
+  };
+
+  const handleDeleteClick = (bookId) => {
     if (deletingId === bookId) {
-      if (deleteTimeoutRef.current) clearTimeout(deleteTimeoutRef.current);
+      cancelDelete();
       onDeleteBook(bookId);
-      setDeletingId(null);
     } else {
+      clearTimeout(deleteTimeoutRef.current);
       setDeletingId(bookId);
-      if (deleteTimeoutRef.current) clearTimeout(deleteTimeoutRef.current);
-      deleteTimeoutRef.current = setTimeout(() => {
-        setDeletingId(null);
-      }, 3000);
+      deleteTimeoutRef.current = setTimeout(() => setDeletingId(null), 3000);
     }
+  };
+
+  const handleDeleteKeyDown = (event, bookId) => {
+    if (event.repeat && event.key === 'Enter') event.preventDefault();
+    if (event.key === 'Escape' && deletingId === bookId) cancelDelete();
   };
 
   useEffect(() => {
@@ -291,7 +317,7 @@ export default function BookTable({
       if (continent) setFilterContinent(continent);
       if (region) setFilterRegion(region);
       if (query) setAtlasQuery(query);
-      setPreviousView(null);
+      setExplorationHistory([]);
       setExpandedBookId(null);
       setFiltersOpen(false);
       setSearchAllFields(false);
@@ -329,15 +355,23 @@ export default function BookTable({
   const hasFilters = chips.length > 0 || selectedCategory !== 'all';
 
   useLayoutEffect(() => {
-    if (restorePosition.current !== null) {
-      collection.current.scrollTop = restorePosition.current.card;
-      scrollArea.current.scrollTop = restorePosition.current.table;
-      restorePosition.current = null;
+    const position = restorePosition.current;
+    if (!position) return;
+    restorePosition.current = null;
+
+    const trigger = position.action
+      ? workDetails.current?.querySelector(`[data-explore="${position.action}"]`)
+      : previousResults.current;
+    (trigger ?? searchInput.current)?.focus({ preventScroll: true });
+    collection.current.scrollTop = position.card;
+    scrollArea.current.scrollTop = position.table;
+    if (window.scrollY !== position.page) {
+      window.scrollTo({ top: position.page, behavior: 'instant' });
     }
-  }, [previousView]);
+  }, [explorationHistory]);
 
   const returnToList = () => {
-    const view = previousView;
+    const view = explorationHistory.at(-1);
     setAtlasQuery(view.atlasQuery);
     setGroup(view.group);
     onSearchChange(view.search);
@@ -358,19 +392,26 @@ export default function BookTable({
     setSortColumn(view.sortColumn);
     setSortDirection(view.sortDirection);
     setExpandedBookId(view.expandedBookId);
+    setDescriptionExpanded(view.descriptionExpanded);
+    setAuthorQuery(view.authorQuery);
+    setVisibleCount(view.visibleCount);
     restorePosition.current = view.position;
-    setPreviousView(null);
+    setExplorationHistory(history => history.slice(0, -1));
   };
 
-  const explore = (setter, value) => {
-    setPreviousView({
+  const explore = (action, setter, value) => {
+    const view = {
       atlasQuery, group, search, selectedCountry, selectedLanguage, selectedAuthor, selectedCategory,
       filterRead, filterCentury, filterContinent, filterRegion, filterTag,
       filterPagesDir, filterPagesVal, filterPagesValMax, searchAllFields,
-      sortColumn, sortDirection, filtersOpen, expandedBookId,
-      position: { card: collection.current.scrollTop, table: scrollArea.current.scrollTop }
-    });
-    restorePosition.current = { card: 0, table: 0 };
+      sortColumn, sortDirection, filtersOpen, expandedBookId, descriptionExpanded, authorQuery, visibleCount,
+      position: {
+        action, card: collection.current.scrollTop, table: scrollArea.current.scrollTop,
+        page: window.scrollY
+      }
+    };
+    setExplorationHistory(history => [...history, view]);
+    restorePosition.current = { card: 0, table: 0, page: 0 };
     clearFilters();
     onSearchChange('');
     setter(value);
@@ -395,7 +436,8 @@ export default function BookTable({
               <span className="input-group-text bg-light border-end-0 text-muted">
                 <Search size={14} />
               </span>
-              <input 
+              <input
+                ref={searchInput}
                 type="text" 
                 className="form-control border-start-0 bg-light" 
                 aria-label="Search collection" placeholder="Search collection..."
@@ -495,7 +537,8 @@ export default function BookTable({
         <div id="collection-search-help" className="small text-body-secondary mt-2" hidden={!searchHelpOpen}>
           <p className="mb-1">Search covers title, author, country, original language, category and tags.
             Turn on <strong>Include more fields</strong> to also search description, publication year, continent, region and pages.</p>
-          <p className="mb-0">Combine words across fields or put a phrase in quotation marks.</p>
+          <p className="mb-1">Combine words across fields or put a phrase in quotation marks.</p>
+          <p className="mb-0">Select a value in a row to filter current results. Open a work to explore the full collection.</p>
         </div>
 
         <div id="library-filters" hidden={!filtersOpen}>
@@ -637,12 +680,15 @@ export default function BookTable({
             <option value="author">Author</option>
             <option value="year">Year</option>
             <option value="country">Country</option>
+            <option value="originalLanguage">Language</option>
+            <option value="category">Category</option>
             <option value="pages">Pages</option>
             <option value="region">Region</option>
           </select>
           <button 
             className="btn btn-sm btn-outline-secondary py-1 px-2 d-flex align-items-center gap-1"
             style={{ fontSize: '0.7rem' }}
+            aria-label={sortDirection === 'asc' ? 'Sort descending' : 'Sort ascending'}
             onClick={() => setSortDirection(dir => dir === 'asc' ? 'desc' : 'asc')}
           >
             {sortDirection === 'asc' ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
@@ -652,10 +698,10 @@ export default function BookTable({
           </button>
         </div>
 
-        {(chips.length > 0 || previousView || onBack) && (
+        {(chips.length > 0 || explorationHistory.length > 0 || onBack) && (
           <div className="filter-chips">
             {onBack && <button ref={selectionReturn} className="return-selection" onClick={onBack}>← Back to {originName}</button>}
-            {previousView && <button className="return-selection" onClick={returnToList}>← Back to previous results</button>}
+            {explorationHistory.length > 0 && <button ref={previousResults} className="return-selection" onClick={returnToList}>← Back to previous results</button>}
             {chips.map(([name, value, remove], index) => (
               <button key={name + index} onClick={remove} aria-label={`Remove ${name} filter: ${value}`}>
                 {name}: {value} <X size={13} aria-hidden="true" />
@@ -673,12 +719,12 @@ export default function BookTable({
             <tr>
               <th scope="col" className="ps-3" aria-label="Read" />
               {sortHeader('title', 'Title')}
-              {sortHeader('author', 'Author')}
-              {sortHeader('year', 'Year', 'd-none d-lg-table-cell')}
+              {sortHeader('author', 'Author', 'd-none d-md-table-cell')}
+              {sortHeader('year', 'Year', 'd-none d-md-table-cell')}
               {sortHeader('country', 'Country', 'd-none d-md-table-cell')}
               {sortHeader('originalLanguage', 'Language', 'd-none d-md-table-cell')}
               {sortHeader('category', 'Cat.', 'd-none d-md-table-cell')}
-              {sortHeader('pages', 'Pages', 'd-none d-lg-table-cell')}
+              {sortHeader('pages', 'Pages', 'd-none d-md-table-cell')}
               <th scope="col" className="text-end pe-3">Actions</th>
             </tr>
           </thead>
@@ -707,7 +753,10 @@ export default function BookTable({
                 <tr 
                   className={expandedBookId === b.id ? 'table-active' : ''}
                   style={{ cursor: 'pointer' }}
-                  onClick={() => setExpandedBookId(expandedBookId === b.id ? null : b.id)}
+                  onClick={() => {
+                    setExpandedBookId(expandedBookId === b.id ? null : b.id);
+                    setDescriptionExpanded(false);
+                  }}
                 >
                   <td className="ps-3" onClick={(e) => e.stopPropagation()} style={{ cursor: 'default' }}>
                     <input 
@@ -720,7 +769,7 @@ export default function BookTable({
                   <td>
                     <div className="d-block">
                       <button className="book-details-toggle" aria-expanded={expandedBookId === b.id}>
-                        {b.title}{expandedBookId === b.id ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
+                        <span>{b.title}</span>{expandedBookId === b.id ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
                       </button>
                       {b.startedOn && !b.read && <span className="badge text-bg-info ms-2">In progress</span>}
                     </div>
@@ -742,95 +791,45 @@ export default function BookTable({
                         ))}
                       </div>
                     )}
-                    <div className="d-block d-md-none text-muted fw-normal small mt-1">
-                      <div className="mb-1">
-                        <span 
-                          className="country-link" 
-                          onClick={(e) => { e.stopPropagation(); onCountryFilterChange(b.country); }}
-                        >
-                          <CountryFlag countryName={b.country} /> {b.country}
-                        </span>
+                    <div className="mobile-work-meta d-md-none" onClick={event => event.stopPropagation()}>
+                      <div className="mobile-work-facts">
+                        {b.author && <RowFilter field="author" value={b.author} onFilter={onAuthorFilterChange} />}
+                        {b.year && <span>{b.year}</span>}
+                        {b.pages > 0 && <span>{b.pages} pages</span>}
+                        {b.category && <span>{b.category}</span>}
                       </div>
-                      <div className="d-flex flex-wrap align-items-center gap-2 text-secondary opacity-75">
-                        <span className="d-inline-flex align-items-center gap-1">
-                          <FileText size={11} className="opacity-50" />
-                          <span>{b.pages} {b.category && `(${b.category})`}</span>
-                        </span>
-                        {b.year && (
-                          <span className="d-inline-flex align-items-center gap-1">
-                            <Calendar size={11} className="opacity-50" />
-                            <span>{b.year}</span>
-                          </span>
-                        )}
-                      </div>
+                      {b.country && <RowFilter field="country" value={b.country} onFilter={onCountryFilterChange} />}
                     </div>
                   </td>
-                  <td className="text-muted">
-                    <span 
-                      data-testid={`author-link-${b.id}`}
-                      className="author-link" 
-                      onClick={(e) => { 
-                        e.stopPropagation(); 
-                        onAuthorFilterChange(b.author); 
-                      }}
-                    >
-                      {b.author}
-                    </span>
+                  <td className="d-none d-md-table-cell text-muted">
+                    <RowFilter field="author" value={b.author} onFilter={onAuthorFilterChange} testId={`author-link-${b.id}`} />
                   </td>
-                  <td className="d-none d-lg-table-cell">{b.year}</td>
+                  <td className="d-none d-md-table-cell">{b.year}</td>
                   <td className="d-none d-md-table-cell">
-                    <span 
-                      data-testid={`country-link-${b.id}`}
-                      className="country-link" 
-                      onClick={(e) => { 
-                        e.stopPropagation(); 
-                        onCountryFilterChange(b.country); 
-                      }}
-                    >
-                      <CountryFlag countryName={b.country} /> {b.country}
-                    </span>
+                    <RowFilter field="country" value={b.country} onFilter={onCountryFilterChange} testId={`country-link-${b.id}`} />
                   </td>
                   <td className="d-none d-md-table-cell text-muted">
-                    <span 
-                      data-testid={`language-link-${b.id}`}
-                      className="language-link" 
-                      onClick={(e) => { 
-                        e.stopPropagation(); 
-                        onLanguageFilterChange(b.originalLanguage); 
-                      }}
-                    >
-                      {b.originalLanguage || '-'}
-                    </span>
+                    <RowFilter field="language" value={b.originalLanguage} onFilter={onLanguageFilterChange} testId={`language-link-${b.id}`} />
                   </td>
                   <td className="d-none d-md-table-cell text-muted">
-                    <span 
-                      className="category-link" 
-                      onClick={(e) => { 
-                        e.stopPropagation(); 
-                        onCategoryFilterChange(b.category); 
-                      }}
-                    >
-                      {b.category || '-'}
-                    </span>
+                    <RowFilter field="category" value={b.category} onFilter={onCategoryFilterChange} />
                   </td>
-                  <td className="d-none d-lg-table-cell text-muted">{b.pages}</td>
+                  <td className="d-none d-md-table-cell text-muted">{b.pages}</td>
                   <td className="text-end pe-3" onClick={(e) => e.stopPropagation()}>
-                    <div className="btn-group btn-group-sm">
-                      <button 
-                        className="btn btn-outline-secondary border-0" 
-                        style={{ padding: '0.4rem' }} 
+                    <div className="work-row-actions">
+                      <button type="button" className="work-row-action work-row-edit"
                         onClick={() => onEditBook(b)}
-                        aria-label={`Edit ${b.title}`} title="Edit"
-                      >
-                        <Edit2 size={14} aria-hidden="true" />
+                        aria-label={`Edit ${b.title}`} title="Edit">
+                        <Edit2 size={16} aria-hidden="true" />
                       </button>
-                      <button 
-                        className={`btn border-0 transition-all ${deletingId === b.id ? 'btn-danger text-white px-2 fw-bold' : 'btn-outline-secondary'}`}
-                        style={{ padding: '0.4rem', fontSize: deletingId === b.id ? '0.7rem' : 'inherit' }} 
-                        onClick={(e) => handleDeleteClick(e, b.id)}
-                        title={deletingId === b.id ? "Confirm delete" : "Delete"}
-                      >
-                        {deletingId === b.id ? "Sure?" : <Trash2 size={14} />}
+                      <button type="button" className="work-row-action work-row-delete"
+                        data-confirming={deletingId === b.id}
+                        onClick={() => handleDeleteClick(b.id)}
+                        onKeyDown={event => handleDeleteKeyDown(event, b.id)}
+                        onBlur={deletingId === b.id ? cancelDelete : undefined}
+                        aria-label={`${deletingId === b.id ? 'Confirm deletion of' : 'Delete'} ${b.title}`}
+                        title={deletingId === b.id ? 'Confirm delete' : 'Delete'}>
+                        {deletingId === b.id ? 'Sure?' : <Trash2 size={16} aria-hidden="true" />}
                       </button>
                     </div>
                   </td>
@@ -838,11 +837,13 @@ export default function BookTable({
                  {expandedBookId === b.id && (
                   <tr key={`${b.id}-expanded`} className="animate-fade">
                     <td colSpan={9} className="p-0 border-0">
-                      <WorkDetails book={b}
-                        onAuthor={value => explore(onAuthorFilterChange, value)}
-                        onCountry={value => explore(onCountryFilterChange, value)}
-                        onLanguage={value => explore(onLanguageFilterChange, value)}
-                        onCentury={value => explore(setFilterCentury, String(value))} />
+                      <WorkDetails ref={workDetails} book={b}
+                        descriptionExpanded={descriptionExpanded}
+                        onToggleDescription={() => setDescriptionExpanded(expanded => !expanded)}
+                        onAuthor={value => explore('author', onAuthorFilterChange, value)}
+                        onCountry={value => explore('country', onCountryFilterChange, value)}
+                        onLanguage={value => explore('language', onLanguageFilterChange, value)}
+                        onCentury={value => explore('century', setFilterCentury, String(value))} />
                     </td>
                   </tr>
                 )}

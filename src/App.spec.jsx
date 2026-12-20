@@ -131,7 +131,7 @@ it('broadens a search without losing the query and restores the expanded work af
   expect(screen.getByRole('region', { name: 'Details for Ficciones' })).toBeVisible()
   fireEvent.click(screen.getByRole('button', { name: 'Collection' }))
   expect(screen.queryByRole('region', { name: 'Details for Ficciones' })).not.toBeInTheDocument()
-  expect(screen.getByText('Ficciones')).toHaveAttribute('aria-expanded', 'false')
+  expect(screen.getByRole('button', { name: 'Ficciones' })).toHaveAttribute('aria-expanded', 'false')
   expect(search).toHaveValue('borges argentina')
   expect(screen.queryByText('The Chairs')).not.toBeInTheDocument()
 })
@@ -190,6 +190,11 @@ it('opens the exact Overview selection, exports it and returns to the breakdown'
   expect(screen.getByText('12 works')).toBeVisible()
   const csv = await exportSelection()
   expect(csv.split('\r\n').slice(1).map(row => row.split(',')[0])).toEqual(books.slice(0, 12).map(b => b.title))
+  fireEvent.click(screen.getByRole('button', { name: 'Volume 0', exact: true }))
+  fireEvent.click(screen.getByRole('button', { name: 'Writer', exact: true }))
+  expect(screen.getByText('14 works', { selector: '[role=status]' })).toBeVisible()
+  fireEvent.click(screen.getByText(/Back to previous results/))
+  expect(screen.getByText('12 works', { selector: '[role=status]' })).toBeVisible()
   fireEvent.click(screen.getByLabelText('Remove Country filter: UK'))
   expect(screen.getByText('13 works', { selector: '[role=status]' })).toBeVisible()
   fireEvent.click(screen.getByText('Clear filters'))
@@ -242,4 +247,88 @@ it('carries the Atlas title or author phrase and restores the map after broadeni
   expect(screen.getByLabelText('Atlas country')).toHaveValue('Brazil')
   expect(screen.getByLabelText('Filter works in country')).toHaveValue('jose silva')
   expect(screen.getByText('View in Collection (1)')).toBeVisible()
+})
+
+it('restores each exploration step with its details, filters, sort, scroll and focus', async () => {
+  const base = { author: 'Franz Kafka', country: 'Czechia', originalLanguage: 'German',
+    category: 'Novel', year: '1920', pages: 100, tags: [], read: true }
+  const books = [
+    { ...base, id: 1, title: 'Diaries', description: 'A long description. '.repeat(40) + 'Last paragraph.' },
+    { ...base, id: 2, title: 'The Trial' },
+    { ...base, id: 3, title: 'The Grandmother', author: 'Božena Němcová', originalLanguage: 'Czech' },
+    { ...base, id: 4, title: 'The Magic Mountain', author: 'Thomas Mann', country: 'Germany' }
+  ]
+  vi.stubGlobal('localStorage', { getItem: () => null, setItem: vi.fn() })
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({
+    books, mappings: { geoscheme: {}, aliases: {} }, revision: 'first'
+  }) }))
+
+  render(<App />)
+  const search = await screen.findByLabelText('Search collection')
+  const button = name => screen.getByRole('button', { name, exact: true })
+  const click = name => fireEvent.click(button(name))
+  const back = () => click('← Back to previous results')
+  const filters = screen.getByRole('button', { name: 'Filters' })
+  fireEvent.change(search, { target: { value: 'Diaries' } })
+  fireEvent.click(filters)
+  fireEvent.change(screen.getByLabelText('Reading status'), { target: { value: 'read' } })
+  fireEvent.change(screen.getByLabelText('Category:'), { target: { value: 'Novel' } })
+  const year = screen.getByRole('columnheader', { name: 'Year' })
+  fireEvent.click(year.querySelector('button'))
+  for (const [field, value] of [['author', 'Franz Kafka'], ['country', 'Czechia'], ['language', 'German']]) {
+    fireEvent.click(screen.getByTestId(field + '-link-1'))
+    expect(screen.getByLabelText(`Remove ${field[0].toUpperCase() + field.slice(1)} filter: ${value}`)).toBeVisible()
+    expect(search).toHaveValue('Diaries')
+    expect(screen.queryByRole('button', { name: 'The Trial' })).toBeNull()
+  }
+
+  const card = search.closest('.collection-card')
+  const table = card.querySelector('.table-responsive')
+  click('Diaries')
+  const preview = button('Read full description')
+  expect(preview).toHaveAttribute('aria-expanded', 'false')
+  expect(screen.queryByText(/Last paragraph/)).not.toBeInTheDocument()
+  fireEvent.click(preview)
+  expect(screen.getByText(/Last paragraph/)).toBeVisible()
+  card.scrollTop = 35
+  table.scrollTop = 120
+  click('Franz Kafka')
+  expect(button('← Back to previous results')).toHaveFocus()
+  expect(search).toHaveValue('')
+  expect(button('The Trial')).toBeVisible()
+  click('The Trial')
+  click('Czechia')
+  click('The Grandmother')
+  click('Božena Němcová')
+  expect(screen.queryByRole('button', { name: 'The Trial' })).toBeNull()
+
+  back()
+  expect(button('Božena Němcová')).toHaveFocus()
+  expect(button('The Trial')).toBeVisible()
+  back()
+  expect(button('Czechia')).toHaveFocus()
+  expect(screen.queryByRole('button', { name: 'The Grandmother' })).toBeNull()
+  back()
+  expect(button('Franz Kafka')).toHaveFocus()
+  expect(button('Diaries')).toHaveAttribute('aria-expanded', 'true')
+  expect(search).toHaveValue('Diaries')
+  expect(screen.getByLabelText('Reading status')).toHaveValue('read')
+  expect(screen.getByLabelText('Category:')).toHaveValue('Novel')
+  expect(year).toHaveAttribute('aria-sort', 'ascending')
+  expect(button('Show less')).toHaveAttribute('aria-expanded', 'true')
+  expect(screen.getByText(/Last paragraph/)).toBeVisible()
+  expect(card.scrollTop).toBe(35)
+  expect(table.scrollTop).toBe(120)
+
+  click('German')
+  expect(button('The Magic Mountain')).toBeVisible()
+  back()
+  expect(button('German')).toHaveFocus()
+  expect(screen.queryByRole('button', { name: 'The Magic Mountain' })).toBeNull()
+  click('Show less')
+  expect(screen.queryByText(/Last paragraph/)).not.toBeInTheDocument()
+  click('Collection')
+  expect(screen.queryByRole('region', { name: 'Details for Diaries' })).not.toBeInTheDocument()
+  click('Diaries')
+  expect(button('Read full description')).toHaveAttribute('aria-expanded', 'false')
 })

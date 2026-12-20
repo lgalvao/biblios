@@ -216,18 +216,19 @@ describe('BookTable Component tests', () => {
     fireEvent.click(pagesHeader.querySelector('button'));
   });
 
-  it('handles country click in mobile responsive view', () => {
-    render(<BookTable {...defaultProps} />);
-    
-    // The country link in the mobile view has a specific structure in the DOM
-    // It's inside a 'd-md-none' div. We can find all elements with 'country-link'
-    // and click the first one that appears in the mobile block (usually there are multiple per book)
-    const countryLinks = screen.getAllByText(/Spain/i).filter(el => el.closest('.country-link'));
-    
-    // Just click them all to ensure the branch is covered
-    countryLinks.forEach(link => fireEvent.click(link));
-    
+  it('keeps the mobile country filter separate from the title and sorts by year', () => {
+    const { container } = render(<BookTable {...defaultProps} />);
+    const country = container.querySelector('.mobile-work-meta .country-link');
+    const title = screen.getByRole('button', { name: mockBooks[0].title });
+
+    fireEvent.click(country);
     expect(defaultProps.onCountryFilterChange).toHaveBeenCalledWith('Spain');
+    expect(title).toHaveAttribute('aria-expanded', 'false');
+
+    fireEvent.change(screen.getByLabelText('Sort by'), { target: { value: 'year' } });
+    expect(container.querySelector('.book-details-toggle')).toBe(title);
+    fireEvent.click(screen.getByRole('button', { name: 'Sort descending' }));
+    expect(container.querySelector('.book-details-toggle')).toHaveTextContent('The Door');
   });
 
   it('expands row to show details and handles tag clicks', () => {
@@ -253,25 +254,28 @@ describe('BookTable Component tests', () => {
     expect(props.onSearchChange).toHaveBeenCalledWith('Classic');
   });
 
-  it('handles two-step deletion process', () => {
-    vi.useFakeTimers();
-    render(<BookTable {...defaultProps} />);
-    
-    const deleteButtons = screen.getAllByTitle('Delete');
-    
-    // Click delete on first book
-    fireEvent.click(deleteButtons[0]);
-    
-    // Should now ask for confirmation
-    const confirmButton = screen.getByTitle('Confirm delete');
-    expect(confirmButton).toBeInTheDocument();
-    expect(defaultProps.onDeleteBook).not.toHaveBeenCalled();
+  it('requires confirmation and lets Escape or moving focus cancel deletion', () => {
+    const onDeleteBook = vi.fn();
+    render(<BookTable {...defaultProps} onDeleteBook={onDeleteBook} />);
+    const title = mockBooks[0].title;
+    const remove = screen.getByRole('button', { name: `Delete ${title}` });
+    const edit = screen.getByRole('button', { name: `Edit ${title}` });
+    remove.focus();
+    fireEvent.click(remove);
+    expect(remove).toHaveAccessibleName(`Confirm deletion of ${title}`);
+    expect(onDeleteBook).not.toHaveBeenCalled();
 
-    // Click again to confirm
-    fireEvent.click(confirmButton);
-    expect(defaultProps.onDeleteBook).toHaveBeenCalledWith(1);
+    expect(fireEvent.keyDown(remove, { key: 'Enter', repeat: true })).toBe(false);
+    fireEvent.keyDown(remove, { key: 'Escape' });
+    expect(remove).toHaveAccessibleName(`Delete ${title}`);
 
-    vi.useRealTimers();
+    fireEvent.click(remove);
+    fireEvent.blur(remove, { relatedTarget: edit });
+    expect(remove).toHaveAccessibleName(`Delete ${title}`);
+
+    fireEvent.click(remove);
+    fireEvent.click(remove);
+    expect(onDeleteBook).toHaveBeenCalledExactlyOnceWith(1);
   });
 
   it('handles toggle read status', () => {
