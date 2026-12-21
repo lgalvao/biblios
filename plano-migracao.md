@@ -28,6 +28,12 @@ O trabalho fica restrito ao cliente e às ferramentas de desenvolvimento. Manter
 - Preservar as chaves existentes de tema em `localStorage` e de rascunho em `sessionStorage`. Restaurar o rascunho depois da carga do acervo, respeitando os conflitos detectados por `recoverFields`.
 - Manter referências a elementos do DOM e posições de rolagem junto à interface. Restaurar foco e rolagem após `nextTick` e a montagem do conteúdo assíncrono.
 
+## Progresso na branch `migracao/vue3`
+
+A entrada `/vue.html` já monta Vue 3 e Pinia, usa a sessão de acervo compartilhada e apresenta métricas, busca inicial e recuperação de falha na carga. A entrada `/` continua disponível para comparação. Vite gera as duas páginas, e ESLint, Vitest e Playwright já reconhecem a entrada Vue. O ambiente verificado usa Node 26.7.0 e npm 12.2.3.
+
+A Collection em Vue ainda está na versão inicial de leitura. A paridade do cabeçalho e das abas, os controles completos da Collection e as gravações pela interface continuam pendentes. A suíte atual inclui um cenário específico para a entrada Vue e os cenários existentes continuam na entrada React.
+
 ## Ordem de execução
 
 Cada etapa deve deixar a branch executável. Fazer commits pequenos por mudança verificada. Os itens abaixo são pendências da migração.
@@ -40,8 +46,8 @@ Cada etapa deve deixar a branch executável. Fazer commits pequenos por mudança
 
 ### 2. Preparar a entrada Vue e a sessão
 
-- [ ] Configurar Vite para as duas entradas durante a transição. Manter React em `/` e montar Vue em `/vue.html` com `src/vue/main.js` e `App.vue`. Configurar o build para incluir as duas páginas e preservar a instalação da API local em desenvolvimento e preview.
-- [ ] Adaptar ESLint e Vitest para arquivos Vue. Verificar que a cobertura inclui os novos arquivos `.vue`. Manter os testes de módulos JavaScript e do servidor em suas suítes atuais.
+- [x] Configurar Vite para as duas entradas durante a transição. Manter React em `/` e montar Vue em `/vue.html` com `src/vue/main.js` e `App.vue`. Configurar o build para incluir as duas páginas e preservar a instalação da API local em desenvolvimento e preview.
+- [x] Adaptar ESLint e Vitest para arquivos Vue. Verificar que a cobertura inclui os novos arquivos `.vue`. Manter os testes de módulos JavaScript e do servidor em suas suítes atuais.
 - [ ] Centralizar a abertura da aplicação nos testes Playwright em um helper que selecione a entrada. Cobrir também as abas adicionais abertas nos cenários de conflito. Executar cada versão com banco temporário novo, evitando interferência entre execuções.
 - [ ] Implementar a store, cabeçalho, resumo, tema, abas, categoria global e estados de carga, acervo vazio, erro e conflito. Testar a store com uma instância Pinia nova por teste.
 

@@ -1,9 +1,10 @@
 import { defineConfig } from 'vite'
+import vue from '@vitejs/plugin-vue'
 import react from '@vitejs/plugin-react'
 import { installApi } from './server/api.js'
 
 export default defineConfig({
-  plugins: [react(), {
+  plugins: [react(), vue(), {
     name: 'biblios-local-api',
     configureServer: installApi,
     configurePreviewServer: installApi
@@ -22,9 +23,11 @@ export default defineConfig({
   build: {
     chunkSizeWarningLimit: 1000,
     rollupOptions: {
+      input: { react: 'index.html', vue: 'vue.html' },
       output: {
         manualChunks(id) {
           if (id.includes('node_modules')) {
+            if (id.includes('/vue/') || id.includes('/@vue/') || id.includes('/pinia/')) return 'vendor-vue';
             if (id.includes('react') || id.includes('scheduler') || id.includes('prop-types')) {
               return 'vendor-react';
             }
