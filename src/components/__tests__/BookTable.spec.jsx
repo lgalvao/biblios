@@ -83,7 +83,7 @@ describe('BookTable Component tests', () => {
   it('displays language column values and handles click to filter with propagation stopped', () => {
     render(<BookTable {...defaultProps} />);
     
-    const langSpan = screen.getByTestId('language-link-1');
+    const langSpan = screen.getAllByRole('button', { name: 'Filter current results by language: Galician' })[0];
     expect(langSpan).toBeInTheDocument();
     
     // Click the language link to trigger filter
@@ -94,7 +94,7 @@ describe('BookTable Component tests', () => {
   it('displays author column values and handles click to filter with propagation stopped', () => {
     render(<BookTable {...defaultProps} />);
     
-    const authorSpan = screen.getByTestId('author-link-1');
+    const authorSpan = screen.getAllByRole('button', { name: 'Filter current results by author: Xosé Neira Vilas' })[0];
     expect(authorSpan).toBeInTheDocument();
     
     // Click the author link to trigger filter
@@ -105,7 +105,7 @@ describe('BookTable Component tests', () => {
   it('displays country column values and handles click to filter with propagation stopped', () => {
     render(<BookTable {...defaultProps} />);
     
-    const countrySpan = screen.getByTestId('country-link-1');
+    const countrySpan = screen.getAllByRole('button', { name: 'Filter current results by country: Spain' })[0];
     expect(countrySpan).toBeInTheDocument();
     
     // Click the country link to trigger filter

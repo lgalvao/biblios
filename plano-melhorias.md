@@ -14,9 +14,15 @@ A suíte unitária passou de 89,17% para 95,17% de cobertura de linhas. O Playwr
 
 O PDF de estatísticas agora detalha o recorte, resume o total na primeira página e mostra o percentual de cada grupo. As tabelas repetem o cabeçalho quando continuam em outra página. O Playwright confere a exportação com nomes em grafia latina com acentos e outros diacríticos.
 
-## 2. Qualidade técnica e edição
+## 2. Preparação para migrar a interface para Vue 3
 
-- [ ] **Componentes.** Separar lógica de filtros, edição e agregação da apresentação em BookTable, BookModal, Dashboard, MapView e MappingsEditor. Fazer uma extração por vez, com testes de regressão.
+A sessão de persistência do acervo foi extraída para JavaScript sem dependência de React. Os testes de IDs, revisões, conflitos e concorrência exercitam essa sessão diretamente. O React monta a sessão e apresenta seu estado. Os filtros da Collection também são testados diretamente em JavaScript.
+
+- [ ] Usar papéis e nomes acessíveis nos testes que conferem ações visíveis. Manter verificações de estrutura apenas quando ela faz parte do comportamento, como a restauração de rolagem.
+
+- [ ] **Componentes.** Separar lógica de edição e agregação da apresentação em BookTable, BookModal, Dashboard, MapView e MappingsEditor. Fazer uma extração por vez, com testes de regressão.
+
+- [ ] Migrar a interface para Vue 3 após as extrações prioritárias. Preservar os contratos da API e do SQLite e usar a suíte Playwright para conferir os mesmos fluxos na nova interface.
 
 ## 3. Para depois da estabilização
 

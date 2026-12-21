@@ -1,7 +1,7 @@
 import ReportActions from './ReportActions';
 import SortHeader from './SortHeader';
-import { matchesOverview } from '../utils/overview';
-import { matchesAtlasQuery, indexCollection, searchCollection, collectionOptions, centuryLabel } from '../utils/collectionSearch';
+import { filterCollection } from '../utils/collectionFilters';
+import { indexCollection, searchCollection, collectionOptions, centuryLabel } from '../utils/collectionSearch';
 import WorkDetails from './WorkDetails';
 import React, { useState, useMemo, useEffect, useLayoutEffect, useImperativeHandle, useRef } from 'react';
 import { Search, Edit2, Trash2, ChevronUp, ChevronDown, X, Download, FileText, Copy, CircleHelp } from 'lucide-react';
@@ -10,11 +10,11 @@ import { downloadText, downloadWorksCsv } from '../utils/downloadText';
 import { formatMDExport, normalizeForSearch, sortBooks } from '../utils/dataUtils';
 import CountryFlag from './CountryFlag';
 
-function RowFilter({ field, value, onFilter, testId }) {
+function RowFilter({ field, value, onFilter }) {
   if (!value) return '–';
   const label = `Filter current results by ${field}: ${value}`;
   return (
-    <button type="button" className={`${field}-link row-filter`} data-testid={testId}
+    <button type="button" className={`${field}-link row-filter`}
       title={label} aria-label={label}
       onClick={event => {
         event.stopPropagation();
@@ -126,45 +126,13 @@ export default function BookTable({
 
   const index = useMemo(() => indexCollection(books, searchAllFields), [books, searchAllFields]);
   const searchResults = useMemo(() => searchCollection(index, search), [index, search]);
-  const filteredBooks = useMemo(() => {
-    return searchResults.filter(({ book: b, century }) => {
-      if (atlasQuery && !matchesAtlasQuery(b, atlasQuery)) return false;
-      if (group && !matchesOverview(b, group)) return false;
-      if (selectedCategory !== 'all' && b.category !== selectedCategory) return false;
-      if (filterCentury !== 'all' && century !== Number(filterCentury)) return false;
-      const matchesRead = filterRead === 'all' || (filterRead === 'read' && b.read) ||
-        (filterRead === 'unread' && !b.read) ||
-        (filterRead === 'progress' && !b.read && b.startedOn);
-      const matchesContinent = filterContinent === 'all' || b.continent === filterContinent;
-      const matchesRegion = filterRegion === 'all' || b.region === filterRegion;
-      const matchesTag = filterTag === 'all' || (b.tags && b.tags.includes(filterTag));
-      const matchesFilterCountry = !selectedCountry || b.country.toLowerCase() === selectedCountry.toLowerCase();
-      const matchesFilterLang = !selectedLanguage || (b.originalLanguage && b.originalLanguage.toLowerCase() === selectedLanguage.toLowerCase());
-      const matchesFilterAuthor = !selectedAuthor || (b.author && b.author.toLowerCase() === selectedAuthor.toLowerCase());
-
-      let matchesPages = true;
-      if (filterPagesDir === 'under' && filterPagesVal) {
-        const threshold = parseInt(filterPagesVal, 10);
-        matchesPages = b.pages !== '' && b.pages !== null && b.pages !== undefined && b.pages < threshold;
-      } else if (filterPagesDir === 'over' && filterPagesVal) {
-        const threshold = parseInt(filterPagesVal, 10);
-        matchesPages = b.pages !== '' && b.pages !== null && b.pages !== undefined && b.pages > threshold;
-      } else if (filterPagesDir === 'between') {
-        const minVal = filterPagesVal ? parseInt(filterPagesVal, 10) : null;
-        const maxVal = filterPagesValMax ? parseInt(filterPagesValMax, 10) : null;
-        const pages = (b.pages !== '' && b.pages !== null && b.pages !== undefined) ? parseInt(b.pages, 10) : null;
-        
-        if (pages === null) {
-          matchesPages = false;
-        } else {
-          if (minVal !== null && pages < minVal) matchesPages = false;
-          if (maxVal !== null && pages > maxVal) matchesPages = false;
-        }
-      }
-
-      return matchesRead && matchesContinent && matchesRegion && matchesTag && matchesFilterCountry && matchesFilterLang && matchesFilterAuthor && matchesPages;
-    }).map(item => item.book);
-  }, [searchResults, atlasQuery, group, selectedCategory, filterCentury, filterRead, filterContinent, filterRegion, filterTag, selectedCountry, selectedLanguage, selectedAuthor, filterPagesDir, filterPagesVal, filterPagesValMax]);
+  const filteredBooks = useMemo(() => filterCollection(searchResults, {
+    atlasQuery, group, selectedCategory, filterCentury, filterRead, filterContinent, filterRegion,
+    filterTag, selectedCountry, selectedLanguage, selectedAuthor, filterPagesDir, filterPagesVal,
+    filterPagesValMax,
+  }), [searchResults, atlasQuery, group, selectedCategory, filterCentury, filterRead, filterContinent,
+    filterRegion, filterTag, selectedCountry, selectedLanguage, selectedAuthor, filterPagesDir,
+    filterPagesVal, filterPagesValMax]);
 
   const sortedBooks = useMemo(() => {
     return sortBooks(filteredBooks, sortColumn, sortDirection);
@@ -767,14 +735,14 @@ export default function BookTable({
                     </div>
                   </td>
                   <td className="d-none d-md-table-cell text-muted">
-                    <RowFilter field="author" value={b.author} onFilter={onAuthorFilterChange} testId={`author-link-${b.id}`} />
+                    <RowFilter field="author" value={b.author} onFilter={onAuthorFilterChange} />
                   </td>
                   <td className="d-none d-md-table-cell">{b.year}</td>
                   <td className="d-none d-md-table-cell">
-                    <RowFilter field="country" value={b.country} onFilter={onCountryFilterChange} testId={`country-link-${b.id}`} />
+                    <RowFilter field="country" value={b.country} onFilter={onCountryFilterChange} />
                   </td>
                   <td className="d-none d-md-table-cell text-muted">
-                    <RowFilter field="language" value={b.originalLanguage} onFilter={onLanguageFilterChange} testId={`language-link-${b.id}`} />
+                    <RowFilter field="language" value={b.originalLanguage} onFilter={onLanguageFilterChange} />
                   </td>
                   <td className="d-none d-md-table-cell text-muted">
                     <RowFilter field="category" value={b.category} onFilter={onCategoryFilterChange} />
