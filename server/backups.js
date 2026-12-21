@@ -11,7 +11,13 @@ export async function backupLibrary(db) {
   const temp = path + '.partial'
   closeSync(openSync(temp, 'wx', 0o600))
   try {
-    await backup(db, temp)
+    // Keep the backup independent of statements on the live connection.
+    const reader = new DatabaseSync(source, { readOnly: true })
+    try {
+      await backup(reader, temp)
+    } finally {
+      reader.close()
+    }
     const copy = new DatabaseSync(temp, { readOnly: true })
     try {
       if (copy.prepare('PRAGMA integrity_check').get().integrity_check !== 'ok') {

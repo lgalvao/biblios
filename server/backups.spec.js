@@ -154,3 +154,19 @@ it('refuses a newer database and leaves its data and version intact', () => {
   expect(db.prepare('PRAGMA user_version').get().user_version).toBe(999)
   expect(snapshot(db)).toEqual(original)
 })
+
+it('finishes a CSV backup after deleting and restoring a work on the same connection', async () => {
+  const deleted = change(db, { action: 'delete', revision: original.revision, books: [{ id: book.id }] })
+  const restored = change(db, { action: 'restore', revision: deleted.revision, books: [book] })
+  await saveChange(db, { ...request, revision: restored.revision })
+  expect(snapshot(db).books[0].pages).toBe(125)
+  const backups = readdirSync(dir).filter(name => name.startsWith('backup-'))
+  expect(backups).toHaveLength(1)
+  expect(backups[0]).toMatch(/\.db$/)
+  const copy = new DatabaseSync(join(dir, backups[0]), { readOnly: true })
+  try {
+    expect(snapshot(copy)).toMatchObject({ revision: restored.revision, books: [book] })
+  } finally {
+    copy.close()
+  }
+})

@@ -144,6 +144,12 @@ test('exports work lists, statistics and catalog data from their respective scop
         await expect(page.getByRole('button', { name: 'Download indicator CSV' })).toBeHidden()
 
         await page.getByRole('button', { name: 'Atlas', exact: true }).tap()
+        const map = page.getByLabel('World map', { exact: true })
+        const initial = await map.getAttribute('viewBox')
+        await page.getByTitle('Zoom In', { exact: true }).tap()
+        await expect(map).not.toHaveAttribute('viewBox', initial)
+        await page.getByTitle('Reset View', { exact: true }).tap()
+        await expect(map).toHaveAttribute('viewBox', initial)
         await page.getByLabel('Atlas country').selectOption('Brazil')
         await expect(page.getByRole('button', { name: 'Export matching works' })).toBeVisible()
       }
@@ -185,6 +191,12 @@ test('exports work lists, statistics and catalog data from their respective scop
     await expect(review.getByRole('alert')).toContainText('must be marked as read')
     await expect(apply).toBeDisabled()
     await page.keyboard.press('Escape')
+    await upload(`ID,Pages
+${first},123`)
+    await expect(review.getByText('No changes to apply.')).toBeVisible()
+    await expect(apply).toBeDisabled()
+    await page.keyboard.press('Escape')
+    await expect(review).toBeHidden()
     const edits = `ID,Pages,Category\n${first},500,\n${second},320,[CLEAR]`
     await upload(edits)
     await expect(review).toContainText('Current: 123')
@@ -192,7 +204,11 @@ test('exports work lists, statistics and catalog data from their respective scop
     await review.getByRole('button', { name: 'Cancel' }).click()
     await upload(edits)
     await expect(review).toContainText('Current: 123')
-    await apply.click()
+    const [savedResponse] = await Promise.all([
+      page.waitForResponse(response => response.url().endsWith('/api/books') && response.request().method() === 'POST'),
+      apply.click(),
+    ])
+    expect(savedResponse.ok(), await savedResponse.text()).toBe(true)
     await expect(review).toBeHidden()
     await page.reload()
     await settings.click()
