@@ -1,9 +1,10 @@
 import { recoverFields, storeDraft } from '../utils/workDraft';
 import { bookError } from '../utils/bookValidation';
+import { prepareBatch } from '../utils/batchReview';
 import { catalogKey } from '../utils/catalogKeys';
 import { findDuplicates, confirmDuplicates } from '../utils/duplicates';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { getGeoInfo, allCountries, allRegions, allContinents, parseBatchText, cleanYear } from '../utils/dataUtils';
+import { getGeoInfo, allCountries, allRegions, allContinents, cleanYear } from '../utils/dataUtils';
 import { workMetadata } from '../utils/workMetadata';
 import { Download } from 'lucide-react';
 
@@ -46,26 +47,9 @@ export default function BookModal({ draft, saving, saveError, book, onSave, onCl
   const [reviewDuplicates, setReviewDuplicates] = useState(false);
   const [isLoadingMetadata, setIsLoadingMetadata] = useState(false);
 
-  const batch = useMemo(() => {
-    const entries = [];
-    const invalid = [];
-    const lineNumbers = new Map();
-    batchText.split(/\r?\n/).forEach((line, index) => {
-      if (!line.trim()) return;
-      const [row] = parseBatchText(line);
-      if (!row || bookError(row)) {
-        invalid.push(index + 1);
-        return;
-      }
-      const entry = { ...row, category: batchCategory || row.category };
-      entries.push(entry);
-      lineNumbers.set(entry, index + 1);
-    });
-    const duplicates = entries.length ? findDuplicates(entries, books) : [];
-    const flagged = new Set(duplicates.map(pair => pair.book));
-    return { entries, invalid, duplicates, lineNumbers, unique: entries.filter(row => !flagged.has(row)) };
-  }, [batchText, batchCategory, books]);
-  const duplicateWarning = reviewDuplicates && !batch.invalid.length && batch.duplicates.length > 0;
+  const batch = useMemo(() => prepareBatch(batchText, batchCategory, books), [batchText, batchCategory, books]);
+  const canSubmitBatch = batch.status === 'ready' || batch.status === 'review';
+  const duplicateWarning = reviewDuplicates && batch.status === 'review';
   const matches = useMemo(() => {
     if (!title.trim() || !author.trim() || (book && book.title === title.trim() && book.author === author.trim())) return [];
     return findDuplicates([{ title: title.trim(), author: author.trim() }], book ? books.filter(b => b.id !== book.id) : books);
@@ -270,8 +254,8 @@ export default function BookModal({ draft, saving, saveError, book, onSave, onCl
     if (saving || saveError || needsReview || duplicateWarning || isLoadingMetadata) return;
 
     if (mode === 'batch') {
-      if (batch.invalid.length || !batch.entries.length) return;
-      if (batch.duplicates.length) setReviewDuplicates(true);
+      if (!canSubmitBatch) return;
+      if (batch.status === 'review') setReviewDuplicates(true);
       else onSave(batch.entries);
       return;
     }
@@ -359,9 +343,9 @@ export default function BookModal({ draft, saving, saveError, book, onSave, onCl
                           </tr>
                         </thead>
                         <tbody>
-                          {batch.duplicates.map(({ book: b, other }, idx) => (
-                            <tr key={idx}>
-                              <td>{batch.lineNumbers.get(b)}</td>
+                          {batch.duplicates.map(({ book: b, other, lineNumber }) => (
+                            <tr key={lineNumber}>
+                              <td>{lineNumber}</td>
                               <td className="fw-medium text-wrap">{b.title}</td>
                               <td className="py-1.5 text-muted text-wrap">{b.author}</td>
                               <td>{other.title} — {other.author} {other.year}</td>
@@ -396,7 +380,7 @@ export default function BookModal({ draft, saving, saveError, book, onSave, onCl
                     {batch.duplicates.length > 0 && (
                       <p className="mb-0">
                         Possible duplicates on {batch.duplicates.length === 1 ? 'line ' : 'lines '}
-                        {batch.duplicates.map(({ book }) => batch.lineNumbers.get(book)).join(', ')}.
+                        {batch.duplicates.map(({ lineNumber }) => lineNumber).join(', ')}.
                       </p>
                     )}
                   </div>
@@ -622,7 +606,7 @@ export default function BookModal({ draft, saving, saveError, book, onSave, onCl
               ) : (
                 <>
                   <button type="button" className="btn btn-outline-secondary px-4" onClick={close}>Cancel</button>
-                  <button type="submit" disabled={!!saveError || needsReview || isLoadingMetadata || (mode === 'batch' && (batch.invalid.length > 0 || !batch.entries.length))}
+                  <button type="submit" disabled={!!saveError || needsReview || isLoadingMetadata || (mode === 'batch' && !canSubmitBatch)}
                     className="btn canon-add px-4">
                     {mode === 'batch' ? (batch.duplicates.length ? 'Review Batch' : 'Add Batch') : (book ? 'Save Changes' : 'Save work')}
                   </button>

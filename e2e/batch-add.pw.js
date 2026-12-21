@@ -83,3 +83,38 @@ for (const [width, height] of [[1366, 768], [820, 680], [375, 812]]) {
     })
   }
 }
+
+test('reviews duplicates already in the catalog and applies the batch category', async ({ page }) => {
+  await page.goto('/')
+  const title = 'Batch category audit'
+  const work = `${title} by Review Author (Brazil, 1910), 120 p., Portuguese, Novel`
+  const dialog = page.getByRole('dialog', { name: 'Add work' })
+  const input = dialog.getByRole('textbox', { name: 'Works' })
+  async function openBatch() {
+    await page.getByRole('button', { name: 'Add work', exact: true }).click()
+    await dialog.getByRole('button', { name: 'Batch add', exact: true }).click()
+  }
+
+  await openBatch()
+  await input.fill(work)
+  await dialog.getByRole('button', { name: 'Add Batch', exact: true }).click()
+  await expect(dialog).toBeHidden()
+
+  await openBatch()
+  await input.fill(`\n${work}`)
+  await dialog.getByLabel('Category for all').selectOption('Drama')
+  await dialog.getByRole('button', { name: 'Review Batch' }).click()
+  await expect(dialog.getByRole('heading', { name: /Duplicate Books Detected/ })).toBeFocused()
+  const row = dialog.getByRole('row').filter({ hasText: title })
+  await expect(row.getByRole('cell', { name: '2', exact: true })).toBeVisible()
+  await expect(dialog.getByRole('button', { name: /Add Non-Duplicates Only/ })).toHaveCount(0)
+  await dialog.getByRole('button', { name: 'Add All Anyway (1)' }).click()
+  await expect(dialog).toBeHidden()
+
+  await page.reload()
+  await page.getByRole('textbox', { name: 'Search collection' }).fill(title)
+  const works = page.getByRole('row').filter({ has: page.getByRole('button', { name: title, exact: true }) })
+  await expect(works).toHaveCount(2)
+  await expect(works.filter({ hasText: 'Novel' })).toHaveCount(1)
+  await expect(works.filter({ hasText: 'Drama' })).toHaveCount(1)
+})
