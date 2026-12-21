@@ -1,5 +1,5 @@
 import { createPinia } from 'pinia'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/vue'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/vue'
 import { afterEach, expect, it, vi } from 'vitest'
 import App from './App.vue'
 
@@ -131,4 +131,63 @@ it('restores the original Collection view after following a related author', asy
   expect(search).toHaveValue('First')
   expect(screen.getByRole('combobox', { name: 'Category' })).toHaveValue('Stories')
   expect(screen.queryByRole('button', { name: second.title, exact: true })).toBeNull()
+})
+
+it('normalizes and saves the individual editor fields and restores focus', async () => {
+  const request = vi.fn()
+    .mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({ books: [], revision: 'initial', mappings: { geoscheme: {}, aliases: {} } }),
+    })
+    .mockResolvedValueOnce({ ok: true, json: async () => ({ ids: [10], revision: 'saved' }) })
+  vi.stubGlobal('fetch', request)
+  render(App, { global: { plugins: [createPinia()] } })
+  const add = await screen.findByRole('button', { name: 'Add work' })
+  add.focus()
+  await fireEvent.click(add)
+  const editor = within(screen.getByRole('dialog', { name: 'Add work' }))
+  for (const [label, value] of [
+    ['Title', ' Story '], ['Author', ' Writer '], ['Publication year', 'c. 1900'],
+    ['Country', 'Brazil'], ['Continent', 'South America'], ['Tags', 'one; one; two'],
+    ['Finished on', '2026-01-01'],
+  ]) {
+    await fireEvent.update(editor.getByLabelText(label, { exact: true }), value)
+  }
+  expect(editor.getByRole('checkbox', { name: 'Mark as read', exact: true })).toBeChecked()
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+  try {
+    await fireEvent.click(editor.getByRole('checkbox', { name: 'Mark as read', exact: true }))
+    expect(editor.getByLabelText('Finished on')).toHaveValue('2026-01-01')
+  } finally {
+    confirm.mockRestore()
+  }
+  await fireEvent.submit(editor.getByRole('button', { name: 'Save work' }).form)
+  await waitFor(() => expect(add).toHaveFocus())
+  expect(JSON.parse(request.mock.calls[1][1].body)).toMatchObject({
+    action: 'add', revision: 'initial', books: [{
+      title: 'Story', author: 'Writer', year: '1900', country: 'Brazil',
+      continent: 'South America', tags: ['one', 'two'], read: true, finishedOn: '2026-01-01',
+    }],
+  })
+})
+
+it('keeps the editor values visible when a save conflicts', async () => {
+  const book = { id: 1, title: 'Existing', author: 'Writer', year: '1900', country: 'Brazil',
+    region: 'South America', continent: 'South America', tags: [], read: false }
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce({
+    ok: true,
+    json: async () => ({ books: [book], revision: 'initial', mappings: { geoscheme: {}, aliases: {} } }),
+  }).mockResolvedValueOnce({ ok: false, status: 409 }))
+  render(App, { global: { plugins: [createPinia()] } })
+  await fireEvent.click(await screen.findByRole('button', { name: 'Edit Existing' }))
+  const editor = within(screen.getByRole('dialog', { name: 'Edit work' }))
+  const title = editor.getByLabelText('Title', { exact: true })
+  await fireEvent.update(title, 'Unsaved title')
+  const save = editor.getByRole('button', { name: 'Save Changes' })
+  await fireEvent.submit(save.form)
+  expect(await editor.findByRole('alert')).toHaveTextContent('Your entries are still here.')
+  expect(title).toHaveValue('Unsaved title')
+  expect(save).toBeDisabled()
+  await fireEvent.click(editor.getByRole('button', { name: 'Cancel' }))
+  expect(screen.queryByRole('dialog')).toBeNull()
 })

@@ -6,6 +6,7 @@ import { sortBooks } from '../utils/dataUtils.js'
 import WorkDetails from './WorkDetails.vue'
 import { useLibraryStore } from './libraryStore.js'
 
+const emit = defineEmits(['edit'])
 const library = useLibraryStore()
 const query = ref('')
 const extended = ref(false)
@@ -227,6 +228,8 @@ async function toggleRead(event, book) {
               <template v-else>{{ book[field] }}</template>
             </td>
             <td>
+              <button type="button" class="btn btn-sm btn-outline-secondary me-1"
+                      :aria-label="'Edit ' + book.title" @click="emit('edit', book)">Edit</button>
               <button type="button" class="btn btn-sm btn-outline-danger" :disabled="library.syncStatus !== 'synced'"
                       :aria-label="(deletionId === book.id ? 'Confirm deletion of ' : 'Delete ') + book.title"
                       @click="deleteWork(book)" @keydown.esc="deletionId = null" @blur="deletionId = null">

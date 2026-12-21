@@ -1,11 +1,28 @@
 <script setup>
-import { onBeforeUnmount, onMounted } from 'vue'
+import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import WorkEditor from './WorkEditor.vue'
 import CollectionView from './CollectionView.vue'
 import { useLibraryStore } from './libraryStore.js'
 
 const library = useLibraryStore()
 const theme = localStorage.getItem('books_library_theme') || 'dark'
 document.documentElement.dataset.bsTheme = theme
+
+const editorOpen = ref(false)
+const editing = ref(null)
+let editorTrigger
+
+function openEditor(book = null) {
+  editorTrigger = document.activeElement
+  editing.value = book
+  editorOpen.value = true
+}
+
+async function closeEditor() {
+  editorOpen.value = false
+  await nextTick()
+  editorTrigger?.focus()
+}
 
 let controller
 
@@ -29,13 +46,15 @@ onBeforeUnmount(() => controller?.abort())
     </div>
     <template v-else>
       <h2>Collection</h2>
+      <button type="button" class="btn canon-add mb-2" @click="openEditor()">Add work</button>
       <dl class="d-flex flex-wrap gap-4" aria-label="Full collection">
         <div v-for="(value, label) in library.summary" :key="label">
           <dt>{{ label }}</dt>
           <dd>{{ value.toLocaleString('en-US') }}</dd>
         </div>
       </dl>
-      <CollectionView />
+      <CollectionView @edit="openEditor" />
     </template>
+    <WorkEditor v-if="editorOpen" :book="editing" @close="closeEditor" />
   </main>
 </template>
