@@ -1,5 +1,6 @@
 <script setup>
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, nextTick, onMounted, reactive, ref } from 'vue'
+import { prepareBatch } from '../utils/batchReview.js'
 import { findWorkMatches, prepareWork } from '../utils/workForm.js'
 import { confirmDuplicates } from '../utils/duplicates.js'
 import { allCountries, getGeoInfo } from '../utils/geography.js'
@@ -10,6 +11,15 @@ const emit = defineEmits(['close'])
 const library = useLibraryStore()
 const dialog = ref(null)
 const error = ref('')
+const mode = ref('single')
+const text = ref('')
+const batchCategory = ref('')
+const reviewing = ref(false)
+const batchInput = ref(null)
+const reviewHeading = ref(null)
+const batch = computed(() => prepareBatch(text.value, batchCategory.value, library.books))
+const batchBlocked = computed(() => ['invalid', 'empty'].includes(batch.value.status))
+
 const fields = reactive({
   title: '', author: '', year: '', country: '', region: '', continent: '',
   originalLanguage: '', pages: '', category: '', description: '', read: false,
@@ -52,15 +62,42 @@ function close() {
   if (library.syncStatus !== 'saving') emit('close')
 }
 
+async function setMode(nextMode) {
+  mode.value = nextMode
+  reviewing.value = false
+  error.value = ''
+  await nextTick()
+  if (nextMode === 'batch') batchInput.value?.focus()
+  else dialog.value.querySelector('[autofocus]')?.focus()
+}
+
+async function save(action, works) {
+  if (await library.save(action, works)) emit('close')
+  else error.value = 'The work could not be saved. Your entries are still here.'
+}
+
+async function saveBatch(works) {
+  if (library.syncStatus !== 'synced' || batchBlocked.value || !works.length) return
+  await save('add', works)
+}
+
 async function submit() {
   if (library.syncStatus !== 'synced') return
+  if (mode.value === 'batch') {
+    if (batchBlocked.value || reviewing.value) return
+    if (batch.value.status === 'review') {
+      reviewing.value = true
+      await nextTick()
+      reviewHeading.value?.focus()
+    } else await saveBatch(batch.value.entries)
+    return
+  }
   const { work, error: validationError } = prepareWork({
     ...fields, tags: [...new Set(tags.value.split(';').map(tag => tag.trim()).filter(Boolean))],
   }, book?.id)
   error.value = validationError
   if (validationError || !confirmDuplicates(matches.value)) return
-  if (await library.save(book ? 'edit' : 'add', [work])) emit('close')
-  else error.value = 'The work could not be saved. Your entries are still here.'
+  await save(book ? 'edit' : 'add', [work])
 }
 </script>
 
@@ -69,9 +106,13 @@ async function submit() {
     <form @submit.prevent="submit">
       <header class="editor-head">
         <h2 id="vue-editor-title">{{ book ? 'Edit work' : 'Add work' }}</h2>
+        <div v-if="!book" class="editor-modes" role="group" aria-label="Entry mode">
+          <button type="button" :aria-pressed="mode === 'single'" :disabled="library.syncStatus === 'saving'" @click="setMode('single')">Single work</button>
+          <button type="button" :aria-pressed="mode === 'batch'" :disabled="library.syncStatus === 'saving'" @click="setMode('batch')">Batch add</button>
+        </div>
       </header>
       <div class="editor-body">
-      <fieldset :disabled="library.syncStatus === 'saving'" class="row g-2">
+      <fieldset v-if="mode === 'single'" :disabled="library.syncStatus === 'saving'" class="row g-2">
         <label v-for="[field, label] in [['title', 'Title'], ['author', 'Author'], ['year', 'Publication year']]"
                :key="field" class="col-md-6">{{ label }}
           <input v-model="fields[field]" class="form-control" required :autofocus="field === 'title'">
@@ -96,12 +137,56 @@ async function submit() {
         <label class="col-md-6">Finished on <input :value="fields.finishedOn" :min="fields.startedOn || undefined" type="date" @input="updateFinish" class="form-control"></label>
         <label class="col-12"><input :checked="fields.read" type="checkbox" @change="updateRead"> Mark as read</label>
       </fieldset>
-      <p v-if="matches.length" role="status">Possible duplicate · {{ matches[0].other.title }}</p>
+      <p v-if="mode === 'single' && matches.length" role="status">Possible duplicate · {{ matches[0].other.title }}</p>
+      <template v-if="mode === 'batch'">
+        <section v-if="reviewing" aria-labelledby="vue-batch-review">
+          <h3 id="vue-batch-review" ref="reviewHeading" tabindex="-1">Duplicate Books Detected</h3>
+          <table class="table">
+            <thead><tr><th scope="col">Line</th><th scope="col">Title</th><th scope="col">Author</th><th scope="col">Possible match</th></tr></thead>
+            <tbody>
+              <tr v-for="match in batch.duplicates" :key="match.lineNumber">
+                <td>{{ match.lineNumber }}</td><td>{{ match.book.title }}</td>
+                <td>{{ match.book.author }}</td><td>{{ match.other.title }} — {{ match.other.author }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </section>
+        <fieldset v-else :disabled="library.syncStatus === 'saving'">
+          <label for="vue-batch-input">Works</label>
+          <p id="vue-batch-help">Paste one work per line. Pages, language and category are optional.</p>
+          <textarea id="vue-batch-input" ref="batchInput" v-model="text" rows="8" class="form-control"
+                    :aria-invalid="batch.status === 'invalid'" aria-describedby="vue-batch-help vue-batch-summary" />
+          <label>Category for all
+            <select v-model="batchCategory" class="form-select">
+              <option value="">Leave blank</option>
+              <option v-for="category in categories" :key="category">{{ category }}</option>
+            </select>
+          </label>
+          <p id="vue-batch-summary" role="status">
+            {{ batch.entries.length }} {{ batch.entries.length === 1 ? 'valid entry' : 'valid entries' }}
+            <template v-if="batch.duplicates.length">
+              · Possible duplicates on {{ batch.duplicates.length === 1 ? 'line' : 'lines' }} {{ batch.duplicates.map(match => match.lineNumber).join(', ') }}.
+            </template>
+          </p>
+          <p v-if="batch.invalid.length" role="alert">Check the format and page count on {{ batch.invalid.length === 1 ? 'line' : 'lines' }} {{ batch.invalid.join(', ') }}.</p>
+        </fieldset>
+      </template>
       <p v-if="error" role="alert">{{ error }}</p>
       </div>
       <footer class="editor-footer">
         <button type="button" class="btn btn-outline-secondary" :disabled="library.syncStatus === 'saving'" @click="close">Cancel</button>
-        <button type="submit" class="btn canon-add" :disabled="library.syncStatus !== 'synced'">{{ book ? 'Save Changes' : 'Save work' }}</button>
+        <template v-if="mode === 'batch' && reviewing">
+          <button type="button" class="btn btn-outline-secondary" :disabled="library.syncStatus === 'saving'" @click="setMode('batch')">Go Back &amp; Edit</button>
+          <button v-if="batch.unique.length" type="button" class="btn btn-outline-primary" :disabled="library.syncStatus !== 'synced'" @click="saveBatch(batch.unique)">
+            Add Non-Duplicates Only ({{ batch.unique.length }})
+          </button>
+          <button type="button" class="btn canon-add" :disabled="library.syncStatus !== 'synced'" @click="saveBatch(batch.entries)">
+            Add All Anyway ({{ batch.entries.length }})
+          </button>
+        </template>
+        <button v-else type="submit" class="btn canon-add" :disabled="library.syncStatus !== 'synced' || (mode === 'batch' && batchBlocked)">
+          {{ mode === 'batch' ? (batch.duplicates.length && !batchBlocked ? 'Review Batch' : 'Add Batch') : (book ? 'Save Changes' : 'Save work') }}
+        </button>
       </footer>
     </form>
   </dialog>

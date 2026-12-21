@@ -34,7 +34,7 @@ A entrada `/vue.html` já monta Vue 3 e Pinia, usa a sessão de acervo compartil
 
 A Collection em Vue já exibe uma tabela com busca, filtros básicos e avançados, ordenação e carregamento progressivo. Os detalhes da obra incluem descrição expansível. A marcação de leitura grava pela sessão compartilhada, com confirmação antes de remover a data de conclusão. A exclusão em duas etapas e o desfazer também usam essa sessão e preservam o ID. A exploração por autor, país, idioma e século já preserva o histórico da Collection, com retorno aos filtros, à ordenação, à descrição expandida, ao foco e à rolagem. O cabeçalho completo e as abas continuam pendentes. Os cenários específicos de Vue preparam obras pela API no SQLite temporário e interagem diretamente com a entrada Vue.
 
-O cadastro individual e a edição já usam um diálogo Vue. O formulário reaproveita a normalização, a validação e a revisão de possíveis duplicatas. A edição conserva o ID. Em conflito, o diálogo conserva os valores enquanto estiver aberto. A consulta de metadados, o cadastro em lote e a recuperação de rascunhos ainda precisam ser portados.
+O cadastro individual e a edição já usam um diálogo Vue. O formulário reaproveita a normalização, a validação e a revisão de possíveis duplicatas. A edição conserva o ID. Em conflito, o diálogo conserva os valores enquanto estiver aberto. O cadastro em lote já aceita categoria geral, aponta linhas inválidas e permite salvar só os itens sem duplicatas ou incluir todos após revisão. A consulta de metadados e a recuperação de rascunhos ainda precisam ser portadas.
 
 ## Ordem de execução
 

@@ -191,3 +191,37 @@ it('keeps the editor values visible when a save conflicts', async () => {
   await fireEvent.click(editor.getByRole('button', { name: 'Cancel' }))
   expect(screen.queryByRole('dialog')).toBeNull()
 })
+
+it('validates batches and saves only the selected non-duplicates', async () => {
+  const request = vi.fn().mockResolvedValueOnce({
+    ok: true,
+    json: async () => ({ books: [], revision: 'initial', mappings: { geoscheme: {}, aliases: {} } }),
+  }).mockResolvedValueOnce({ ok: true, json: async () => ({ ids: [1], revision: 'saved' }) })
+  vi.stubGlobal('fetch', request)
+  render(App, { global: { plugins: [createPinia()] } })
+  await fireEvent.click(await screen.findByRole('button', { name: 'Add work' }))
+  const editor = within(screen.getByRole('dialog', { name: 'Add work' }))
+  await fireEvent.update(editor.getByLabelText('Title', { exact: true }), 'Unsaved single title')
+  await fireEvent.click(editor.getByRole('button', { name: 'Batch add', exact: true }))
+  const input = () => editor.getByRole('textbox', { name: 'Works' })
+  expect(editor.getByRole('button', { name: 'Add Batch', exact: true })).toBeDisabled()
+  const work = 'Batch Example by Writer (Brazil, 1900), 120 p., Portuguese, Novel'
+  await fireEvent.update(input(), work + '\nBroken')
+  expect(editor.getByRole('alert')).toHaveTextContent('line 2')
+  await fireEvent.update(input(), work + '\n' + work)
+  await fireEvent.click(editor.getByRole('button', { name: 'Single work' }))
+  expect(editor.getByLabelText('Title', { exact: true })).toHaveValue('Unsaved single title')
+  await fireEvent.click(editor.getByRole('button', { name: 'Batch add', exact: true }))
+  await fireEvent.update(editor.getByRole('combobox', { name: 'Category for all' }), 'Stories')
+  const review = () => fireEvent.click(editor.getByRole('button', { name: 'Review Batch' }))
+  await review()
+  expect(editor.getByRole('heading', { name: 'Duplicate Books Detected' })).toHaveFocus()
+  await fireEvent.click(editor.getByRole('button', { name: 'Go Back & Edit' }))
+  expect(input()).toHaveFocus()
+  await review()
+  await fireEvent.click(editor.getByRole('button', { name: 'Add Non-Duplicates Only (1)' }))
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  expect(JSON.parse(request.mock.calls[1][1].body)).toMatchObject({
+    action: 'add', books: [{ title: 'Batch Example', category: 'Stories', pages: 120 }],
+  })
+})
