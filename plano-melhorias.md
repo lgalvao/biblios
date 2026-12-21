@@ -4,15 +4,16 @@
 
 Diagnóstico de 19/12/2026 em 1366×768, 820×680 e 375×812, com revisão do código. Propostas em ordem de execução. Dar o mesmo peso a explorar o cânone e a cadastrar, pesquisar e corrigir obras. Manter leitura como informação secundária.
 
-O P1 e o P2 foram concluídos. A atualização seletiva por CSV em Settings usa IDs, prévia por campo e backup automático. A restauração local do SQLite foi verificada. A validação compartilhada e os testes de recuperação de migrações foram ampliados. A recuperação de rascunhos e a comparação de edições em conflito foram implementadas. O próximo item é acessibilidade.
+O P1 e o P2 foram concluídos. A atualização seletiva por CSV em Settings usa IDs, prévia por campo e backup automático. A restauração local do SQLite foi verificada. A validação compartilhada e os testes de recuperação de migrações foram ampliados. A recuperação de rascunhos e a comparação de edições em conflito foram implementadas.
 
 ### Verificação de cada bloco
 
 Incluir e executar testes Playwright dos fluxos pela interface, conforme AGENTS.md. Cobrir as garantias de transação e recuperação com testes do servidor. Verificar temas claro e escuro, teclado e toque nas três larguras do diagnóstico. Conferir a navegação entre Collection, Overview e Atlas. Remover do plano os itens concluídos.
 
+A suíte unitária passou de 89,17% para 95,17% de cobertura de linhas. O Playwright verifica a navegação por teclado, o retorno de foco ao fechar o cadastro, o foco ao alternar o modo e ao revisar duplicatas, o contraste do campo de cadastro em lote e os alvos de toque no editor.
+
 ## 2. Qualidade técnica e edição
 
-- [ ] **Acessibilidade.** Rever foco, contraste, navegação por teclado e alvos de toque no cadastro individual e em lote.
 - [ ] **Relatórios.** Verificar a preservação de acentos e de alfabetos não latinos no PDF de estatísticas.
 - [ ] **Componentes.** Separar lógica de filtros, edição e agregação da apresentação em BookTable, BookModal, Dashboard, MapView e MappingsEditor. Fazer uma extração por vez, com testes de regressão.
 

@@ -13,11 +13,37 @@ for (const [width, height] of [[1366, 768], [820, 680], [375, 812]]) {
       for (const name of ['Overview', 'Atlas', 'Collection']) {
         await page.getByRole('button', { name, exact: true }).tap()
       }
-      await page.getByRole('button', { name: 'Add work', exact: true }).tap()
-      await page.getByRole('button', { name: 'Batch add', exact: true }).tap()
-
+      const add = page.getByRole('button', { name: 'Add work', exact: true })
       const dialog = page.getByRole('dialog', { name: 'Add work' })
+      const titleInput = dialog.getByRole('textbox', { name: /^Title/ })
+      await add.focus()
+      await page.keyboard.press('Enter')
+      await expect(titleInput).toBeFocused()
+      await page.keyboard.press('Tab')
+      await expect(dialog.getByRole('combobox', { name: /^Author/ })).toBeFocused()
+      await page.keyboard.press('Escape')
+      await expect(dialog).toBeHidden()
+      await expect(add).toBeFocused()
+
+      await add.tap()
+      const batchMode = dialog.getByRole('button', { name: 'Batch add', exact: true })
+      await batchMode.tap()
+      if (width === 375) {
+        expect((await batchMode.boundingBox()).height).toBeGreaterThanOrEqual(44)
+        expect((await dialog.getByRole('button', { name: 'Close', exact: true }).boundingBox()).width).toBeGreaterThanOrEqual(44)
+      }
       const input = dialog.getByRole('textbox', { name: 'Works' })
+      await expect(input).toBeFocused()
+      const contrast = await input.evaluate(element => {
+        const { color, backgroundColor } = getComputedStyle(element)
+        const luminance = rgb => rgb.match(/[0-9.]+/g).slice(0, 3).map(Number)
+          .map(channel => channel / 255)
+          .map(channel => channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4)
+          .reduce((sum, channel, index) => sum + channel * [0.2126, 0.7152, 0.0722][index], 0)
+        const values = [luminance(color), luminance(backgroundColor)]
+        return (Math.max(...values) + 0.05) / (Math.min(...values) + 0.05)
+      })
+      expect(contrast).toBeGreaterThanOrEqual(4.5)
       const title = `Batch example for ${width} in ${theme} mode`
       const work = `${title} by Example Author (Brazil, 1900), Portuguese`
       const review = dialog.getByRole('button', { name: 'Review Batch' })
@@ -32,7 +58,9 @@ for (const [width, height] of [[1366, 768], [820, 680], [375, 812]]) {
       await expect(dialog.getByRole('alert')).toHaveCount(0)
       await review.focus()
       await page.keyboard.press('Enter')
+      await expect(dialog.getByRole('heading', { name: /Duplicate Books Detected/ })).toBeFocused()
       await dialog.getByRole('button', { name: 'Go Back & Edit' }).tap()
+      await expect(input).toBeFocused()
       await expect(input).toHaveValue(corrected)
 
       await review.tap()

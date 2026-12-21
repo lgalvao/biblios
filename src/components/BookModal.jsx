@@ -81,12 +81,16 @@ export default function BookModal({ draft, saving, saveError, book, onSave, onCl
     const panel = dialog.current;
     if (panel.showModal) panel.showModal();
     else panel.open = true;
-    panel.querySelector('#book-title, #batch-text')?.focus();
     return () => {
       lookup.current?.abort();
       panel.close?.();
     };
   }, []);
+
+  useEffect(() => {
+    const target = duplicateWarning ? '#duplicate-review-title' : '#book-title, #batch-text';
+    dialog.current.querySelector(target)?.focus();
+  }, [mode, duplicateWarning]);
 
   useEffect(() => {
     if (!dirty.current || saving) return;
@@ -119,7 +123,10 @@ export default function BookModal({ draft, saving, saveError, book, onSave, onCl
 
   const close = () => {
     if (saving) return;
-    if (!dirty.current || window.confirm('Discard unsaved changes?')) onClose();
+    if (!dirty.current || window.confirm('Discard unsaved changes?')) {
+      dialog.current.close?.();
+      onClose();
+    }
   };
 
   const authorFieldSources = useRef({});
@@ -335,7 +342,7 @@ export default function BookModal({ draft, saving, saveError, book, onSave, onCl
               duplicateWarning ? (
                 <div className="animate-fade">
                   <div className="alert alert-warning border border-warning border-opacity-50 bg-warning bg-opacity-10 d-flex flex-column gap-2 mb-3 p-3 rounded text-start animate-fade">
-                    <h6 className="fw-bold mb-1 d-flex align-items-center gap-2 text-warning-emphasis">
+                    <h6 id="duplicate-review-title" tabIndex={-1} className="fw-bold mb-1 d-flex align-items-center gap-2 text-warning-emphasis">
                       <span>⚠️ Duplicate Books Detected</span>
                     </h6>
                     <p className="small mb-2 text-muted">
