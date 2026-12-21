@@ -11,16 +11,24 @@ const query = ref('')
 const extended = ref(false)
 const visibleCount = ref(50)
 const expandedId = ref(null)
+const descriptionExpanded = ref(false)
+const history = ref([])
+const searchInput = ref(null)
+const backButton = ref(null)
+const collection = ref(null)
+const tableScroll = ref(null)
+const advanced = ref(null)
 const deletionId = ref(null)
 const undo = ref(null)
 const undoButton = ref(null)
 const titleButtons = new Map()
 const sort = reactive({ column: 'title', direction: 'asc' })
-const filters = reactive({
+const defaultFilters = {
   selectedCategory: 'all', selectedAuthor: '', selectedCountry: '', selectedLanguage: '', filterRead: 'all',
   filterCentury: 'all', filterContinent: 'all', filterRegion: 'all', filterTag: 'all',
   filterPagesDir: 'all', filterPagesVal: '', filterPagesValMax: '',
-})
+}
+const filters = reactive({ ...defaultFilters })
 const columns = [
   ['title', 'Title'], ['author', 'Author'], ['year', 'Year'],
   ['country', 'Country'], ['originalLanguage', 'Language'], ['pages', 'Pages'],
@@ -30,6 +38,55 @@ const categories = computed(() => [...new Set(library.books.map(book => book.cat
 const index = computed(() => indexCollection(library.books, extended.value))
 const results = computed(() => sortBooks(filterCollection(searchCollection(index.value, query.value), filters), sort.column, sort.direction))
 watch([query, extended, filters, sort], () => { visibleCount.value = 50 })
+
+const explorationFilters = {
+  author: 'selectedAuthor', country: 'selectedCountry', language: 'selectedLanguage', century: 'filterCentury',
+}
+
+function toggleDetails(id) {
+  expandedId.value = expandedId.value === id ? null : id
+  descriptionExpanded.value = false
+}
+
+function scrollToPosition({ card, table, page }) {
+  collection.value.scrollTop = card
+  if (tableScroll.value) tableScroll.value.scrollTop = table
+  if (window.scrollY !== page) window.scrollTo({ top: page, behavior: 'instant' })
+}
+
+async function explore(field, value) {
+  history.value.push({
+    query: query.value, extended: extended.value, filters: { ...filters }, sort: { ...sort },
+    expandedId: expandedId.value, descriptionExpanded: descriptionExpanded.value,
+    visibleCount: visibleCount.value, filtersOpen: advanced.value.open, field,
+    position: { card: collection.value.scrollTop, table: tableScroll.value.scrollTop, page: window.scrollY },
+  })
+  query.value = ''
+  extended.value = false
+  Object.assign(filters, defaultFilters, { [explorationFilters[field]]: value })
+  expandedId.value = null
+  await nextTick()
+  backButton.value?.focus({ preventScroll: true })
+  scrollToPosition({ card: 0, table: 0, page: 0 })
+}
+
+async function returnToResults() {
+  const view = history.value.pop()
+  query.value = view.query
+  extended.value = view.extended
+  Object.assign(filters, view.filters)
+  Object.assign(sort, view.sort)
+  expandedId.value = view.expandedId
+  descriptionExpanded.value = view.descriptionExpanded
+  advanced.value.open = view.filtersOpen
+  await nextTick()
+  visibleCount.value = view.visibleCount
+  await nextTick()
+  const trigger = collection.value.querySelector(`[data-explore="${view.field}"]`)
+  const focusTarget = trigger ?? searchInput.value
+  focusTarget?.focus({ preventScroll: true })
+  scrollToPosition(view.position)
+}
 
 function changeSort(column) {
   sort.direction = sort.column === column && sort.direction === 'asc' ? 'desc' : 'asc'
@@ -69,9 +126,9 @@ async function toggleRead(event, book) {
 </script>
 
 <template>
-  <section data-testid="collection-scroll" aria-label="Collection results">
+  <section ref="collection" data-testid="collection-scroll" aria-label="Collection results">
     <label for="vue-search">Search collection</label>
-    <input id="vue-search" v-model="query" class="form-control mb-2" type="search">
+    <input id="vue-search" ref="searchInput" v-model="query" class="form-control mb-2" type="search">
     <label><input v-model="extended" type="checkbox"> Search all fields</label>
     <div class="d-flex gap-2 flex-wrap my-2">
       <label>Category
@@ -99,7 +156,7 @@ async function toggleRead(event, book) {
         </select>
       </label>
     </div>
-    <details class="mb-2">
+    <details ref="advanced" class="mb-2">
       <summary>More filters</summary>
       <div class="d-flex gap-2 flex-wrap my-2">
         <label>Century
@@ -140,9 +197,11 @@ async function toggleRead(event, book) {
       <button ref="undoButton" type="button" class="btn btn-outline-secondary ms-2"
               :disabled="library.syncStatus !== 'synced'" @click="undoDelete">Undo</button>
     </div>
+    <button v-if="history.length" ref="backButton" type="button" class="btn btn-outline-secondary"
+            @click="returnToResults">Back to previous results</button>
     <p role="status">{{ results.length }} {{ results.length === 1 ? 'work' : 'works' }}</p>
     <p v-if="!results.length">{{ library.books.length ? 'No matching works' : 'Collection is empty' }}</p>
-    <div v-else class="table-responsive" data-testid="collection-table-scroll">
+    <div v-else ref="tableScroll" class="table-responsive" data-testid="collection-table-scroll">
       <table class="table" aria-label="Works in collection">
         <thead>
           <tr>
@@ -164,7 +223,7 @@ async function toggleRead(event, book) {
             <td v-for="[field] in columns" :key="field">
               <button v-if="field === 'title'" :ref="element => element ? titleButtons.set(book.id, element) : titleButtons.delete(book.id)"
                       type="button" class="btn btn-link p-0" :aria-expanded="expandedId === book.id"
-                      @click="expandedId = expandedId === book.id ? null : book.id">{{ book.title }}</button>
+                      @click="toggleDetails(book.id)">{{ book.title }}</button>
               <template v-else>{{ book[field] }}</template>
             </td>
             <td>
@@ -176,7 +235,7 @@ async function toggleRead(event, book) {
             </td>
           </tr>
           <tr v-if="expandedId === book.id">
-            <td :colspan="columns.length + 2"><WorkDetails :book="book" /></td>
+            <td :colspan="columns.length + 2"><WorkDetails v-model:expanded="descriptionExpanded" :book="book" @explore="explore" /></td>
           </tr>
           </template>
         </tbody>

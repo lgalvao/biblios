@@ -106,3 +106,29 @@ it('shows details and can restore the last deleted work even from an empty colle
   await waitFor(() => expect(restored).toHaveFocus())
   expect(JSON.parse(request.mock.calls[2][1].body)).toMatchObject({ action: 'restore', books: [book], revision: 'deleted' })
 })
+
+it('restores the original Collection view after following a related author', async () => {
+  const first = { id: 1, title: 'First story', author: 'Related Writer', year: '1900', category: 'Stories' }
+  const second = { ...first, id: 2, title: 'Second novel', category: 'Novel' }
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+    ok: true,
+    json: async () => ({
+      books: [first, second], revision: 'initial', mappings: { geoscheme: {}, aliases: {} },
+    }),
+  }))
+  render(App, { global: { plugins: [createPinia()] } })
+  const search = await screen.findByRole('searchbox', { name: 'Search collection' })
+  await fireEvent.update(search, 'First')
+  await fireEvent.update(screen.getByRole('combobox', { name: 'Category' }), 'Stories')
+  await fireEvent.click(screen.getByRole('button', { name: first.title, exact: true }))
+  await fireEvent.click(screen.getByRole('button', { name: first.author, exact: true }))
+  const back = screen.getByRole('button', { name: 'Back to previous results' })
+  await waitFor(() => expect(back).toHaveFocus())
+  expect(screen.getByRole('button', { name: second.title, exact: true })).toBeVisible()
+
+  await fireEvent.click(back)
+  await waitFor(() => expect(screen.getByRole('button', { name: first.author, exact: true })).toHaveFocus())
+  expect(search).toHaveValue('First')
+  expect(screen.getByRole('combobox', { name: 'Category' })).toHaveValue('Stories')
+  expect(screen.queryByRole('button', { name: second.title, exact: true })).toBeNull()
+})

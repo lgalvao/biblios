@@ -1,9 +1,18 @@
 <script setup>
-import { computed, ref, useId } from 'vue'
+import { computed, useId } from 'vue'
+
+import { centuryLabel, centuryOf } from '../utils/collectionSearch.js'
 
 const { book } = defineProps({ book: { type: Object, required: true } })
 const descriptionId = useId()
-const expanded = ref(false)
+const expanded = defineModel('expanded', { type: Boolean })
+const emit = defineEmits(['explore'])
+const related = computed(() => [
+  ['author', book.author, book.author],
+  ['country', book.country, book.country],
+  ['language', book.originalLanguage, book.originalLanguage],
+  ['century', centuryOf(book.year), centuryLabel(centuryOf(book.year))],
+].filter(([, value]) => value))
 const facts = computed(() => [book.year, book.category, book.pages && book.pages + ' pages'].filter(Boolean))
 const geography = computed(() => [book.region, book.continent].filter(Boolean))
 const description = computed(() => {
@@ -26,6 +35,11 @@ const excerpt = computed(() => {
       <p v-if="facts.length">{{ facts.join(' · ') }}</p>
       <p v-if="geography.length">{{ geography.join(' · ') }}</p>
       <p v-if="book.tags?.length">{{ book.tags.join(' · ') }}</p>
+      <h4 v-if="related.length">Explore the full collection</h4>
+      <div v-if="related.length" class="related-works">
+        <button v-for="[field, value, label] in related" :key="field" type="button" :data-explore="field"
+                @click="emit('explore', field, value)">{{ label }}</button>
+      </div>
       <p>
         {{ book.read ? 'Read' : book.startedOn ? 'In progress' : 'Unread' }}
         <template v-if="book.startedOn"> · Started on <time>{{ book.startedOn }}</time></template>

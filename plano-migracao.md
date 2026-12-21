@@ -32,7 +32,7 @@ O trabalho fica restrito ao cliente e às ferramentas de desenvolvimento. Manter
 
 A entrada `/vue.html` já monta Vue 3 e Pinia, usa a sessão de acervo compartilhada e apresenta métricas, busca inicial e recuperação de falha na carga. A entrada `/` continua disponível para comparação. Vite gera as duas páginas, e ESLint, Vitest e Playwright já reconhecem a entrada Vue. O ambiente verificado usa Node 26.7.0 e npm 12.2.3.
 
-A Collection em Vue já exibe uma tabela com busca, filtros básicos e avançados, ordenação e carregamento progressivo. Os detalhes da obra incluem descrição expansível. A marcação de leitura grava pela sessão compartilhada, com confirmação antes de remover a data de conclusão. A exclusão em duas etapas e o desfazer também usam essa sessão e preservam o ID. O cabeçalho completo, as abas e a exploração de obras relacionadas com retorno de foco e rolagem continuam pendentes. Os cenários específicos de Vue preparam obras pela API no SQLite temporário e interagem diretamente com a entrada Vue.
+A Collection em Vue já exibe uma tabela com busca, filtros básicos e avançados, ordenação e carregamento progressivo. Os detalhes da obra incluem descrição expansível. A marcação de leitura grava pela sessão compartilhada, com confirmação antes de remover a data de conclusão. A exclusão em duas etapas e o desfazer também usam essa sessão e preservam o ID. A exploração por autor, país, idioma e século já preserva o histórico da Collection, com retorno aos filtros, à ordenação, à descrição expandida, ao foco e à rolagem. O cabeçalho completo e as abas continuam pendentes. Os cenários específicos de Vue preparam obras pela API no SQLite temporário e interagem diretamente com a entrada Vue.
 
 ## Ordem de execução
 

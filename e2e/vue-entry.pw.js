@@ -94,3 +94,42 @@ test('Vue opens work details and restores the same work after deletion', async (
   const after = await (await request.get('/api/books')).json()
   expect(after.books.find(book => book.id === original.id)).toEqual(original)
 })
+
+test('Vue restores search, sort, expanded description, focus and scroll after exploration', async ({ page, request }) => {
+  await page.setViewportSize({ width: 1000, height: 620 })
+  const title = 'Vue Explore Volume 20'
+  const description = 'Description with the original context. '.repeat(12) + 'Restored ending.'
+  await seedWorks(request, [
+    ...Array.from({ length: 25 }, (_, index) => ({
+      ...base, title: 'Vue Explore Volume ' + String(index + 1).padStart(2, '0'),
+      author: 'Vue Explorer', year: '1990', category: 'Stories', description,
+    })),
+    { ...base, title: 'Another work by the same author', author: 'Vue Explorer', year: '2000', category: 'Novel' },
+  ])
+  await page.goto('/vue.html')
+  const search = page.getByRole('searchbox', { name: 'Search collection' })
+  await search.fill('Vue Explore Volume')
+  await page.getByRole('combobox', { name: 'Category' }).selectOption('Stories')
+  const titleSort = page.getByRole('columnheader', { name: 'Title' })
+  await titleSort.getByRole('button').click()
+  const work = page.getByRole('button', { name: title, exact: true })
+  await work.click()
+  const details = page.getByRole('region', { name: 'Details for ' + title })
+  await details.getByRole('button', { name: 'Read full description' }).click()
+  const author = details.getByRole('button', { name: 'Vue Explorer' })
+  await author.focus()
+  const scroll = await page.evaluate(() => window.scrollY)
+  expect(scroll).toBeGreaterThan(0)
+  await author.press('Enter')
+  const back = page.getByRole('button', { name: 'Back to previous results' })
+  await expect(back).toBeFocused()
+  await expect(search).toBeEmpty()
+  await expect(page.getByRole('button', { name: 'Another work by the same author', exact: true })).toBeVisible()
+  await back.click()
+  await expect(search).toHaveValue('Vue Explore Volume')
+  await expect(page.getByRole('combobox', { name: 'Category' })).toHaveValue('Stories')
+  await expect(titleSort).toHaveAttribute('aria-sort', 'descending')
+  await expect(details).toContainText('Restored ending.')
+  await expect(author).toBeFocused()
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(scroll)
+})
