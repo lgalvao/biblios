@@ -260,3 +260,34 @@ it('recovers a stored edit and blocks saving conflicting fields until reviewed',
   })
   expect(sessionStorage.getItem('biblios.workDraft.v1')).toBeNull()
 })
+
+it('suggests author geography and rolls back only untouched metadata suggestions', async () => {
+  const request = vi.fn().mockResolvedValueOnce({
+    ok: true,
+    json: async () => ({
+      books: [{ id: 1, title: 'Existing', author: 'Writer', country: 'Brazil',
+        continent: 'South America', region: 'South America', originalLanguage: 'Portuguese' }],
+      revision: 'initial', mappings: { geoscheme: {}, aliases: {} },
+    }),
+  }).mockResolvedValueOnce({
+    ok: true,
+    json: async () => ({ docs: [{ title: 'Remote title', author_name: ['Writer'],
+      first_publish_year: 1900, number_of_pages_median: 120, language: ['por'] }] }),
+  }).mockResolvedValueOnce({
+    ok: true, json: async () => ({ items: [{ volumeInfo: { description: 'Suggested note' } }] }),
+  })
+  vi.stubGlobal('fetch', request)
+  render(App, { global: { plugins: [createPinia()] } })
+  await fireEvent.click(await screen.findByRole('button', { name: 'Add work' }))
+  const editor = within(screen.getByRole('dialog', { name: 'Add work' }))
+  await fireEvent.update(editor.getByLabelText('Title', { exact: true }), 'Typed title')
+  await fireEvent.click(editor.getByRole('button', { name: 'Fetch Metadata' }))
+  expect(await editor.findByText('Review the suggested fields.')).toBeVisible()
+  expect(editor.getByLabelText('Country', { exact: true })).toHaveValue('Brazil')
+  expect(editor.getByLabelText('Original language')).toHaveValue('Portuguese')
+  await fireEvent.update(editor.getByLabelText('Pages'), 150)
+  await fireEvent.click(editor.getByRole('button', { name: 'Undo suggestions' }))
+  expect(editor.getByLabelText('Country', { exact: true })).toHaveValue('')
+  expect(editor.getByLabelText('Pages')).toHaveValue(150)
+  expect(editor.getByLabelText('Title', { exact: true })).toHaveValue('Typed title')
+})

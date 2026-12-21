@@ -1,6 +1,8 @@
 <script setup>
-import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { recoverFields, storeDraft } from '../utils/workDraft.js'
+import { workMetadata } from '../utils/workMetadata.js'
+import { catalogKey } from '../utils/catalogKeys.js'
 import { prepareBatch } from '../utils/batchReview.js'
 import { findWorkMatches, prepareWork } from '../utils/workForm.js'
 import { confirmDuplicates } from '../utils/duplicates.js'
@@ -15,6 +17,12 @@ const emit = defineEmits(['close'])
 const library = useLibraryStore()
 const dialog = ref(null)
 const error = ref('')
+const metadataStatus = ref('')
+const loadingMetadata = ref(false)
+const suggested = reactive({})
+const authorSources = new Set()
+const manualFields = new Set()
+let lookup
 const mode = ref(draft?.mode ?? 'single')
 const text = ref(draft?.batchText ?? '')
 const batchCategory = ref(draft?.batchCategory ?? '')
@@ -24,7 +32,7 @@ const needsReview = computed(() => conflicts.length > 0 && !reviewed.value)
 const dirty = ref(!!draft)
 const stored = ref(!!draft)
 const saving = computed(() => library.syncStatus === 'saving')
-const blocked = computed(() => library.syncStatus !== 'synced' || needsReview.value)
+const blocked = computed(() => library.syncStatus !== 'synced' || needsReview.value || loadingMetadata.value)
 const reviewing = ref(false)
 const batchInput = ref(null)
 const reviewHeading = ref(null)
@@ -67,7 +75,99 @@ onMounted(() => {
   if (mode.value === 'batch') batchInput.value?.focus()
 })
 
+function cancelLookup() {
+  lookup?.abort()
+  lookup = null
+  loadingMetadata.value = false
+}
+
+onBeforeUnmount(cancelLookup)
+
+function manualEdit(field) {
+  cancelLookup()
+  if (!field) return
+  manualFields.add(field)
+  authorSources.delete(field)
+  delete suggested[field]
+}
+
+function suggestFromAuthor(author, apply) {
+  const key = catalogKey(author)
+  const books = key ? library.books.filter(work => catalogKey(work.author) === key) : []
+  const countries = [...new Set(books.map(work => work.country).filter(Boolean))]
+  const languages = [...new Set(books.map(work => work.originalLanguage).filter(Boolean))]
+  const match = countries.length === 1 ? books.find(work => work.country === countries[0]) : null
+  const geo = getGeoInfo(match?.country || '')
+  function suggest(field, value) {
+    if (manualFields.has(field) || (String(fields[field] ?? '').trim() && !authorSources.has(field))) return
+    apply(field, value || '')
+    if (value) authorSources.add(field)
+    else authorSources.delete(field)
+  }
+  suggest('country', match?.country)
+  const useGeography = authorSources.has('country') && match
+  suggest('region', useGeography && (match.region || geo.region))
+  suggest('continent', useGeography && (match.continent || geo.continent))
+  suggest('originalLanguage', languages.length === 1 && languages[0])
+}
+
+function updateIdentity(field, value) {
+  manualEdit(field)
+  fields[field] = value
+  if (field === 'author') suggestFromAuthor(value, (name, suggestion) => {
+    delete suggested[name]
+    fields[name] = suggestion
+  })
+}
+
+async function fetchMetadata() {
+  if (loadingMetadata.value || (!fields.title.trim() && !fields.author.trim())) return
+  const controller = new AbortController()
+  lookup = controller
+  loadingMetadata.value = true
+  metadataStatus.value = ''
+  error.value = ''
+  try {
+    const match = await workMetadata(fields.title.trim(), fields.author.trim(), !fields.description.trim(), controller.signal)
+    if (controller.signal.aborted) return
+    let changed = false
+    function apply(field, value) {
+      if (fields[field] === value) return
+      suggested[field] ??= { value: fields[field], fromAuthor: authorSources.has(field) }
+      fields[field] = value
+      changed = true
+    }
+    if (!fields.title.trim() && match.title) apply('title', match.title)
+    if (!fields.author.trim() && match.author) {
+      apply('author', match.author)
+      suggestFromAuthor(match.author, apply)
+    }
+    for (const [field, value] of [
+      ['year', match.year], ['pages', match.pages], ['originalLanguage', match.language], ['description', match.description],
+    ]) {
+      if (!String(fields[field] ?? '').trim() && value) apply(field, String(value))
+    }
+    metadataStatus.value = changed ? 'Review the suggested fields.' : 'Match found with no new values.'
+  } catch (cause) {
+    if (!controller.signal.aborted) error.value = cause.message
+  } finally {
+    if (lookup === controller) cancelLookup()
+  }
+}
+
+function undoMetadata() {
+  cancelLookup()
+  for (const [field, { value, fromAuthor }] of Object.entries(suggested)) {
+    fields[field] = value
+    if (fromAuthor) authorSources.add(field)
+    else authorSources.delete(field)
+    delete suggested[field]
+  }
+  metadataStatus.value = 'Metadata suggestions undone.'
+}
+
 function updateCountry() {
+  for (const field of ['country', 'region', 'continent']) manualEdit(field)
   const geo = getGeoInfo(fields.country.trim())
   fields.region = geo.region
   fields.continent = geo.continent
@@ -94,6 +194,7 @@ function close() {
 }
 
 async function setMode(nextMode) {
+  cancelLookup()
   mode.value = nextMode
   reviewing.value = false
   error.value = ''
@@ -157,19 +258,22 @@ async function submit() {
         </ul>
         <label><input v-model="reviewed" type="checkbox"> I reviewed the differences and want to save the form values.</label>
       </section>
-      <fieldset v-if="mode === 'single'" :disabled="library.syncStatus === 'saving'" class="row g-2">
+      <fieldset v-if="mode === 'single'" :disabled="library.syncStatus === 'saving'" class="row g-2" @input="cancelLookup">
         <label v-for="[field, label] in [['title', 'Title'], ['author', 'Author'], ['year', 'Publication year']]"
                :key="field" class="col-md-6">{{ label }}
-          <input v-model="fields[field]" class="form-control" required :autofocus="field === 'title'">
+          <input :value="fields[field]" :aria-label="label" class="form-control" required :autofocus="field === 'title'"
+                 :aria-describedby="suggested[field] ? 'vue-suggestion-' + field : undefined"
+                 @input="updateIdentity(field, $event.target.value)">
+          <small v-if="suggested[field]" :id="'vue-suggestion-' + field">Suggested</small>
         </label>
         <label class="col-md-6">Country
           <input v-model="fields.country" class="form-control" list="vue-countries" required @input="updateCountry">
           <datalist id="vue-countries"><option v-for="country in allCountries" :key="country" :value="country" /></datalist>
         </label>
-        <label class="col-md-6">Region <input v-model="fields.region" class="form-control"></label>
-        <label class="col-md-6">Continent <input v-model="fields.continent" class="form-control" required></label>
-        <label class="col-md-6">Original language <input v-model="fields.originalLanguage" class="form-control"></label>
-        <label class="col-md-6">Pages <input v-model="fields.pages" type="number" min="1" class="form-control"></label>
+        <label class="col-md-6">Region <input v-model="fields.region" class="form-control" @input="manualEdit('region')"></label>
+        <label class="col-md-6">Continent <input v-model="fields.continent" class="form-control" @input="manualEdit('continent')" required></label>
+        <label class="col-md-6">Original language <input v-model="fields.originalLanguage" class="form-control" @input="manualEdit('originalLanguage')"></label>
+        <label class="col-md-6">Pages <input v-model="fields.pages" @input="manualEdit('pages')" type="number" min="1" class="form-control"></label>
         <label class="col-md-6">Category
           <select v-model="fields.category" class="form-select">
             <option value="">Select Category</option>
@@ -177,11 +281,21 @@ async function submit() {
           </select>
         </label>
         <label class="col-md-6">Tags <input v-model="tags" class="form-control" placeholder="Separate tags with semicolons"></label>
-        <label class="col-12">Description <textarea v-model="fields.description" class="form-control" /></label>
+        <label class="col-12">Description <textarea v-model="fields.description" @input="manualEdit('description')" class="form-control" /></label>
         <label class="col-md-6">Started on <input v-model="fields.startedOn" :max="fields.finishedOn || undefined" type="date" class="form-control"></label>
         <label class="col-md-6">Finished on <input :value="fields.finishedOn" :min="fields.startedOn || undefined" type="date" @input="updateFinish" class="form-control"></label>
         <label class="col-12"><input :checked="fields.read" type="checkbox" @change="updateRead"> Mark as read</label>
       </fieldset>
+      <div v-if="mode === 'single'" class="editor-lookup mt-2">
+        <button type="button" class="btn btn-outline-secondary"
+                :disabled="loadingMetadata || saving || (!fields.title.trim() && !fields.author.trim())" @click="fetchMetadata">
+          {{ loadingMetadata ? 'Fetching…' : 'Fetch Metadata' }}
+        </button>
+        <button v-if="Object.keys(suggested).length" type="button" class="btn btn-outline-secondary" @click="undoMetadata">Undo suggestions</button>
+        <p v-if="metadataStatus" role="status">{{ metadataStatus }}</p>
+        <p v-for="field in ['country', 'region', 'continent', 'originalLanguage', 'pages', 'description'].filter(name => suggested[name])"
+           :key="field" class="small">{{ field }} · Suggested</p>
+      </div>
       <p v-if="mode === 'single' && matches.length" role="status">Possible duplicate · {{ matches[0].other.title }}</p>
       <template v-if="mode === 'batch'">
         <section v-if="reviewing" aria-labelledby="vue-batch-review">
