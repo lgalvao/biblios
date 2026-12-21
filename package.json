@@ -14,7 +14,8 @@
     "db:restore": "node server/setup.js restore",
     "db:calibre": "python3 -B scripts/reconcile_calibre.py",
     "db:audit": "node server/audit.js",
-    "db:backup": "node server/backup.js"
+    "db:backup": "node server/backup.js",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "bootstrap": "^5.3.8",
@@ -28,6 +29,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.66.1",
     "@testing-library/jest-dom": "^8.0.0",
     "@testing-library/react": "^16.3.2",
     "@types/react": "^19.2.14",

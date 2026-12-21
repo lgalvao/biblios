@@ -47,3 +47,7 @@ goodreads_library_export*.csv
 *.sqlite3-wal
 *.sqlite3-shm
 *.sqlite3-journal
+
+# Playwright artifacts
+/test-results/
+/playwright-report/
