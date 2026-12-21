@@ -1,5 +1,6 @@
 <script setup>
 import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { clearDraft, readDraft } from '../utils/workDraft.js'
 import WorkEditor from './WorkEditor.vue'
 import CollectionView from './CollectionView.vue'
 import { useLibraryStore } from './libraryStore.js'
@@ -10,6 +11,8 @@ document.documentElement.dataset.bsTheme = theme
 
 const editorOpen = ref(false)
 const editing = ref(null)
+const draft = ref(null)
+let checkedDraft = false
 let editorTrigger
 
 function openEditor(book = null) {
@@ -19,6 +22,8 @@ function openEditor(book = null) {
 }
 
 async function closeEditor() {
+  clearDraft()
+  draft.value = null
   editorOpen.value = false
   await nextTick()
   editorTrigger?.focus()
@@ -26,10 +31,18 @@ async function closeEditor() {
 
 let controller
 
-function load() {
+async function load() {
   controller?.abort()
   controller = new AbortController()
-  library.load(controller.signal)
+  const signal = controller.signal
+  await library.load(signal)
+  if (signal.aborted || checkedDraft || library.syncStatus !== 'synced') return
+  checkedDraft = true
+  draft.value = readDraft()
+  if (draft.value) {
+    editing.value = library.books.find(book => book.id === draft.value.base?.id) ?? null
+    editorOpen.value = true
+  }
 }
 
 onMounted(load)
@@ -55,6 +68,6 @@ onBeforeUnmount(() => controller?.abort())
       </dl>
       <CollectionView @edit="openEditor" />
     </template>
-    <WorkEditor v-if="editorOpen" :book="editing" @close="closeEditor" />
+    <WorkEditor v-if="editorOpen" :book="editing" :draft="draft" @close="closeEditor" />
   </main>
 </template>

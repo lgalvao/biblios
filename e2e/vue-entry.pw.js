@@ -209,3 +209,70 @@ test('Vue reviews invalid lines and duplicate choices in batch entry', async ({ 
   const { books } = await (await request.get('/api/books')).json()
   expect(books.filter(book => book.title === title).map(book => book.category).sort()).toEqual(['Novel', 'Stories'])
 })
+
+test('Vue recovers a batch draft after reload and clears it on discard', async ({ page }) => {
+  await page.goto('/vue.html')
+  await page.getByRole('button', { name: 'Add work', exact: true }).click()
+  const editor = page.getByRole('dialog', { name: 'Add work' })
+  await editor.getByRole('button', { name: 'Batch add', exact: true }).click()
+  const text = 'Vue Draft Batch by Example Author (Brazil, 1900), 120 p., Portuguese'
+  await editor.getByRole('textbox', { name: 'Works' }).fill(text)
+  await editor.getByLabel('Category for all').selectOption('Stories')
+  await page.reload()
+  await expect(editor.getByText('Draft recovered from this tab.')).toBeVisible()
+  await expect(editor.getByRole('textbox', { name: 'Works' })).toHaveValue(text)
+  await expect(editor.getByLabel('Category for all')).toHaveValue('Stories')
+  const confirm = page.waitForEvent('dialog').then(dialog => dialog.accept())
+  await Promise.all([confirm, editor.getByRole('button', { name: 'Cancel', exact: true }).click()])
+  await expect(editor).toBeHidden()
+  await page.reload()
+  await expect(page.getByRole('button', { name: 'Add work', exact: true })).toBeVisible()
+  await expect(editor).toBeHidden()
+})
+
+test('Vue reconciles a conflicted edit and requires explicit review before saving', async ({ page, request }) => {
+  const title = 'Vue Draft Conflict'
+  await seedWorks(request, [{ ...base, title, year: '1900', category: 'Stories' }])
+  await page.goto('/vue.html')
+  await page.getByRole('button', { name: 'Edit ' + title, exact: true }).click()
+  const editor = page.getByRole('dialog', { name: 'Edit work' })
+  await editor.getByLabel('Publication year').fill('1901')
+  const snapshot = await (await request.get('/api/books')).json()
+  const original = snapshot.books.find(book => book.title === title)
+  const update = await request.post('/api/books', { data: {
+    revision: snapshot.revision, action: 'edit',
+    books: [{ ...original, year: '1902', description: 'Changed in another tab' }],
+  } })
+  expect(update.ok()).toBe(true)
+
+  await editor.getByRole('button', { name: 'Save Changes' }).click()
+  await editor.getByRole('button', { name: 'Reload and recover draft' }).click()
+  const conflicts = editor.getByRole('region', { name: 'Conflicting edits' })
+  await expect(conflicts).toContainText('year · Saved: 1902 · Draft: 1901')
+  await expect(editor.getByLabel('Description')).toHaveValue('Changed in another tab')
+  const save = editor.getByRole('button', { name: 'Save Changes' })
+  await expect(save).toBeDisabled()
+  await conflicts.getByRole('checkbox').check()
+  await save.click()
+  await expect(editor).toBeHidden()
+  await page.reload()
+  await expect(page.getByRole('button', { name: title, exact: true })).toBeVisible()
+  await expect(editor).toBeHidden()
+  const final = await (await request.get('/api/books')).json()
+  expect(final.books.find(book => book.id === original.id)).toMatchObject({
+    year: '1901', description: 'Changed in another tab',
+  })
+})
+
+test('Vue opens a draft created in React in the same tab', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Add work', exact: true }).click()
+  const reactEditor = page.getByRole('dialog', { name: 'Add work' })
+  await reactEditor.getByLabel(/^Title/).fill('Draft from React')
+  await reactEditor.getByLabel(/^Author/).fill('Example Author')
+  await page.goto('/vue.html')
+  const vueEditor = page.getByRole('dialog', { name: 'Add work' })
+  await expect(vueEditor.getByText('Draft recovered from this tab.')).toBeVisible()
+  await expect(vueEditor.getByLabel('Title', { exact: true })).toHaveValue('Draft from React')
+  await expect(vueEditor.getByLabel('Author', { exact: true })).toHaveValue('Example Author')
+})

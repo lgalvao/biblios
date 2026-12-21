@@ -1,19 +1,30 @@
 <script setup>
-import { computed, nextTick, onMounted, reactive, ref } from 'vue'
+import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
+import { recoverFields, storeDraft } from '../utils/workDraft.js'
 import { prepareBatch } from '../utils/batchReview.js'
 import { findWorkMatches, prepareWork } from '../utils/workForm.js'
 import { confirmDuplicates } from '../utils/duplicates.js'
 import { allCountries, getGeoInfo } from '../utils/geography.js'
 import { useLibraryStore } from './libraryStore.js'
 
-const { book } = defineProps({ book: { type: Object, default: null } })
+const { book, draft } = defineProps({
+  book: { type: Object, default: null },
+  draft: { type: Object, default: null },
+})
 const emit = defineEmits(['close'])
 const library = useLibraryStore()
 const dialog = ref(null)
 const error = ref('')
-const mode = ref('single')
-const text = ref('')
-const batchCategory = ref('')
+const mode = ref(draft?.mode ?? 'single')
+const text = ref(draft?.batchText ?? '')
+const batchCategory = ref(draft?.batchCategory ?? '')
+const { fields: initial, conflicts } = recoverFields(draft, book)
+const reviewed = ref(false)
+const needsReview = computed(() => conflicts.length > 0 && !reviewed.value)
+const dirty = ref(!!draft)
+const stored = ref(!!draft)
+const saving = computed(() => library.syncStatus === 'saving')
+const blocked = computed(() => library.syncStatus !== 'synced' || needsReview.value)
 const reviewing = ref(false)
 const batchInput = ref(null)
 const reviewHeading = ref(null)
@@ -23,9 +34,28 @@ const batchBlocked = computed(() => ['invalid', 'empty'].includes(batch.value.st
 const fields = reactive({
   title: '', author: '', year: '', country: '', region: '', continent: '',
   originalLanguage: '', pages: '', category: '', description: '', read: false,
-  startedOn: '', finishedOn: '', ...book,
+  startedOn: '', finishedOn: '', ...book, ...initial,
 })
-const tags = ref(book?.tags?.join('; ') ?? '')
+const tags = ref([...(initial.tags ?? []), draft?.tagInput].filter(Boolean).join('; '))
+const tagValues = computed(() => [...new Set(tags.value.split(';').map(tag => tag.trim()).filter(Boolean))])
+
+function persistDraft() {
+  if (!dirty.value) return
+  stored.value = storeDraft({
+    mode: mode.value,
+    batchText: text.value,
+    batchCategory: batchCategory.value,
+    base: needsReview.value ? draft.base : (book ?? draft?.base ?? null),
+    fields: { ...fields, tags: tagValues.value },
+    tagInput: '',
+  })
+}
+
+watch([fields, tags, text, batchCategory], () => {
+  dirty.value = true
+  persistDraft()
+}, { flush: 'sync' })
+watch([mode, reviewed], persistDraft, { flush: 'sync' })
 const categories = computed(() => [...new Set([
   'Novel', 'Novella', 'Nonfiction', 'Stories', 'Essays', 'Drama', 'Long verse', book?.category,
 ].filter(Boolean))])
@@ -34,6 +64,7 @@ const matches = computed(() => findWorkMatches(fields.title, fields.author, libr
 onMounted(() => {
   if (dialog.value.showModal) dialog.value.showModal()
   else dialog.value.open = true
+  if (mode.value === 'batch') batchInput.value?.focus()
 })
 
 function updateCountry() {
@@ -59,7 +90,7 @@ function updateFinish(event) {
 }
 
 function close() {
-  if (library.syncStatus !== 'saving') emit('close')
+  if (!saving.value && (!dirty.value || window.confirm('Discard unsaved changes?'))) emit('close')
 }
 
 async function setMode(nextMode) {
@@ -72,17 +103,20 @@ async function setMode(nextMode) {
 }
 
 async function save(action, works) {
+  persistDraft()
   if (await library.save(action, works)) emit('close')
   else error.value = 'The work could not be saved. Your entries are still here.'
 }
 
 async function saveBatch(works) {
-  if (library.syncStatus !== 'synced' || batchBlocked.value || !works.length) return
+  if (blocked.value || batchBlocked.value || !works.length) return
   await save('add', works)
 }
 
+function reloadDraft() { window.location.reload() }
+
 async function submit() {
-  if (library.syncStatus !== 'synced') return
+  if (blocked.value) return
   if (mode.value === 'batch') {
     if (batchBlocked.value || reviewing.value) return
     if (batch.value.status === 'review') {
@@ -93,7 +127,7 @@ async function submit() {
     return
   }
   const { work, error: validationError } = prepareWork({
-    ...fields, tags: [...new Set(tags.value.split(';').map(tag => tag.trim()).filter(Boolean))],
+    ...fields, tags: tagValues.value,
   }, book?.id)
   error.value = validationError
   if (validationError || !confirmDuplicates(matches.value)) return
@@ -112,6 +146,17 @@ async function submit() {
         </div>
       </header>
       <div class="editor-body">
+      <p v-if="draft" class="small">{{ draft.base && !book ? 'This work was deleted. Saving will create a new work.' : 'Draft recovered from this tab.' }}</p>
+      <p v-if="dirty && !stored" role="status">Draft storage unavailable. Copy your changes before reloading.</p>
+      <section v-if="conflicts.length" class="alert alert-warning" aria-label="Conflicting edits">
+        <p>These fields changed in both tabs.</p>
+        <ul>
+          <li v-for="field in conflicts" :key="field">
+            {{ field }} · Saved: {{ book[field] }} · Draft: {{ fields[field] }}
+          </li>
+        </ul>
+        <label><input v-model="reviewed" type="checkbox"> I reviewed the differences and want to save the form values.</label>
+      </section>
       <fieldset v-if="mode === 'single'" :disabled="library.syncStatus === 'saving'" class="row g-2">
         <label v-for="[field, label] in [['title', 'Title'], ['author', 'Author'], ['year', 'Publication year']]"
                :key="field" class="col-md-6">{{ label }}
@@ -172,19 +217,21 @@ async function submit() {
         </fieldset>
       </template>
       <p v-if="error" role="alert">{{ error }}</p>
+      <button v-if="stored && ['conflict', 'error'].includes(library.syncStatus)" type="button"
+              class="btn btn-outline-secondary" @click="reloadDraft">Reload and recover draft</button>
       </div>
       <footer class="editor-footer">
         <button type="button" class="btn btn-outline-secondary" :disabled="library.syncStatus === 'saving'" @click="close">Cancel</button>
         <template v-if="mode === 'batch' && reviewing">
           <button type="button" class="btn btn-outline-secondary" :disabled="library.syncStatus === 'saving'" @click="setMode('batch')">Go Back &amp; Edit</button>
-          <button v-if="batch.unique.length" type="button" class="btn btn-outline-primary" :disabled="library.syncStatus !== 'synced'" @click="saveBatch(batch.unique)">
+          <button v-if="batch.unique.length" type="button" class="btn btn-outline-primary" :disabled="blocked" @click="saveBatch(batch.unique)">
             Add Non-Duplicates Only ({{ batch.unique.length }})
           </button>
-          <button type="button" class="btn canon-add" :disabled="library.syncStatus !== 'synced'" @click="saveBatch(batch.entries)">
+          <button type="button" class="btn canon-add" :disabled="blocked" @click="saveBatch(batch.entries)">
             Add All Anyway ({{ batch.entries.length }})
           </button>
         </template>
-        <button v-else type="submit" class="btn canon-add" :disabled="library.syncStatus !== 'synced' || (mode === 'batch' && batchBlocked)">
+        <button v-else type="submit" class="btn canon-add" :disabled="blocked || (mode === 'batch' && batchBlocked)">
           {{ mode === 'batch' ? (batch.duplicates.length && !batchBlocked ? 'Review Batch' : 'Add Batch') : (book ? 'Save Changes' : 'Save work') }}
         </button>
       </footer>

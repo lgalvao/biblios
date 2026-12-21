@@ -6,6 +6,7 @@ import App from './App.vue'
 afterEach(() => {
   cleanup()
   localStorage.clear()
+  sessionStorage.clear()
   vi.unstubAllGlobals()
 })
 
@@ -188,8 +189,13 @@ it('keeps the editor values visible when a save conflicts', async () => {
   expect(await editor.findByRole('alert')).toHaveTextContent('Your entries are still here.')
   expect(title).toHaveValue('Unsaved title')
   expect(save).toBeDisabled()
-  await fireEvent.click(editor.getByRole('button', { name: 'Cancel' }))
-  expect(screen.queryByRole('dialog')).toBeNull()
+  const discard = vi.spyOn(window, 'confirm').mockReturnValue(true)
+  try {
+    await fireEvent.click(editor.getByRole('button', { name: 'Cancel' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+  } finally {
+    discard.mockRestore()
+  }
 })
 
 it('validates batches and saves only the selected non-duplicates', async () => {
@@ -224,4 +230,33 @@ it('validates batches and saves only the selected non-duplicates', async () => {
   expect(JSON.parse(request.mock.calls[1][1].body)).toMatchObject({
     action: 'add', books: [{ title: 'Batch Example', category: 'Stories', pages: 120 }],
   })
+})
+
+it('recovers a stored edit and blocks saving conflicting fields until reviewed', async () => {
+  const base = { id: 3, title: 'Draft example', author: 'Writer', year: '1900',
+    country: 'Brazil', continent: 'South America', read: false, tags: [] }
+  sessionStorage.setItem('biblios.workDraft.v1', JSON.stringify({
+    mode: 'single', base, fields: { ...base, year: '1901' },
+  }))
+  const request = vi.fn().mockResolvedValueOnce({
+    ok: true, json: async () => ({
+      books: [{ ...base, year: '1902', description: 'Current note' }],
+      revision: 'current', mappings: { geoscheme: {}, aliases: {} },
+    }),
+  }).mockResolvedValueOnce({ ok: true, json: async () => ({ revision: 'saved' }) })
+  vi.stubGlobal('fetch', request)
+  render(App, { global: { plugins: [createPinia()] } })
+  const editor = within(await screen.findByRole('dialog', { name: 'Edit work' }))
+  const conflict = within(editor.getByRole('region', { name: 'Conflicting edits' }))
+  expect(conflict.getByText(/Saved: 1902/)).toHaveTextContent('Draft: 1901')
+  const save = editor.getByRole('button', { name: 'Save Changes' })
+  expect(save).toBeDisabled()
+  await fireEvent.click(conflict.getByRole('checkbox'))
+  expect(save).toBeEnabled()
+  await fireEvent.submit(save.form)
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  expect(JSON.parse(request.mock.calls[1][1].body)).toMatchObject({
+    action: 'edit', revision: 'current', books: [{ id: 3, year: '1901', description: 'Current note' }],
+  })
+  expect(sessionStorage.getItem('biblios.workDraft.v1')).toBeNull()
 })
