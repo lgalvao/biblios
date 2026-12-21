@@ -97,7 +97,7 @@ test('exports work lists, statistics and catalog data from their respective scop
 
   await test.step('Overview downloads table results and category-wide statistics', async () => {
     await page.getByRole('button', { name: 'Overview', exact: true }).click()
-    await page.getByRole('searchbox', { name: 'Search authors' }).fill('Audit')
+    await page.getByRole('searchbox', { name: 'Search authors' }).fill('Audit Author')
     const menu = page.getByRole('region', { name: 'Explore the canon' }).getByText('Export', { exact: true })
     await menu.click()
     const csv = await download(page, page.getByRole('button', { name: 'Download indicator CSV' }))
@@ -224,7 +224,7 @@ ${first},123`)
     await expect(review).toContainText('Current: 500')
     const other = await context.newPage()
     await other.goto('/')
-    await other.getByRole('checkbox', { name: 'Mark Separate Work as read' }).check()
+    await other.getByRole('checkbox', { name: 'Mark Separate Work as read' }).click()
     await expect(other.getByRole('checkbox', { name: 'Mark Separate Work as read' })).toBeChecked()
     await apply.click()
     await expect(page.getByText(/Another tab changed/)).toBeVisible()
