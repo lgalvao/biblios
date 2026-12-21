@@ -1,6 +1,6 @@
 import { memo, useState, useMemo, useRef, useEffect } from 'react'
 import { ZoomIn, ZoomOut, RefreshCw } from 'lucide-react'
-import { mapCode } from './worldMapData'
+import { mapCode } from '../utils/worldMapData'
 import { shapes, width, height } from '../utils/atlasGeometry'
 import { collectionCountry } from '../utils/collection'
 

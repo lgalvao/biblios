@@ -1,6 +1,6 @@
 import atlas from '../data/atlas.topo.json' with { type: 'json' }
-import { collectionCountry } from '../utils/collection.js'
-import { getCountryCode } from '../utils/geography.js'
+import { collectionCountry } from './collection.js'
+import { getCountryCode } from './geography.js'
 
 const units = atlas.objects.countries.geometries
 const names = new Map(units.map(unit => [unit.id, unit.properties.name]))

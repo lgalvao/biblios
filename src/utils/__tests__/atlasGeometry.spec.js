@@ -3,7 +3,7 @@ import { geoArea, geoPath } from 'd3-geo'
 import { feature } from 'topojson-client'
 import atlas from '../../data/atlas.topo.json'
 import { borders, palette, projection, shapes } from '../atlasGeometry'
-import { mapCode, mapCountry } from '../../components/worldMapData'
+import { mapCode, mapCountry } from '../worldMapData'
 
 it('assigns different colors across every shared border', () => {
   const codes = shapes.map(s => s.code)
