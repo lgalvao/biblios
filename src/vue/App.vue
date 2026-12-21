@@ -1,17 +1,12 @@
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { indexCollection, searchCollection } from '../utils/collectionSearch.js'
+import { onBeforeUnmount, onMounted } from 'vue'
+import CollectionView from './CollectionView.vue'
 import { useLibraryStore } from './libraryStore.js'
 
 const library = useLibraryStore()
 const theme = localStorage.getItem('books_library_theme') || 'dark'
 document.documentElement.dataset.bsTheme = theme
 
-const query = ref('')
-const visibleCount = ref(50)
-const index = computed(() => indexCollection(library.books))
-const results = computed(() => searchCollection(index.value, query.value))
-watch(query, () => { visibleCount.value = 50 })
 let controller
 
 function load() {
@@ -28,8 +23,8 @@ onBeforeUnmount(() => controller?.abort())
   <main class="container py-3">
     <h1>Biblios</h1>
     <p v-if="library.syncStatus === 'loading'" role="status">Loading collection…</p>
-    <div v-else-if="library.syncStatus === 'error'" role="alert" class="alert alert-danger">
-      Could not load the collection.
+    <div v-else-if="['error', 'conflict'].includes(library.syncStatus)" role="alert" class="alert alert-danger">
+      {{ library.syncStatus === 'conflict' ? 'The collection changed in another tab.' : 'Could not load the collection.' }}
       <button type="button" class="btn btn-outline-danger ms-2" @click="load">Retry</button>
     </div>
     <template v-else>
@@ -41,19 +36,7 @@ onBeforeUnmount(() => controller?.abort())
         </div>
       </dl>
       <p v-if="!library.books.length">Collection is empty</p>
-      <template v-else>
-        <label for="vue-search">Search collection</label>
-        <input id="vue-search" v-model="query" class="form-control mb-3" type="search">
-        <ul>
-          <li v-for="{ book } in results.slice(0, visibleCount)" :key="book.id">
-            {{ book.title }} — {{ book.author }}
-          </li>
-        </ul>
-        <p v-if="!results.length">No matching works</p>
-        <button v-if="visibleCount < results.length" type="button" class="btn btn-outline-secondary" @click="visibleCount += 50">
-          Show more
-        </button>
-      </template>
+      <CollectionView v-else />
     </template>
   </main>
 </template>
