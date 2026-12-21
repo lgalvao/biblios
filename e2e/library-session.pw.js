@@ -24,7 +24,7 @@ test('recovers from a failed catalog load and uses the saved revision for the ne
   await expect(editor).toBeHidden()
 
   const read = page.getByRole('checkbox', { name: 'Mark Session Audit as read' })
-  const [edit] = await Promise.all([page.waitForRequest(isWrite), read.check()])
+  const [edit] = await Promise.all([page.waitForRequest(isWrite), read.click()])
   expect(edit.postDataJSON()).toMatchObject({ revision, action: 'edit', books: [{ id: ids[0], read: true }] })
   await expect(read).toBeChecked()
   await page.reload()
