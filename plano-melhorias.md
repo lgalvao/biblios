@@ -12,7 +12,7 @@ Incluir e executar testes Playwright dos fluxos pela interface, conforme AGENTS.
 
 A suíte unitária passou de 89,17% para 95,17% de cobertura de linhas. O Playwright verifica a navegação por teclado, o retorno de foco ao fechar o cadastro, o foco ao alternar o modo e ao revisar duplicatas, o contraste do campo de cadastro em lote e os alvos de toque no editor.
 
-O PDF de estatísticas agora detalha o recorte, resume o total na primeira página e mostra o percentual de cada grupo. As tabelas repetem o cabeçalho quando continuam em outra página. O Playwright confere a exportação com nomes acentuados, japoneses e cirílicos.
+O PDF de estatísticas agora detalha o recorte, resume o total na primeira página e mostra o percentual de cada grupo. As tabelas repetem o cabeçalho quando continuam em outra página. O Playwright confere a exportação com nomes em grafia latina com acentos e outros diacríticos.
 
 ## 2. Qualidade técnica e edição
 

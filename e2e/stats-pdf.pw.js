@@ -18,10 +18,10 @@ test('exports a paginated statistics report with the selected scope and counts',
   await editor.getByRole('button', { name: 'Batch add' }).click()
   await editor.getByRole('textbox', { name: 'Works' }).fill([
     ...countries.map((country, index) => `PDF Study ${index} by ${author} (${country}, 1900), Portuguese`),
-    'PDF Study 101 by 夏目漱石 (Japan, 1906), Japanese',
-    'PDF Study 102 by 夏目漱石 (Japan, 1908), Japanese',
-    'PDF Study 103 by Лев Толстой (Russia, 1869), Russian',
-    'PDF Study 104 by Лев Толстой (Russia, 1878), Russian',
+    'PDF Study 101 by Natsume Sōseki (Japan, 1906), Japanese',
+    'PDF Study 102 by Natsume Sōseki (Japan, 1908), Japanese',
+    'PDF Study 103 by Lev Tolstói (Russia, 1869), Russian',
+    'PDF Study 104 by Lev Tolstói (Russia, 1878), Russian',
     'Outside the filter by Another Author (Brazil, 1950), Portuguese',
   ].join('\n'))
   await editor.getByRole('button', { name: 'Add Batch' }).click()
@@ -44,6 +44,6 @@ test('exports a paginated statistics report with the selected scope and counts',
   expect(text).toContain('Works by Country')
   expect(text).toContain('Authors with two or more works')
   expect(text).toContain('João Guimarães Rosa 46 92%')
-  expect(text).toContain('夏目漱石 2 4%')
-  expect(text).toContain('Лев Толстой 2 4%')
+  expect(text).toContain('Natsume Sōseki 2 4%')
+  expect(text).toContain('Lev Tolstói 2 4%')
 })

@@ -42,8 +42,8 @@ export function generateStatsMarkdown(books, stats, scope = 'Full canon') {
   return lines.join('\n')
 }
 
-const fontUrl = import.meta.env.BASE_URL + 'fonts/NotoSansJP.ttf'
-const fontName = 'NotoSansJP'
+const fontUrl = import.meta.env.BASE_URL + 'fonts/NotoSansJP-Latin.ttf'
+const fontName = 'NotoSansJP-Latin'
 const fileName = 'collection_statistics_report.pdf'
 const number = new Intl.NumberFormat('en-US')
 const percent = new Intl.NumberFormat('en-US', { style: 'percent', maximumFractionDigits: 1 })
