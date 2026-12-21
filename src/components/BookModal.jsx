@@ -1,10 +1,10 @@
 import { recoverFields, storeDraft } from '../utils/workDraft';
-import { bookError } from '../utils/bookValidation';
+import { prepareWork, findWorkMatches } from '../utils/workForm';
 import { prepareBatch } from '../utils/batchReview';
 import { catalogKey } from '../utils/catalogKeys';
-import { findDuplicates, confirmDuplicates } from '../utils/duplicates';
+import { confirmDuplicates } from '../utils/duplicates';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { getGeoInfo, allCountries, allRegions, allContinents, cleanYear } from '../utils/dataUtils';
+import { getGeoInfo, allCountries, allRegions, allContinents } from '../utils/dataUtils';
 import { workMetadata } from '../utils/workMetadata';
 import { Download } from 'lucide-react';
 
@@ -50,10 +50,7 @@ export default function BookModal({ draft, saving, saveError, book, onSave, onCl
   const batch = useMemo(() => prepareBatch(batchText, batchCategory, books), [batchText, batchCategory, books]);
   const canSubmitBatch = batch.status === 'ready' || batch.status === 'review';
   const duplicateWarning = reviewDuplicates && batch.status === 'review';
-  const matches = useMemo(() => {
-    if (!title.trim() || !author.trim() || (book && book.title === title.trim() && book.author === author.trim())) return [];
-    return findDuplicates([{ title: title.trim(), author: author.trim() }], book ? books.filter(b => b.id !== book.id) : books);
-  }, [author, title, books, book]);
+  const matches = useMemo(() => findWorkMatches(title, author, books, book), [author, title, books, book]);
 
   const [suggestion, setSuggestion] = useState('');
   const [metadataEdits, setMetadataEdits] = useState({});
@@ -260,29 +257,15 @@ export default function BookModal({ draft, saving, saveError, book, onSave, onCl
       return;
     }
 
-    const candidate = {
-      startedOn,
-      finishedOn,
-      id: book?.id || null,
-      title: title.trim(),
-      author: author.trim(),
-      year: cleanYear(year),
-      country: country.trim(),
-      region: region.trim(),
-      continent,
-      read,
-      originalLanguage: originalLanguage.trim(),
-      pages: pages ? Number(pages) : '',
-      category: category.trim(),
-      description: description.trim(),
-      tags
-    };
-    const validationError = bookError(candidate);
-    if (validationError || !candidate.year || !candidate.country || !continent.trim()) {
-      setError(validationError || 'Please fill required fields.');
+    const { work, error: validationError } = prepareWork({
+      startedOn, finishedOn, title, author, year, country, region, continent,
+      read, originalLanguage, pages, category, description, tags,
+    }, book?.id);
+    if (validationError) {
+      setError(validationError);
       return;
     }
-    if (confirmDuplicates(matches)) onSave(candidate);
+    if (confirmDuplicates(matches)) onSave(work);
   };
 
   return (
