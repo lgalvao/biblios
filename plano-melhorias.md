@@ -4,24 +4,17 @@
 
 Diagnóstico de 19/12/2026 em 1366×768, 820×680 e 375×812, com revisão do código. Propostas em ordem de execução. Dar o mesmo peso a explorar o cânone e a cadastrar, pesquisar e corrigir obras. Manter leitura como informação secundária.
 
-Em 20/12/2026, o P1 foi concluído e o P2 avançou com a revisão das sugestões de metadados. O próximo item é validar o cadastro em lote antes de gravar.
+O P1 e o P2 foram concluídos. A atualização seletiva por CSV em Settings usa IDs, prévia por campo e backup automático. A restauração local do SQLite foi verificada. A validação compartilhada e os testes de recuperação de migrações foram ampliados. A recuperação de rascunhos e a comparação de edições em conflito foram implementadas. O próximo item é acessibilidade.
 
-### P2 — Cadastro, exportação e Settings
+### Verificação de cada bloco
 
-- [ ] **Antecipar problemas no lote.** Batch add mostra a contagem de entradas antes de validar o conteúdo. O envio exige páginas positivas, enquanto o cadastro individual permite omitir páginas. Alinhar a regra com a validação compartilhada da seção 2, sem inventar estimativas. Exibir linhas inválidas e duplicatas antes de gravar e manter o texto disponível para correção.
-- [ ] **Diferenciar os arquivos exportados** (`BookTable`, `ReportActions`, `CatalogTools`). A Collection reúne sete ações de lista e estatísticas. O CSV de quatro colunas omite até o ano e não serve para restaurar o acervo. Indicar campos e escopo antes do download, priorizar a lista filtrada e agrupar relatórios. Manter o CSV completo claramente identificado em Settings e distinguir o backup SQLite.
-- [ ] **Separar ações de manutenção.** Settings mistura tema, Atlas Editor, exportação, substituição integral por CSV e comandos locais. Isolar a substituição das ações comuns. A confirmação atual compara quantidades e anuncia backup. Acrescentar prévia de perdas conforme seção 2. Testar cancelamento e substituição somente em base descartável.
+Incluir e executar testes Playwright dos fluxos pela interface, conforme AGENTS.md. Cobrir as garantias de transação e recuperação com testes do servidor. Verificar temas claro e escuro, teclado e toque nas três larguras do diagnóstico. Conferir a navegação entre Collection, Overview e Atlas. Remover do plano os itens concluídos.
 
-Ao concluir cada bloco, verificar temas claro e escuro, teclado e toque nas três larguras acima. Conferir que a navegação entre Collection, Overview e Atlas mantém os menus estáveis. Remover do plano os itens concluídos.
+## 2. Qualidade técnica e edição
 
-## 2. Qualidade técnica e experiência de edição
-
-- [ ] **Validação e persistência.** Compartilhar as regras de validação entre formulário, importação e servidor. Ampliar testes locais de migração do SQLite, falhas de gravação e recuperação.
-- [ ] **Rascunhos.** Permitir recuperar alterações após recarregar a página e comparar campos em conflito antes de salvar. Testar com duas abas e falha de rede.
-- [ ] **Componentes.** Separar lógica de filtros, edição e agregação da apresentação em BookTable, BookModal, Dashboard, MapView e MappingsEditor. Fazer uma extração por vez, com testes de regressão.
 - [ ] **Acessibilidade.** Rever foco, contraste, navegação por teclado e alvos de toque no cadastro individual e em lote.
-- [ ] **Importação e relatórios.** Conferir Unicode, aspas e campos multilinha em CSV, caracteres especiais em PDF e avisos de perda de dados antes de substituir a coleção.
-- [ ] **Proteção do acervo.** Criar uma cópia criptografada em dispositivo independente e testar a restauração do SQLite e dos relatórios privados.
+- [ ] **Relatórios.** Verificar a preservação de acentos e de alfabetos não latinos no PDF de estatísticas.
+- [ ] **Componentes.** Separar lógica de filtros, edição e agregação da apresentação em BookTable, BookModal, Dashboard, MapView e MappingsEditor. Fazer uma extração por vez, com testes de regressão.
 
 ## 3. Para depois da estabilização
 

@@ -412,7 +412,7 @@ describe('BookTable Component tests', () => {
     
     render(<BookTable {...defaultProps} />);
     fireEvent.click(screen.getByTitle('Export'));
-    fireEvent.click(screen.getByText('Copy MD'));
+    fireEvent.click(screen.getByText('Copy Markdown list'));
     
     expect(document.execCommand).toHaveBeenCalledWith('copy');
     expect(defaultProps.onShowToast).toHaveBeenCalledWith(expect.any(String), 'success');
@@ -427,7 +427,7 @@ describe('BookTable Component tests', () => {
 
     render(<BookTable {...defaultProps} />);
     fireEvent.click(screen.getByTitle('Export'));
-    fireEvent.click(screen.getByText('Copy MD'));
+    fireEvent.click(screen.getByText('Copy Markdown list'));
     
     await waitFor(() => expect(defaultProps.onShowToast).toHaveBeenCalledWith(expect.any(String), 'danger'));
     consoleSpy.mockRestore();
@@ -505,7 +505,7 @@ describe('BookTable Component tests', () => {
     expect(window.URL.createObjectURL).toHaveBeenCalled();
   });
 
-  it('exports CSV with only Title, Author, Pages, and Country columns', () => {
+  it('exports bibliographic columns in table order', () => {
     const blobSpy = vi.spyOn(window, 'Blob');
     window.URL.createObjectURL = vi.fn().mockReturnValue('blob:test');
     window.URL.revokeObjectURL = vi.fn();
@@ -516,16 +516,15 @@ describe('BookTable Component tests', () => {
     
     expect(blobSpy).toHaveBeenCalled();
     const blobArgs = blobSpy.mock.calls[0][0];
-    // blobArgs[0] is the BOM, blobArgs[1] is the csvString
-    const csvContent = blobArgs[1];
+    const csvContent = blobArgs[0].replace(/^\uFEFF/, '');
     const lines = csvContent.split('\r\n');
-    expect(lines[0]).toBe('Title,Author,Pages,Country');
+    expect(lines[0]).toBe('Title,Author,Year,Country,OriginalLanguage,Pages,Category');
     
     // Check first data row
-    const firstBook = defaultProps.books[0];
+    const firstBook = [...defaultProps.books].sort((a, b) => a.title.localeCompare(b.title))[0];
     // escapeCSVField only quotes if there are commas, quotes or newlines.
     // Our mock books don't have those in these fields.
-    const expectedRow = `${firstBook.title},${firstBook.author},${firstBook.pages},${firstBook.country}`;
+    const expectedRow = [firstBook.title, firstBook.author, firstBook.year, firstBook.country, firstBook.originalLanguage, firstBook.pages, firstBook.category].join(',');
     expect(lines[1]).toBe(expectedRow);
     
     blobSpy.mockRestore();
@@ -553,13 +552,13 @@ describe('BookTable Component tests', () => {
 
     // Open again and click MD
     fireEvent.click(exportBtn);
-    const mdBtn = screen.getByText('MD (Download)');
+    const mdBtn = screen.getByText('Download Markdown list');
     fireEvent.click(mdBtn);
     expect(window.URL.createObjectURL).toHaveBeenCalledTimes(2);
 
-    // Open again and click Copy MD
+    // Open again and click Copy Markdown list
     fireEvent.click(exportBtn);
-    const copyMdBtn = screen.getByText('Copy MD');
+    const copyMdBtn = screen.getByText('Copy Markdown list');
     fireEvent.click(copyMdBtn);
     expect(navigator.clipboard.writeText).toHaveBeenCalled();
   });

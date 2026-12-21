@@ -1,12 +1,15 @@
+import { recoverFields, storeDraft } from '../utils/workDraft';
+import { bookError } from '../utils/bookValidation';
 import { catalogKey } from '../utils/catalogKeys';
 import { findDuplicates, confirmDuplicates } from '../utils/duplicates';
-import { readingError } from '../utils/reading';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { getGeoInfo, allCountries, allRegions, allContinents, parseBatchText, cleanYear } from '../utils/dataUtils';
 import { workMetadata } from '../utils/workMetadata';
 import { Download } from 'lucide-react';
 
 const categories = ['Novel', 'Novella', 'Nonfiction', 'Stories', 'Essays', 'Drama', 'Long verse'];
+
+const emptyBooks = [];
 
 function MetadataMarker({ field, edits }) {
   if (!Object.hasOwn(edits, field)) return null;
@@ -17,30 +20,52 @@ function CategoryOptions({ current }) {
   return [...new Set([...categories, current].filter(Boolean))].map(name => <option key={name}>{name}</option>);
 }
 
-export default function BookModal({ saving, saveError, book, onSave, onClose, books = [], authors = [], languages = [], tags: tagsList = [] }) {
-  const [mode, setMode] = useState('single');
-  const [batchText, setBatchText] = useState('');
-  const [batchCategory, setBatchCategory] = useState('');
-  const [title, setTitle] = useState(book?.title || '');
-  const [author, setAuthor] = useState(book?.author || '');
-  const [year, setYear] = useState(book?.year || '');
-  const [country, setCountry] = useState(book?.country || '');
-  const [region, setRegion] = useState(book?.region || '');
-  const [continent, setContinent] = useState(book?.continent || '');
-  const [startedOn, setStartedOn] = useState(book?.startedOn || '');
-  const [finishedOn, setFinishedOn] = useState(book?.finishedOn || '');
-  const [read, setRead] = useState(book?.read || false);
-  const [originalLanguage, setOriginalLanguage] = useState(book?.originalLanguage || '');
-  const [pages, setPages] = useState(book?.pages || '');
-  const [category, setCategory] = useState(book?.category || '');
-  const [description, setDescription] = useState(book?.description || '');
-  const [tags, setTags] = useState(book?.tags || []);
-  const [tagInput, setTagInput] = useState('');
+export default function BookModal({ draft, saving, saveError, book, onSave, onClose, books = emptyBooks, authors = [], languages = [], tags: tagsList = [] }) {
+  const [{ fields: initial, conflicts }] = useState(() => recoverFields(draft, book));
+  const [reviewed, setReviewed] = useState(false);
+  const needsReview = conflicts.length > 0 && !reviewed;
+  const [mode, setMode] = useState(draft?.mode ?? 'single');
+  const [batchText, setBatchText] = useState(draft?.batchText ?? '');
+  const [batchCategory, setBatchCategory] = useState(draft?.batchCategory ?? '');
+  const [title, setTitle] = useState(initial.title || '');
+  const [author, setAuthor] = useState(initial.author || '');
+  const [year, setYear] = useState(initial.year || '');
+  const [country, setCountry] = useState(initial.country || '');
+  const [region, setRegion] = useState(initial.region || '');
+  const [continent, setContinent] = useState(initial.continent || '');
+  const [startedOn, setStartedOn] = useState(initial.startedOn || '');
+  const [finishedOn, setFinishedOn] = useState(initial.finishedOn || '');
+  const [read, setRead] = useState(initial.read || false);
+  const [originalLanguage, setOriginalLanguage] = useState(initial.originalLanguage || '');
+  const [pages, setPages] = useState(initial.pages || '');
+  const [category, setCategory] = useState(initial.category || '');
+  const [description, setDescription] = useState(initial.description || '');
+  const [tags, setTags] = useState(initial.tags || []);
+  const [tagInput, setTagInput] = useState(draft?.tagInput ?? '');
   const [error, setError] = useState('');
-  const [duplicateWarning, setDuplicateWarning] = useState(null);
+  const [reviewDuplicates, setReviewDuplicates] = useState(false);
   const [isLoadingMetadata, setIsLoadingMetadata] = useState(false);
 
-  const entryCount = batchText.split(/\r?\n/).filter(line => line.trim()).length;
+  const batch = useMemo(() => {
+    const entries = [];
+    const invalid = [];
+    const lineNumbers = new Map();
+    batchText.split(/\r?\n/).forEach((line, index) => {
+      if (!line.trim()) return;
+      const [row] = parseBatchText(line);
+      if (!row || bookError(row)) {
+        invalid.push(index + 1);
+        return;
+      }
+      const entry = { ...row, category: batchCategory || row.category };
+      entries.push(entry);
+      lineNumbers.set(entry, index + 1);
+    });
+    const duplicates = entries.length ? findDuplicates(entries, books) : [];
+    const flagged = new Set(duplicates.map(pair => pair.book));
+    return { entries, invalid, duplicates, lineNumbers, unique: entries.filter(row => !flagged.has(row)) };
+  }, [batchText, batchCategory, books]);
+  const duplicateWarning = reviewDuplicates && !batch.invalid.length && batch.duplicates.length > 0;
   const matches = useMemo(() => {
     if (!title.trim() || !author.trim() || (book && book.title === title.trim() && book.author === author.trim())) return [];
     return findDuplicates([{ title: title.trim(), author: author.trim() }], book ? books.filter(b => b.id !== book.id) : books);
@@ -50,18 +75,34 @@ export default function BookModal({ saving, saveError, book, onSave, onClose, bo
   const [metadataEdits, setMetadataEdits] = useState({});
   const dialog = useRef(null);
   const lookup = useRef(null);
-  const dirty = useRef(false);
+  const dirty = useRef(!!draft);
 
   useEffect(() => {
     const panel = dialog.current;
     if (panel.showModal) panel.showModal();
     else panel.open = true;
-    panel.querySelector('#book-title')?.focus();
+    panel.querySelector('#book-title, #batch-text')?.focus();
     return () => {
       lookup.current?.abort();
       panel.close?.();
     };
   }, []);
+
+  useEffect(() => {
+    if (!dirty.current || saving) return;
+    const fields = { title, author, year, country, region, continent, startedOn, finishedOn,
+      read, originalLanguage, pages, category, description, tags };
+    const stored = storeDraft({
+      base: (needsReview || !book) ? (draft?.base ?? null) : book,
+      fields, mode, batchText, batchCategory, tagInput
+    });
+    const panel = dialog.current;
+    panel.querySelector('[data-storage-warning]').hidden = stored;
+    const reload = panel.querySelector('[data-recover]');
+    if (reload) reload.hidden = !stored;
+  }, [draft, book, saving, saveError, needsReview, mode, batchText, batchCategory, tagInput, title, author,
+    year, country, region, continent, startedOn, finishedOn, read, originalLanguage, pages, category,
+    description, tags]);
 
   const cancelLookup = () => {
     lookup.current?.abort();
@@ -72,7 +113,7 @@ export default function BookModal({ saving, saveError, book, onSave, onClose, bo
   const handleSetMode = (m) => {
     cancelLookup();
     setMode(m);
-    setDuplicateWarning(null);
+    setReviewDuplicates(false);
     setError('');
   };
 
@@ -219,52 +260,15 @@ export default function BookModal({ saving, saveError, book, onSave, onClose, bo
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    if (saving || saveError || duplicateWarning || isLoadingMetadata) return;
+    if (saving || saveError || needsReview || duplicateWarning || isLoadingMetadata) return;
 
     if (mode === 'batch') {
-      setError('');
-      const parsedBooks = [];
-      const invalid = [];
-      batchText.split(/\r?\n/).forEach((line, index) => {
-        if (!line.trim()) return;
-        const [row] = parseBatchText(line);
-        if (!row || !row.title || !row.author || !row.year || !Number.isSafeInteger(row.pages) || row.pages < 1) {
-          invalid.push(index + 1);
-          return;
-        }
-        parsedBooks.push({ ...row, category: batchCategory || row.category });
-      });
-      if (invalid.length || !parsedBooks.length) {
-        setError(invalid.length ? 'Check format and pages on ' + (invalid.length === 1 ? 'line ' : 'lines ') + invalid.join(', ') + '. Nothing was added.' : 'Paste at least one work.');
-        return;
-      }
-
-      const duplicates = findDuplicates(parsedBooks, books);
-      const flagged = new Set(duplicates.map(pair => pair.book));
-      const nonDuplicates = parsedBooks.filter(row => !flagged.has(row));
-
-      if (duplicates.length > 0) {
-        setDuplicateWarning({
-          duplicates,
-          nonDuplicates,
-          allParsedBooks: parsedBooks
-        });
-        return;
-      }
-
-      onSave(parsedBooks);
+      if (batch.invalid.length || !batch.entries.length) return;
+      if (batch.duplicates.length) setReviewDuplicates(true);
+      else onSave(batch.entries);
       return;
     }
 
-    if (!title.trim() || !author.trim() || !year.trim() || !country.trim() || !continent.trim()) {
-      setError('Please fill required fields.');
-      return;
-    }
-    const dateError = readingError({ startedOn, finishedOn, read });
-    if (dateError) {
-      setError(dateError);
-      return;
-    }
     const candidate = {
       startedOn,
       finishedOn,
@@ -282,6 +286,11 @@ export default function BookModal({ saving, saveError, book, onSave, onClose, bo
       description: description.trim(),
       tags
     };
+    const validationError = bookError(candidate);
+    if (validationError || !candidate.year || !candidate.country || !continent.trim()) {
+      setError(validationError || 'Please fill required fields.');
+      return;
+    }
     if (confirmDuplicates(matches)) onSave(candidate);
   };
 
@@ -306,6 +315,22 @@ export default function BookModal({ saving, saveError, book, onSave, onClose, bo
         if (event.target.id.startsWith('book-')) forgetMetadataEdit(field);
       }}>
         <div className="editor-body" key={mode}>
+          <p hidden data-storage-warning className="alert alert-warning">Draft storage unavailable. Copy your changes before reloading.</p>
+          {draft && <p className="small text-body-secondary">
+            {draft.base && !book ? 'This work was deleted. Saving will create a new work.' : 'Draft recovered from this tab.'}
+          </p>}
+          {conflicts.length > 0 && (
+            <section className="alert alert-warning small" aria-label="Conflicting edits">
+              <strong>These fields changed in both tabs.</strong>
+              {conflicts.map(field => (
+                <div className="my-2 text-break" key={field}>
+                  <b>{field}</b> · Saved: {String(book[field] ?? '') || '—'} · Draft: {String(initial[field] ?? '') || '—'}
+                </div>
+              ))}
+              <label><input type="checkbox" checked={reviewed} onChange={e => setReviewed(e.target.checked)} />
+                {' '}I reviewed the differences and want to save the form values.</label>
+            </section>
+          )}
             {mode === 'batch' ? (
               duplicateWarning ? (
                 <div className="animate-fade">
@@ -314,21 +339,23 @@ export default function BookModal({ saving, saveError, book, onSave, onClose, bo
                       <span>⚠️ Duplicate Books Detected</span>
                     </h6>
                     <p className="small mb-2 text-muted">
-                      We found {duplicateWarning.duplicates.length} possible duplicate book(s) (either already in the collection or duplicated within the batch):
+                      We found {batch.duplicates.length} possible duplicate book(s) (either already in the collection or duplicated within the batch):
                     </p>
                     <div className="table-responsive bg-body border rounded mb-2" style={{ maxHeight: '180px' }}>
                       <table className="table table-sm table-hover mb-0 align-middle" style={{ fontSize: '0.85rem' }}>
                         <thead className="table-light">
                           <tr>
-                            <th className="ps-2 py-1.5">Title</th>
+                            <th scope="col">Line</th>
+                            <th scope="col">Title</th>
                             <th className="py-1.5">Author</th>
                             <th>Possible match</th>
                           </tr>
                         </thead>
                         <tbody>
-                          {duplicateWarning.duplicates.map(({ book: b, other }, idx) => (
+                          {batch.duplicates.map(({ book: b, other }, idx) => (
                             <tr key={idx}>
-                              <td className="ps-2 py-1.5 fw-medium text-wrap">{b.title}</td>
+                              <td>{batch.lineNumbers.get(b)}</td>
+                              <td className="fw-medium text-wrap">{b.title}</td>
                               <td className="py-1.5 text-muted text-wrap">{b.author}</td>
                               <td>{other.title} — {other.author} {other.year}</td>
                             </tr>
@@ -345,10 +372,10 @@ export default function BookModal({ saving, saveError, book, onSave, onClose, bo
                 <div className="animate-fade">
                   <label className="form-label" htmlFor="batch-text">Works</label>
                   <p className="small text-body-secondary mb-2" id="batch-example">
-                    Paste one work per line, following this example.<br/>
-                    <code>The Crying of Lot 49 by Thomas Pynchon (USA, 1966), 152 p., English</code>
+                    Paste one work per line. Pages, language and category are optional. If you include a category without a language, leave the language field empty.<br/>
+                    <code>The Crying of Lot 49 by Thomas Pynchon (USA, 1966), 152 p., English, Novel</code>
                   </p>
-                  <textarea id="batch-text" aria-describedby="batch-example" className="form-control font-monospace"
+                  <textarea id="batch-text" aria-describedby="batch-example batch-summary" aria-invalid={batch.invalid.length > 0} className="form-control font-monospace"
                     rows="8" placeholder="Paste your books here..." value={batchText} onChange={e => setBatchText(e.target.value)} />
                   <div className="d-flex align-items-center flex-wrap gap-2 mt-3">
                     <label htmlFor="batch-category" className="form-label mb-0">Category for all</label>
@@ -356,10 +383,22 @@ export default function BookModal({ saving, saveError, book, onSave, onClose, bo
                       <option value="">Leave blank</option>
                       <CategoryOptions />
                     </select>
-                    <span className="small text-body-secondary ms-auto" role="status">
-                      {entryCount} {entryCount === 1 ? 'entry' : 'entries'}
-                    </span>
                   </div>
+                  <div id="batch-summary" className="small mt-3" role="status">
+                    {batch.entries.length} {batch.entries.length === 1 ? 'valid entry' : 'valid entries'}
+                    {batch.duplicates.length > 0 && (
+                      <p className="mb-0">
+                        Possible duplicates on {batch.duplicates.length === 1 ? 'line ' : 'lines '}
+                        {batch.duplicates.map(({ book }) => batch.lineNumbers.get(book)).join(', ')}.
+                      </p>
+                    )}
+                  </div>
+                  {batch.invalid.length > 0 && (
+                    <p className="alert alert-danger mt-2 mb-0" role="alert">
+                      Check the format and page count on {batch.invalid.length === 1 ? 'line ' : 'lines '}
+                      {batch.invalid.join(', ')}.
+                    </p>
+                  )}
                 </div>
               )
             ) : (
@@ -539,42 +578,46 @@ export default function BookModal({ saving, saveError, book, onSave, onClose, bo
               </div>
             )}
         </div>
-        {(saveError || error) && <div className="editor-error" role="alert">{saveError || error}</div>}
+        {(saveError || error) && <div className="editor-error" role="alert">{saveError || error}
+          {saveError && <button data-recover type="button" className="btn btn-sm btn-outline-secondary ms-2"
+            onClick={() => window.location.reload()}>Reload and recover draft</button>}
+        </div>}
         <footer className="editor-footer">
           {mode === 'single' && <small>Fields marked * are required</small>}
               {duplicateWarning ? (
                 <>
-                  <button type="button" className="btn btn-outline-secondary px-4" onClick={() => setDuplicateWarning(null)}>
+                  <button type="button" className="btn btn-outline-secondary px-4" onClick={() => setReviewDuplicates(false)}>
                     Go Back & Edit
                   </button>
-                  {duplicateWarning.nonDuplicates.length > 0 && (
+                  {batch.unique.length > 0 && (
                     <button
                       type="button"
                       disabled={!!saveError} className="btn btn-outline-primary px-4"
                       onClick={() => {
-                        onSave(duplicateWarning.nonDuplicates);
-                        setDuplicateWarning(null);
+                        onSave(batch.unique);
+                        setReviewDuplicates(false);
                       }}
                     >
-                      Add Non-Duplicates Only ({duplicateWarning.nonDuplicates.length})
+                      Add Non-Duplicates Only ({batch.unique.length})
                     </button>
                   )}
                   <button
                     type="button"
                     disabled={!!saveError} className="btn canon-add px-4"
                     onClick={() => {
-                      onSave(duplicateWarning.allParsedBooks);
-                      setDuplicateWarning(null);
+                      onSave(batch.entries);
+                      setReviewDuplicates(false);
                     }}
                   >
-                    Add All Anyway ({duplicateWarning.allParsedBooks.length})
+                    Add All Anyway ({batch.entries.length})
                   </button>
                 </>
               ) : (
                 <>
                   <button type="button" className="btn btn-outline-secondary px-4" onClick={close}>Cancel</button>
-                  <button type="submit" disabled={!!saveError || isLoadingMetadata} className="btn canon-add px-4">
-                    {mode === 'batch' ? 'Add Batch' : (book ? 'Save Changes' : 'Save work')}
+                  <button type="submit" disabled={!!saveError || needsReview || isLoadingMetadata || (mode === 'batch' && (batch.invalid.length > 0 || !batch.entries.length))}
+                    className="btn canon-add px-4">
+                    {mode === 'batch' ? (batch.duplicates.length ? 'Review Batch' : 'Add Batch') : (book ? 'Save Changes' : 'Save work')}
                   </button>
                 </>
               )}

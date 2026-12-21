@@ -2,7 +2,7 @@ import { closeSync, linkSync, openSync, unlinkSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { backup, DatabaseSync } from 'node:sqlite'
-import { change, validateReplacement } from './library.js'
+import { change, validateBatchEdit } from './library.js'
 
 export async function backupLibrary(db) {
   const source = db.location()
@@ -28,8 +28,10 @@ export async function backupLibrary(db) {
 }
 
 export async function saveChange(db, request, createBackup = backupLibrary) {
-  if (request?.action === 'replace') {
-    validateReplacement(db, request)
+  if (request?.action === 'replace') throw Object.assign(new Error('Unsupported operation'), { status: 400 })
+  if (request?.action === 'csvEdit') {
+    request = { ...request, action: 'edit' }
+    validateBatchEdit(db, request)
     await createBackup(db)
   }
   // The revision must still match inside the write transaction after the await.

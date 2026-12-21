@@ -1,6 +1,7 @@
-import { reconcileIds } from './utils/bookIdentity';
-import { findDuplicates, confirmDuplicates } from './utils/duplicates';
-import { importCatalog, exportCatalog } from './utils/catalogCsv';
+import { clearDraft, readDraft } from './utils/workDraft';
+import { downloadCsv, downloadWorksCsv } from './utils/downloadText';
+import CsvReview from './components/CsvReview';
+import { previewUpdates, exportCatalog } from './utils/catalogCsv';
 import { useState, useEffect, useLayoutEffect, useRef, useMemo, lazy, Suspense } from 'react';
 import { useLibrary } from './useLibrary';
 const Dashboard = lazy(() => import('./components/Dashboard'));
@@ -15,7 +16,7 @@ import CatalogTools from './components/CatalogTools';
 import { collectionSummary } from './utils/collection';
 
 function App() {
-  const { books, syncStatus, save, saveMappings, pristine } = useLibrary();
+  const { books, syncStatus, save, saveMappings } = useLibrary();
 
   const summary = useMemo(() => collectionSummary(books), [books]);
   const uniqueAuthors = useMemo(() => {
@@ -87,8 +88,17 @@ function App() {
     return localStorage.getItem('books_library_theme') || 'dark';
   });
 
-  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [draft, setDraft] = useState(readDraft);
+  const [isModalOpen, setIsModalOpen] = useState(!!draft);
   const [editingBook, setEditingBook] = useState(null);
+  const currentBook = draft?.base ? books.find(book => book.id === draft.base.id) : editingBook;
+
+  const closeEditor = () => {
+    clearDraft();
+    setDraft(null);
+    setEditingBook(null);
+    setIsModalOpen(false);
+  };
   const [toast, setToast] = useState(null);
   const toastTimeoutRef = useRef(null);
   const [lastDeletedBook, setLastDeletedBook] = useState(null);
@@ -130,8 +140,7 @@ function App() {
       if (!await save('add', added)) return;
       showToast(added.length === 1 ? `Added "${added[0].title}".` : `Added ${added.length} books.`);
     }
-    setIsModalOpen(false);
-    setEditingBook(null);
+    closeEditor();
   };
 
   const handleDeleteBook = async (id) => {
@@ -149,44 +158,25 @@ function App() {
     }
   };
 
-  // 4. Export CSV Utility
-  const handleExportCSV = (bookList = books, filename = 'data.csv') => {
-    const csvString = exportCatalog(bookList);
-    const blob = new Blob([new Uint8Array([0xEF, 0xBB, 0xBF]), csvString], { type: 'text/csv;charset=utf-8;' });
-    
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.setAttribute('download', filename);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
+  const [preview, setPreview] = useState(null);
+  const handleImportCSV = async event => {
+    const file = event.target.files[0];
+    if (!file) return;
+    event.target.value = '';
+    setPreview({ name: file.name, updates: [], errors: [], loading: true });
+    try {
+      const text = await file.text();
+      setPreview({ name: file.name, ...previewUpdates(text, books) });
+    } catch (error) {
+      setPreview({ name: file.name, updates: [], errors: [error.message] });
+    }
   };
 
-  // 5. Import CSV Utility
-  const handleImportCSV = (e) => {
-    const file = e.target.files[0];
-    if (!file) return;
-
-    const reader = new FileReader();
-    reader.onload = async (event) => {
-      const text = event.target.result;
-      try {
-        const parsedBooks = reconcileIds(importCatalog(text), books, pristine);
-        if (!confirmDuplicates(findDuplicates(parsedBooks))) return;
-        if (!window.confirm(`Replace all ${books.length} books with ${parsedBooks.length} imported books? A backup will be created first.`)) return;
-        if (!await save('replace', parsedBooks)) return;
-        setLastDeletedBook(null);
-        showToast(`Loaded ${parsedBooks.length} books.`, 'success');
-
-      } catch (error) {
-        showToast(error.message, 'danger');
-      }
-    };
-    e.target.value = null;
-    reader.onerror = () => showToast('Could not read CSV file.', 'danger');
-    reader.readAsText(file);
+  const applyUpdates = async changes => {
+    if (await save('csvEdit', changes)) {
+      setPreview(null);
+      showToast(`Updated ${changes.length} works.`);
+    }
   };
 
   if (syncStatus === 'loading') return <p role="status" className="p-4">Loading collection…</p>;
@@ -204,6 +194,8 @@ function App() {
   return (
     <div aria-busy={syncStatus === 'saving'} className={`app-container container-fluid px-md-4 py-2 py-md-3 ${pageClass}`} inert={syncStatus === 'saving'}>
       {syncStatus === 'saving' && <span role="status" className="position-fixed bottom-0 end-0 p-2 bg-body">Saving…</span>}
+      {preview && <CsvReview preview={preview} onClose={() => setPreview(null)}
+        onApply={applyUpdates} saving={preview.loading || syncStatus === 'saving'} />}
       <header className="canon-header">
         <div className="canon-brand">
           <BookOpen size={32} strokeWidth={1.4} />
@@ -220,7 +212,7 @@ function App() {
             <Plus size={16}/> Add work
           </button>
           <CatalogTools theme={theme} toggleTheme={() => setTheme(t => t === 'dark' ? 'light' : 'dark')}
-            onImport={handleImportCSV} onExport={() => handleExportCSV(books, 'biblios_catalog.csv')}
+            onImport={handleImportCSV} onExport={() => downloadCsv(exportCatalog(books), 'biblios_catalog.csv')}
             onMappings={() => setActiveTab('mappings')}/>
         </div>
       </header>
@@ -273,7 +265,7 @@ function App() {
               </div>
               <h2 className="h4 fw-bold">Collection is empty</h2>
               <p className="text-muted mx-auto mb-4" style={{ maxWidth: '400px' }}>
-                Add a work or import a catalog from Settings.
+                Use Add work to enter a single work or a batch.
               </p>
             </div>
           ) : (
@@ -309,7 +301,7 @@ function App() {
               {(activeTab === 'map' || origin?.tab === 'map') && (
                 <div hidden={activeTab !== 'map'}>
                   <MapView key={atlasCategory} books={atlasBooks} allBooks={books}
-                    onOpenSelection={openSelection} onExportFilteredCSV={handleExportCSV} />
+                    onOpenSelection={openSelection} onExportFilteredCSV={downloadWorksCsv} />
                 </div>
               )}
               {activeTab === 'mappings' && (
@@ -334,16 +326,17 @@ function App() {
           </div>
         }>
           <BookModal 
-            key={editingBook ? editingBook.id : 'new'}
-            saveError={saveError && saveError + ' Copy your draft before closing.'}
+            key={currentBook?.id ?? 'new'}
+            draft={draft}
+            saveError={saveError}
             saving={syncStatus === 'saving'}
-            book={editingBook}
+            book={currentBook}
             books={books}
             authors={uniqueAuthors}
             languages={uniqueLanguages}
             tags={uniqueTags}
             onSave={handleSaveBook} 
-            onClose={() => { setIsModalOpen(false); setEditingBook(null); }} 
+            onClose={closeEditor}
           />
         </Suspense>
       )}

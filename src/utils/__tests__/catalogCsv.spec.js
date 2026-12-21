@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { exportCatalog, importCatalog, mapCsvToBooks, parseCSVText } from '../catalogCsv'
+import { exportCatalog, importCatalog, mapCsvToBooks, parseCSVText, previewUpdates } from '../catalogCsv'
 import { parseBatchText } from '../dataUtils'
 
 const book = {
@@ -37,5 +37,19 @@ it('preserves arbitrary IDs on reorder and never invents one from a row number',
   expect(() => importCatalog(exportCatalog([book, book]))).toThrow('Duplicate ID')
   for (const id of ['-1', '1.2', '0', '9007199254740992']) {
     expect(() => importCatalog(exportCatalog([{ ...book, id }]))).toThrow('Invalid ID')
+  }
+})
+
+it('previews only populated fields and preserves Unicode, quotes and line breaks', () => {
+  const text = 'ID,Description,Pages,Tags\n1,"Épico ""novo""\n第二行",,'
+  const result = previewUpdates(text, [book])
+  expect(result.errors).toEqual([])
+  expect(result.updates[0].book).toEqual({ ...book, description: 'Épico "novo"\n第二行' })
+  expect(previewUpdates(exportCatalog([book]), [book])).toEqual({ errors: [], updates: [] })
+})
+
+it('rejects invalid cells and checks dates against preserved fields', () => {
+  for (const [field, value] of [['Pages', '0'], ['Title', '[CLEAR]'], ['FinishedOn', '2024-02-31']]) {
+    expect(previewUpdates(`ID,${field}\n1,${value}`, [book]).errors).toHaveLength(1)
   }
 })

@@ -467,12 +467,12 @@ describe('Data Utilities', () => {
       expect(result).toBe('- The Hobbit by J.R.R. Tolkien (United Kingdom, 1937)');
     });
 
-    it('should include pages and original language in formatted output if present', () => {
+    it('should include pages, original language, and category in formatted output if present', () => {
       const books = [
-        { title: 'The Immoralist', author: 'Andre Gide', country: 'France', year: '1902', pages: 400, originalLanguage: 'French' }
+        { title: 'The Immoralist', author: 'Andre Gide', country: 'France', year: '1902', pages: 400, originalLanguage: 'French', category: 'Novel' }
       ];
       const result = formatMDExport(books);
-      expect(result).toBe('- The Immoralist by Andre Gide (France, 1902) 400 p, French');
+      expect(result).toBe('- The Immoralist by Andre Gide (France, 1902), 400 p., French, Novel');
     });
 
     it('should not include tags in the formatted output even if present', () => {
@@ -480,7 +480,15 @@ describe('Data Utilities', () => {
         { title: 'The Immoralist', author: 'Andre Gide', country: 'France', year: '1902', pages: 400, originalLanguage: 'French', tags: ['classic', 'existentialism'] }
       ];
       const result = formatMDExport(books);
-      expect(result).toBe('- The Immoralist by Andre Gide (France, 1902) 400 p, French');
+      expect(result).toBe('- The Immoralist by Andre Gide (France, 1902), 400 p., French');
+    });
+
+    it('can reimport a Markdown entry with an author qualifier and no year or language', () => {
+      const book = {
+        title: 'Fables', author: 'Anonymous (attributed)', country: 'Congo (Brazzaville)',
+        year: '', pages: 120, originalLanguage: '', category: 'Stories'
+      };
+      expect(parseBatchText(formatMDExport([book]))).toEqual([expect.objectContaining(book)]);
     });
 
     it('should sort books ascendingly by year', () => {

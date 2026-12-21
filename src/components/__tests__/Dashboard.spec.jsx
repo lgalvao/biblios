@@ -127,7 +127,7 @@ it('exports all matching rows in display order and scopes the report to the whol
     fireEvent.click(screen.getByText('Export'))
     expect(screen.getByText('Authors · 12 rows')).toBeVisible()
     expect(screen.getByText('Statistics · Drama · 13 works')).toBeVisible()
-    fireEvent.click(button('Export list as CSV'))
+    fireEvent.click(button('Download indicator CSV'))
     const text = await new Promise(resolve => {
       const reader = new FileReader()
       reader.onload = () => resolve(reader.result)

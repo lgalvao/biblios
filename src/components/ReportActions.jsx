@@ -1,7 +1,7 @@
 import { downloadText } from '../utils/downloadText'
 import { exportStatsPDF, generateStatsMarkdown } from '../utils/statsGenerator'
 
-export default function ReportActions({ books, scope, close, onShowToast }) {
+export default function ReportActions({ books, scope, scopeNote, close, onShowToast }) {
   async function run(format) {
     close()
     try {
@@ -29,6 +29,7 @@ export default function ReportActions({ books, scope, close, onShowToast }) {
   return (
     <>
       <li className="dropdown-header">Statistics · {scope} · {books.length.toLocaleString('en-US')} {books.length === 1 ? 'work' : 'works'}</li>
+      {scopeNote && <li className="dropdown-header pt-0">{scopeNote}</li>}
       {['PDF', 'Markdown', 'Copy Markdown'].map(format => (
         <li key={format}><button className="dropdown-item" onClick={() => run(format)}>
           {format === 'Copy Markdown' ? 'Copy statistics as Markdown' : 'Statistics as ' + format}

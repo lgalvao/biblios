@@ -329,7 +329,7 @@ export const sortBooks = (books, sortColumn, sortDirection) => {
 /**
  * Formata e ordena uma lista de livros para exportação em Markdown.
  * Ordena por ano de forma crescente.
- * Formato por linha: - **Título** by Autor (País, Ano)
+ * Formato por linha: - Título by Autor (País, Ano) com páginas, idioma e categoria quando disponíveis.
  */
 export const formatMDExport = (books) => {
   const sorted = [...books].sort((a, b) => {
@@ -340,9 +340,10 @@ export const formatMDExport = (books) => {
   return sorted
     .map(b => {
       const extra = [];
-      if (b.pages) extra.push(`${b.pages} p`);
-      if (b.originalLanguage) extra.push(b.originalLanguage);
-      const extraStr = extra.length > 0 ? ` ${extra.join(', ')}` : '';
+      if (b.pages) extra.push(`${b.pages} p.`);
+      if (b.originalLanguage || b.category) extra.push(b.originalLanguage || '');
+      if (b.category) extra.push(b.category);
+      const extraStr = extra.length > 0 ? `, ${extra.join(', ')}` : '';
       return `- ${b.title} by ${b.author} (${b.country}, ${b.year})${extraStr}`;
     })
     .join('\n');
@@ -350,35 +351,43 @@ export const formatMDExport = (books) => {
 
 /**
  * Analisa o formato de texto em lote fornecido pelo usuário.
- * Formato: Title by Author (Country, Year), Pages p., Language
+ * Formato: Title by Author (Country, Year)[, Pages p.][, Language][, Category]
  */
 export const parseBatchText = (text) => {
   if (!text) return [];
   
   const lines = text.split(/\r?\n/).filter(line => line.trim() !== '');
   const books = [];
-  const regex = /^\s*(?:[-*+•]|\d+\.)?\s*(.+)\s+by\s+([^(]+?)\s+\(([^,]+?),\s*(.+?)\),\s*(\d+)\s*(?:pages|page|p|pgs)?\.?\s*,\s*(.+)$/i;
+  const workPattern = /^\s*(?:[-*+•]|\d+\.)?\s*(.+)\s+by\s+(.+?)\s+\(((?:[^(),]|\([^()]*\))*),\s*([^)]*)\)(?:,\s*(.+))?$/iu;
+  const pagesPattern = /^(\d+)\s*(?:pages|page|p|pgs)?\.?(?:\s*,\s*(.+))?$/i;
 
   lines.forEach(line => {
-    const match = line.trim().match(regex);
-    if (match) {
-      const [, title, author, country, year, pages, language] = match;
-      const geo = getGeoInfo(country);
-      books.push({
-        title: title.trim(),
-        author: author.trim(),
-        year: cleanYear(year.trim()),
-        country: country.trim(),
-        region: geo.region,
-        continent: geo.continent,
-        pages: parseInt(pages, 10),
-        category: '',
-        originalLanguage: translateLanguageToEnglish(language.trim()),
-        read: false,
-        description: '',
-        tags: []
-      });
-    }
+    const match = line.trim().match(workPattern);
+    if (!match) return;
+
+    const [, title, author, country, year, metadata = ''] = match;
+    const pages = metadata.match(pagesPattern);
+    const fields = pages ? (pages[2] || '') : metadata;
+    const separator = fields.indexOf(',');
+    const language = (separator < 0 ? fields : fields.slice(0, separator)).trim();
+    if (!pages && language && !/^\p{L}[^,]*$/u.test(language)) return;
+
+    const category = separator < 0 ? '' : fields.slice(separator + 1);
+    const geo = getGeoInfo(country);
+    books.push({
+      title: title.trim(),
+      author: author.trim(),
+      year: cleanYear(year.trim()),
+      country: country.trim(),
+      region: geo.region,
+      continent: geo.continent,
+      pages: pages ? Number(pages[1]) : '',
+      category: category.trim(),
+      originalLanguage: translateLanguageToEnglish(language),
+      read: false,
+      description: '',
+      tags: []
+    });
   });
 
   return books;

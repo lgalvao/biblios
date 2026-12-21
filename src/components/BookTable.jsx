@@ -5,9 +5,9 @@ import { matchesAtlasQuery, indexCollection, searchCollection, collectionOptions
 import WorkDetails from './WorkDetails';
 import React, { useState, useMemo, useEffect, useLayoutEffect, useImperativeHandle, useRef } from 'react';
 import { Search, Edit2, Trash2, ChevronUp, ChevronDown, X, Download, FileText, Copy, CircleHelp } from 'lucide-react';
-import { escapeCSVField } from '../utils/catalogCsv';
+import { workCsvColumns } from '../utils/catalogCsv';
+import { downloadText, downloadWorksCsv } from '../utils/downloadText';
 import { formatMDExport, normalizeForSearch, sortBooks } from '../utils/dataUtils';
-import { exportPDFReport } from '../utils/pdfGenerator';
 import CountryFlag from './CountryFlag';
 
 function RowFilter({ field, value, onFilter, testId }) {
@@ -166,44 +166,17 @@ export default function BookTable({
     }).map(item => item.book);
   }, [searchResults, atlasQuery, group, selectedCategory, filterCentury, filterRead, filterContinent, filterRegion, filterTag, selectedCountry, selectedLanguage, selectedAuthor, filterPagesDir, filterPagesVal, filterPagesValMax]);
 
-  const exportCSV = () => {
-    const headers = ['Title', 'Author', 'Pages', 'Country'];
-    const csvRows = [headers.join(',')];
-    
-    filteredBooks.forEach(b => {
-      const row = [
-        escapeCSVField(b.title),
-        escapeCSVField(b.author),
-        escapeCSVField(b.pages),
-        escapeCSVField(b.country)
-      ];
-      csvRows.push(row.join(','));
-    });
+  const sortedBooks = useMemo(() => {
+    return sortBooks(filteredBooks, sortColumn, sortDirection);
+  }, [filteredBooks, sortColumn, sortDirection]);
 
-    const csvString = csvRows.join('\r\n');
-    const blob = new Blob([new Uint8Array([0xEF, 0xBB, 0xBF]), csvString], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.setAttribute('download', 'library_filtered.csv');
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
+  const exportCSV = () => {
+    downloadWorksCsv(sortedBooks, 'library_filtered.csv');
     setShowExportDropdown(false);
   };
 
   const exportMD = () => {
-    const mdString = formatMDExport(filteredBooks);
-    const blob = new Blob([mdString], { type: 'text/markdown;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.setAttribute('download', 'library_filtered.md');
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
+    downloadText(formatMDExport(filteredBooks), 'library_filtered.md', 'text/markdown;charset=utf-8');
     setShowExportDropdown(false);
   };
 
@@ -251,15 +224,6 @@ export default function BookTable({
     }
     setShowExportDropdown(false);
   };
-
-  const exportPDF = () => {
-    exportPDFReport(filteredBooks);
-    setShowExportDropdown(false);
-  };
-
-  const sortedBooks = useMemo(() => {
-    return sortBooks(filteredBooks, sortColumn, sortDirection);
-  }, [filteredBooks, sortColumn, sortDirection]);
 
   const visibleBooks = sortedBooks.slice(0, visibleCount);
 
@@ -496,29 +460,26 @@ export default function BookTable({
               </button>
               {showExportDropdown && (
                 <ul className="dropdown-menu show position-absolute library-export mt-1 shadow-sm" style={{ zIndex: 1000, minWidth: '120px' }}>
-                  <li className="dropdown-header">List of works</li>
+                  <li className="dropdown-header">Matching works · {filteredBooks.length.toLocaleString('en-US')}</li>
                   <li>
-                    <button className="dropdown-item d-flex align-items-center gap-2" onClick={exportCSV}>
-                      <FileText size={14} className="text-secondary" />
-                      <span>CSV</span> <small className="text-muted">4 columns</small>
+                    <button className="dropdown-item" onClick={exportCSV} aria-describedby="works-csv-fields">
+                      <FileText size={14} className="text-secondary me-2" />
+                      <span>CSV</span>
                     </button>
+                    <small id="works-csv-fields" className="dropdown-header pt-0">
+                      {workCsvColumns.length} columns · title, author, year, country, original language, pages and category in table order.
+                    </small>
                   </li>
                   <li>
                     <button className="dropdown-item d-flex align-items-center gap-2" onClick={exportMD}>
                       <FileText size={14} className="text-secondary" />
-                      <span>MD (Download)</span>
+                      <span>Download Markdown list</span>
                     </button>
                   </li>
                   <li>
                     <button className="dropdown-item d-flex align-items-center gap-2" onClick={copyMDToClipboard}>
                       <Copy size={14} className="text-secondary" />
-                      <span>Copy MD</span>
-                    </button>
-                  </li>
-                  <li>
-                    <button className="dropdown-item d-flex align-items-center gap-2" onClick={exportPDF}>
-                      <FileText size={14} className="text-secondary" />
-                      <span>PDF</span>
+                      <span>Copy Markdown list</span>
                     </button>
                   </li>
                   <li><hr className="dropdown-divider" /></li>

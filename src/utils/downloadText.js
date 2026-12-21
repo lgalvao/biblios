@@ -1,3 +1,5 @@
+import { exportWorks } from './catalogCsv.js'
+
 export function downloadText(text, filename, type) {
   const link = document.createElement('a')
   link.href = URL.createObjectURL(new Blob([text], { type }))
@@ -6,4 +8,12 @@ export function downloadText(text, filename, type) {
   link.click()
   link.remove()
   URL.revokeObjectURL(link.href)
+}
+
+export function downloadCsv(text, filename) {
+  downloadText('\uFEFF' + text, filename, 'text/csv;charset=utf-8')
+}
+
+export function downloadWorksCsv(books, filename) {
+  downloadCsv(exportWorks(books), filename)
 }

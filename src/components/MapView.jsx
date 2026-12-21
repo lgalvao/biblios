@@ -186,9 +186,9 @@ export default function MapView({ books, allBooks = books, onOpenSelection, onEx
                   {stats ? (
                     <>
                       {viewSelection}
-                      <button className="btn btn-sm btn-outline-secondary" aria-label="Export matching works"
+                      <button className="btn btn-sm btn-outline-secondary" aria-label="Export matching works" title="Download matching works as CSV in table order"
                         disabled={!currentBooks.length} onClick={() => onExportFilteredCSV(currentBooks, `${selectedCountry}_books.csv`)}>
-                        <Download size={15} />
+                        <Download size={15} /> CSV
                       </button>
                     </>
                   ) : (

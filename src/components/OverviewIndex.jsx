@@ -2,7 +2,7 @@ import { useRef, useState } from 'react'
 import { ChevronLeft, ChevronRight, Download, Search } from 'lucide-react'
 import { rankedGroups } from '../utils/overview'
 import { escapeCSVField } from '../utils/catalogCsv'
-import { downloadText } from '../utils/downloadText'
+import { downloadCsv } from '../utils/downloadText'
 import CountryFlag from './CountryFlag'
 import SortHeader from './SortHeader'
 import ReportActions from './ReportActions'
@@ -22,8 +22,7 @@ function Exports({ rows, dimension, books, scope, onShowToast }) {
   function csv() {
     close()
     const lines = rows.map(({ label, count }) => [escapeCSVField(label), count].join(','))
-    downloadText('\uFEFF' + [dimension + ',Works', ...lines].join('\r\n'),
-      `biblios_${dimension.toLowerCase()}.csv`, 'text/csv;charset=utf-8')
+    downloadCsv([dimension + ',Works', ...lines].join('\r\n'), `biblios_${dimension.toLowerCase()}.csv`)
   }
   return (
     <details className="catalog-tools overview-export" ref={menu}
@@ -32,9 +31,9 @@ function Exports({ rows, dimension, books, scope, onShowToast }) {
       <summary><Download size={15} /> Export</summary>
       <ul className="tools-panel shadow list-unstyled">
         <li className="dropdown-header">{dimension} · {rows.length.toLocaleString('en-US')} {rows.length === 1 ? 'row' : 'rows'}</li>
-        <li><button onClick={csv} disabled={!rows.length}>Export list as CSV</button></li>
+        <li><button onClick={csv} disabled={!rows.length}>Download indicator CSV</button></li>
         <li><hr className="dropdown-divider" /></li>
-        <ReportActions books={books} scope={scope} close={close} onShowToast={onShowToast} />
+        <ReportActions books={books} scope={scope} scopeNote="Includes all works in this scope, regardless of the indicator search." close={close} onShowToast={onShowToast} />
       </ul>
     </details>
   )

@@ -387,7 +387,8 @@ describe('BookModal Component tests', () => {
       }
     });
 
-    const addBatchButton = screen.getByRole('button', { name: /Add Batch/i });
+    expect(screen.getByRole('status')).toHaveTextContent('Possible duplicates on lines 1, 3.')
+    const addBatchButton = screen.getByRole('button', { name: 'Review Batch' });
     fireEvent.click(addBatchButton);
 
     // It should display duplicate warning alert
@@ -407,7 +408,7 @@ describe('BookModal Component tests', () => {
     expect(screen.getByPlaceholderText(/Paste your books here.../i)).toBeInTheDocument();
 
     // Click Add Batch again to trigger warning
-    fireEvent.click(screen.getByRole('button', { name: /Add Batch/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Review Batch' }));
 
     // Click "Add Non-Duplicates Only"
     const addNonDupButton = screen.getByRole('button', { name: /Add Non-Duplicates Only/i });
@@ -439,7 +440,7 @@ describe('BookModal Component tests', () => {
       }
     });
     
-    const addBatchButton = screen.getByRole('button', { name: /Add Batch/i });
+    const addBatchButton = screen.getByRole('button', { name: 'Review Batch' });
     fireEvent.click(addBatchButton);
 
     // Dom Casmurro is already in library, so warning appears. Click "Add All Anyway"
@@ -742,8 +743,8 @@ it('reports the original line number and preserves both drafts when changing mod
   fireEvent.click(screen.getByText('Batch add'))
   const lines = 'Test by Author (Brazil, 1900), 120 p., Portuguese\n\nBroken'
   fireEvent.change(screen.getByLabelText('Works'), { target: { value: lines } })
-  fireEvent.click(screen.getByText('Add Batch'))
   expect(screen.getByRole('alert')).toHaveTextContent('line 3')
+  expect(screen.getByText('Add Batch')).toBeDisabled()
   expect(save).not.toHaveBeenCalled()
   fireEvent.click(screen.getByText('Single work'))
   expect(screen.getByLabelText('Title')).toHaveValue('Single draft')
@@ -805,4 +806,19 @@ it('undoes author-derived values and retains manual geography on a second lookup
   } finally {
     fetchSpy.mockRestore()
   }
+})
+
+it('adds a batch with omitted pages after invalid page counts are corrected', () => {
+  const save = vi.fn()
+  render(<BookModal onSave={save} />)
+  fireEvent.click(screen.getByText('Batch add'))
+  const input = screen.getByLabelText('Works')
+  const work = 'Test by Author (Brazil, 1900), '
+  fireEvent.change(input, { target: { value: work + '0 p., Portuguese\n' + work + '2.5 p., Portuguese' } })
+  expect(screen.getByRole('alert')).toHaveTextContent('lines 1, 2')
+  expect(screen.getByRole('button', { name: 'Add Batch' })).toBeDisabled()
+  fireEvent.change(input, { target: { value: work + 'Portuguese' } })
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Add Batch' }))
+  expect(save).toHaveBeenCalledWith([expect.objectContaining({ pages: '', originalLanguage: 'Portuguese' })])
 })

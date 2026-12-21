@@ -36,25 +36,6 @@ it('loads the database and sends only the checked book with its revision', async
   expect(JSON.parse(request.mock.calls[2][1].body).revision).toBe('second')
 })
 
-it('cancels a duplicate CSV before replacing any books', async () => {
-  const request = vi.fn().mockResolvedValue({ ok: true, json: async () => ({
-    books: [], mappings: { geoscheme: {}, aliases: {} }, revision: 'first'
-  }) })
-  const confirm = vi.fn(() => false)
-  vi.stubGlobal('localStorage', { getItem: () => null, setItem: vi.fn() })
-  vi.stubGlobal('fetch', request)
-  vi.stubGlobal('confirm', confirm)
-  const { container } = render(<App />)
-  await waitFor(() => expect(screen.queryByText('Loading collection…')).not.toBeInTheDocument())
-  const input = container.querySelector('input[type=file]')
-  const csv = 'Title,Author,Year,Country,Region,Continent,Read,OriginalLanguage,Pages,Description,Tags,Category\n' +
-    'Death in Spring,Merce Rodoreda,1986,Spain,Southern Europe,Europe,,Catalan,150,,,Novel\n' +
-    'Death and Spring,Merce Rodoreda,1986,Spain,Southern Europe,Europe,,Catalan,151,,,Novel'
-  fireEvent.change(input, { target: { files: [new File([csv], 'test.csv')] } })
-  await waitFor(() => expect(confirm).toHaveBeenCalledWith(expect.stringContaining('Death in Spring')))
-  expect(request).toHaveBeenCalledTimes(1)
-})
-
 it('keeps the canon primary and preserves a collection search across tabs', async () => {
   vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} })
   const book = { id: 1, title: 'One', author: 'A', country: 'Brazil', year: '1970',
@@ -144,7 +125,7 @@ async function exportSelection() {
   })
   const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
   fireEvent.click(screen.getByTitle('Export'))
-  fireEvent.click(screen.getByRole('button', { name: /CSV 4 columns/ }))
+  fireEvent.click(screen.getByRole('button', { name: 'CSV', exact: true }))
   click.mockRestore()
   return new Promise(resolve => {
     const reader = new FileReader()
@@ -189,7 +170,7 @@ it('opens the exact Overview selection, exports it and returns to the breakdown'
   expect(search).toHaveValue('')
   expect(screen.getByText('12 works')).toBeVisible()
   const csv = await exportSelection()
-  expect(csv.split('\r\n').slice(1).map(row => row.split(',')[0])).toEqual(books.slice(0, 12).map(b => b.title))
+  expect(csv.split('\r\n').slice(1).map(row => row.split(',')[0])).toEqual(books.slice(0, 12).map(b => b.title).sort((a, b) => a.localeCompare(b)))
   fireEvent.click(screen.getByRole('button', { name: 'Volume 0', exact: true }))
   fireEvent.click(screen.getByRole('button', { name: 'Writer', exact: true }))
   expect(screen.getByText('14 works', { selector: '[role=status]' })).toBeVisible()
@@ -233,7 +214,7 @@ it('carries the Atlas title or author phrase and restores the map after broadeni
   expect(screen.getByText('1 work')).toBeVisible()
   expect(screen.getByRole('button', { name: 'First' })).toBeVisible()
   const csv = await exportSelection()
-  expect(csv.split('\r\n').slice(1)).toEqual(['First,José Silva,,Brazil'])
+  expect(csv.split('\r\n').slice(1)).toEqual(['First,José Silva,1970,Brazil,,,Novel'])
   fireEvent.click(screen.getByLabelText('Remove Title or author filter: jose silva'))
   expect(screen.getByText('2 works')).toBeVisible()
   fireEvent.click(screen.getByLabelText('Remove Country filter: Brazil'))

@@ -27,6 +27,7 @@ Use Node 24.12 ou posterior com o módulo nativo
 - Para usar outra base, defina `BIBLIOS_DB` com um caminho absoluto antes de
   executar os comandos, preferencialmente fora do diretório servido pelo Vite.
 - Rode `npm test -- --run`, `npm run lint` e `npm run build` para verificar o projeto.
+- Para os testes de interface, instale o Chromium com `npx playwright install chromium` e rode `npm run test:e2e`. A suíte usa um banco SQLite temporário.
 
 ## Dados e recuperação
 
@@ -41,12 +42,12 @@ Se duas abas salvarem a partir da mesma versão,
 a segunda precisa recarregar e reaplicar a alteração.
 
 Use `npm run db:backup` para criar uma cópia SQLite consistente. O comando
-imprime o caminho da cópia. Guarde uma cópia em outro dispositivo. O banco
+imprime o caminho da cópia. O banco
 fica fora do Git. A cópia SQLite inclui os mapeamentos do Atlas e o contador
 de IDs. O CSV completo inclui a coluna ID, mas omite os mapeamentos e o contador.
-A importação CSV substitui o catálogo após confirmação. O servidor valida o lote e a revisão antes de criar o backup.
+A atualização por CSV altera os campos confirmados na prévia. O servidor valida o lote e a revisão antes de criar o backup.
 Se a cópia falhar ou outra conexão alterar o acervo durante o backup,
-a substituição é cancelada. O limite de cada requisição é 16.000.000 bytes.
+a atualização é cancelada. O limite de cada requisição é 16.000.000 bytes.
 
 Para restaurar, pare os servidores, preserve o banco atual em outra pasta
 com eventuais arquivos auxiliares e execute `npm run db:restore -- "/caminho/backup.db"`. Reinicie o servidor
@@ -61,14 +62,26 @@ contador no maior ID atual. Recarregue abas abertas antes da migração. Cada
 cadastro recebe um novo ID na transação de gravação. Excluir uma obra não libera
 o número. Desfazer recupera o registro original com o mesmo ID.
 
-Ao editar um CSV completo, mantenha o ID junto à obra ao ordenar as linhas.
-Uma base recém-criada aceita os IDs de um catálogo exportado. Em uma base já
-utilizada, IDs desconhecidos, repetidos ou incompatíveis com título e autor
-bloqueiam a substituição. Corrija título e autor simultaneamente pelo editor.
-Para linhas sem ID, inclusive em arquivos antigos, o Biblios procura uma
-correspondência única por título, autor e ano. Se houver ambiguidade, use uma
-exportação com IDs. Linhas sem correspondência recebem IDs novos.
-A exportação resumida de quatro colunas da Collection continua sendo um relatório.
+### Atualizar obras por CSV
+
+Em **Settings → Export full catalog CSV**, obtenha os IDs deste acervo. Mantenha o ID
+junto à obra e somente as linhas e colunas que deseja editar. Por exemplo, para
+alterar páginas de duas obras, use os IDs correspondentes no lugar dos exemplos.
+
+```csv
+ID,Pages
+12,240
+37,315
+```
+
+Em **Settings → Update works from CSV**, revise os valores atuais e propostos.
+Uma planilha antiga pode sobrescrever dados recentes. Campos vazios são ignorados.
+Use `[CLEAR]` para limpar campos opcionais, `0` ou `1` em Read e datas AAAA-MM-DD.
+IDs repetidos ou desconhecidos bloqueiam o lote. Se outra aba gravar mudanças,
+recarregue e confira a prévia novamente. Para novas obras, use **Add work**.
+
+Os CSVs da Collection e do Atlas acompanham o recorte e a ordem da tabela.
+Incluem título, autor, ano, país, idioma original, páginas e categoria.
 
 ## Explorar a coleção
 
@@ -115,17 +128,23 @@ título ou autor informado ao Open Library e pode consultar o Google Books para
 complementar a descrição. Confira as sugestões antes de salvar. Alterar um campo
 durante a consulta cancela o preenchimento pendente.
 
-Em **Batch add**, use uma obra por linha conforme o exemplo na tela. Corrija
-as linhas indicadas antes de salvar. Alternar entre os modos mantém os dois
-rascunhos enquanto o diálogo estiver aberto. Se ocorrer um conflito, copie
-as alterações antes de fechar o formulário e recarregar a coleção.
+Em **Batch add**, cole a lista Markdown exportada pela Collection ou use uma obra
+por linha conforme o exemplo na tela. Corrija as linhas indicadas antes de salvar.
+
+O navegador guarda o rascunho da edição ou dos dois modos de cadastro na sessão
+da aba. Recarregar essa aba reabre o formulário. Salvar ou confirmar o descarte
+limpa o rascunho. Fechar a aba pode encerrar a sessão.
+
+Se a gravação falhar, aguarde o servidor local voltar e use **Reload and recover
+draft**. Confira os dados antes de repetir a gravação. Campos que você deixou
+intactos recebem os valores atuais do acervo. Se as duas abas alteraram o mesmo
+campo, compare os valores, ajuste o formulário e confirme a revisão antes de salvar.
 
 ## Duplicações
 
 `npm run db:audit` mostra repetições e possíveis variantes de título e autor.
 O cadastro, a edição de autoria ou título e a inclusão em lote avisam antes de
-gravar. Na substituição via CSV, a comparação é interna ao arquivo. Confira os
-pares antes de confirmar. Obras de mesmo nome, traduções e volumes podem exigir
+gravar. Ao editar títulos ou autores por CSV, confira os pares na auditoria. Obras de mesmo nome, traduções e volumes podem exigir
 decisão editorial. Não há exclusão automática.
 
 ## Histórico de leitura
@@ -138,8 +157,7 @@ de apagar a conclusão e mantém o início.
 
 O filtro In progress mostra obras iniciadas e ainda não concluídas. O painel
 agrupa leituras pelo ano de conclusão e separa as sem data. O CSV completo
-inclui StartedOn e FinishedOn no formato AAAA-MM-DD. O CSV resumido da
-tabela mantém as quatro colunas originais.
+inclui StartedOn e FinishedOn no formato AAAA-MM-DD.
 
 ## Qualidade do acervo
 
@@ -148,11 +166,6 @@ A auditoria compara os campos de cada obra depois de exportar e reimportar
 o CSV em memória. Mostra possíveis duplicatas por título e autor, divergências,
 lacunas geográficas e descrições vazias ou genéricas. Uma coincidência de título
 e autor pode representar edições distintas. A auditoria não exclui registros.
-
-Para substituir o catálogo, use o CSV completo do Biblios. As doze colunas
-originais são obrigatórias e as duas colunas de datas são opcionais.
-Arquivos de outros serviços e exportações resumidas precisam de conversão
-e revisão antes de qualquer substituição.
 
 ## Conferência com o Calibre
 

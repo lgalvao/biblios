@@ -46,7 +46,7 @@ export function useLibrary() {
         return false
       }
       const result = await response.json()
-      if (action === 'add' || action === 'replace') {
+      if (action === 'add') {
         if (result.ids?.length !== changes.length || !result.ids.every(id => Number.isSafeInteger(id) && id > 0)) {
           throw new Error('Missing database IDs')
         }
@@ -55,10 +55,9 @@ export function useLibrary() {
       }
       revision.current = result.revision
       const byId = new Map(changes.map(book => [book.id, book]))
-      if (action === 'edit') setBooks(books.map(book => byId.get(book.id) ?? book))
+      if (action === 'edit' || action === 'csvEdit') setBooks(books.map(book => byId.get(book.id) ?? book))
       if (action === 'add' || action === 'restore') setBooks([...changes, ...books])
       if (action === 'delete') setBooks(books.filter(book => !byId.has(book.id)))
-      if (action === 'replace') setBooks(changes)
       setStatus('synced')
       return true
     } catch {

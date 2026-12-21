@@ -1,4 +1,4 @@
-import { readingError } from '../src/utils/reading.js'
+import { bookError } from '../src/utils/bookValidation.js'
 import { DatabaseSync } from 'node:sqlite'
 import { reconcileIds } from '../src/utils/bookIdentity.js'
 import { createHash, randomUUID } from 'node:crypto'
@@ -26,10 +26,7 @@ function check(ok) {
 
 function values(book) {
   check(book && Number.isSafeInteger(book.id) && book.id > 0 &&
-    fields.every(key => typeof book[key] === 'string') && book.title.trim() && book.author.trim() &&
-    typeof book.read === 'boolean' && Array.isArray(book.tags) && book.tags.every(t => typeof t === 'string' && t && t === t.trim() && !t.includes(';')) &&
-    (book.pages === '' || (Number.isSafeInteger(book.pages) && book.pages > 0)))
-  check(!readingError(book))
+    fields.every(key => typeof book[key] === 'string') && !bookError(book))
   return [...fields.map(key => book[key]), Number(book.read), JSON.stringify(book.tags), book.pages === '' ? null : book.pages, book.startedOn || null, book.finishedOn || null]
 }
 
@@ -125,13 +122,17 @@ function prepareInsert(db, action, books) {
   return { records, lastId }
 }
 
-export function validateReplacement(db, request) {
+export function validateBatchEdit(db, request) {
   validateRequest(request)
-  check(request.action === 'replace')
+  check(request.action === 'edit' && request.mappings === undefined)
   if (!db.prepare('SELECT 1 FROM library WHERE revision=?').get(request.revision)) {
     throw Object.assign(new Error('Library changed'), { status: 409 })
   }
-  prepareInsert(db, 'replace', request.books)
+  const exists = db.prepare('SELECT 1 FROM books WHERE id=?')
+  for (const book of request.books) {
+    values(book)
+    check(exists.get(book.id))
+  }
 }
 
 export function change(db, request) {
