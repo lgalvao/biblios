@@ -1,3 +1,6 @@
+import { readFile } from 'node:fs/promises'
+import { Buffer } from 'node:buffer'
+import { pdfPages } from './pdf-text.mjs'
 import { expect, test } from '@playwright/test'
 
 const base = {
@@ -275,4 +278,63 @@ test('Vue opens a draft created in React in the same tab', async ({ page }) => {
   await expect(vueEditor.getByText('Draft recovered from this tab.')).toBeVisible()
   await expect(vueEditor.getByLabel('Title', { exact: true })).toHaveValue('Draft from React')
   await expect(vueEditor.getByLabel('Author', { exact: true })).toHaveValue('Example Author')
+})
+
+test('Vue exports filtered works and statistics, and reviews a selective CSV update', async ({ page, request, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  const title = 'Vue Export Zéfiro'
+  await seedWorks(request, [
+    { ...base, title, year: '1900', pages: 120, category: 'Stories' },
+    { ...base, title: 'Vue Export Outside', year: '1950', category: 'Novel' },
+  ])
+  const before = await (await request.get('/api/books')).json()
+  const book = before.books.find(work => work.title === title)
+  await page.goto('/vue.html')
+  await page.getByRole('searchbox', { name: 'Search collection' }).fill('Vue Export Zefiro')
+  const button = name => page.getByRole('button', { name, exact: true })
+  async function download(menu, action) {
+    await page.getByText(menu, { exact: true }).click()
+    const [file] = await Promise.all([page.waitForEvent('download'), button(action).click()])
+    return readFile(await file.path())
+  }
+  const csv = (await download('Export', 'CSV')).toString()
+  expect(csv).toContain('Title,Author,Year,Country,OriginalLanguage,Pages,Category')
+  expect(csv).toContain('Vue Export Zéfiro,Example Author,1900,Brazil,Portuguese,120,Stories')
+  expect(csv).not.toContain('Vue Export Outside')
+  const markdown = (await download('Export', 'Download Markdown list')).toString()
+  expect(markdown).toContain('Vue Export Zéfiro by Example Author (Brazil, 1900), 120 p., Portuguese, Stories')
+  await page.getByText('Export', { exact: true }).click()
+  await button('Copy Markdown list').click()
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(markdown)
+  expect((await download('Export', 'Statistics as Markdown')).toString()).toContain('Total Works**: 1')
+  const pdf = (await pdfPages(await download('Export', 'Statistics as PDF'))).join(' ')
+  expect(pdf).toContain('1 Total works')
+  expect(pdf).toContain('Search: Vue Export Zefiro')
+  expect((await download('Settings', 'Export full catalog CSV')).toString()).toContain('Vue Export Outside')
+
+  const file = page.getByLabel('Choose CSV updates')
+  async function upload(text) {
+    await file.setInputFiles({ name: 'updates.csv', mimeType: 'text/csv', buffer: Buffer.from(text) })
+  }
+  await upload('ID,Pages\n9999999,160')
+  const review = page.getByRole('dialog', { name: 'Review CSV updates' })
+  await expect(review.getByRole('alert')).toContainText('Unknown ID')
+  await expect(review.getByRole('button', { name: 'Apply updates' })).toBeDisabled()
+  await review.getByRole('button', { name: 'Cancel' }).click()
+
+  await upload('ID,Pages,Category,Author\n' + book.id + ',160,[CLEAR],')
+  await expect(review.getByText('Current: 120')).toBeVisible()
+  await expect(review.getByText('Proposed: 160')).toBeVisible()
+  await expect(review.getByText('Clear field')).toBeVisible()
+  await review.getByRole('button', { name: 'Apply updates' }).click()
+  await expect(review).toBeHidden()
+  await page.reload()
+  await expect(button(title)).toBeVisible()
+  const after = await (await request.get('/api/books')).json()
+  expect(after.books.find(work => work.id === book.id)).toMatchObject({
+    title, pages: 160, category: '', author: 'Example Author',
+  })
+  expect(after.books.find(work => work.title === 'Vue Export Outside')).toEqual(
+    before.books.find(work => work.title === 'Vue Export Outside'),
+  )
 })

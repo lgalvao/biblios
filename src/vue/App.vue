@@ -1,13 +1,72 @@
 <script setup>
 import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { clearDraft, readDraft } from '../utils/workDraft.js'
+import { exportCatalog, previewUpdates } from '../utils/catalogCsv.js'
+import { downloadCsv } from '../utils/downloadText.js'
+import CsvReview from './CsvReview.vue'
 import WorkEditor from './WorkEditor.vue'
 import CollectionView from './CollectionView.vue'
 import { useLibraryStore } from './libraryStore.js'
 
 const library = useLibraryStore()
-const theme = localStorage.getItem('books_library_theme') || 'dark'
-document.documentElement.dataset.bsTheme = theme
+const theme = ref(localStorage.getItem('books_library_theme') || 'dark')
+document.documentElement.dataset.bsTheme = theme.value
+
+const settings = ref(null)
+const settingsSummary = ref(null)
+const csvFile = ref(null)
+const preview = ref(null)
+const csvError = ref(false)
+const notification = ref('')
+
+function closeSettings() {
+  settings.value.open = false
+  settingsSummary.value.focus()
+}
+
+function toggleTheme() {
+  theme.value = theme.value === 'dark' ? 'light' : 'dark'
+  localStorage.setItem('books_library_theme', theme.value)
+  document.documentElement.dataset.bsTheme = theme.value
+}
+
+function exportFullCatalog() {
+  closeSettings()
+  downloadCsv(exportCatalog(library.books), 'biblios_catalog.csv')
+}
+
+function chooseCsv() {
+  closeSettings()
+  csvFile.value.click()
+}
+
+async function reviewCsv(event) {
+  const file = event.target.files[0]
+  event.target.value = ''
+  if (!file) return
+  csvError.value = false
+  const pending = { name: file.name, updates: [], errors: [], loading: true }
+  preview.value = pending
+  const current = preview.value
+  try {
+    const result = previewUpdates(await file.text(), library.books)
+    if (preview.value === current) preview.value = { name: file.name, ...result }
+  } catch {
+    if (preview.value === current) preview.value = { ...pending, loading: false, errors: ['Could not read this CSV.'] }
+  }
+}
+
+function closePreview() {
+  preview.value = null
+  settingsSummary.value?.focus()
+}
+
+async function applyCsv(works) {
+  if (await library.save('csvEdit', works)) {
+    notification.value = 'Updated ' + works.length + ' works.'
+    closePreview()
+  } else csvError.value = true
+}
 
 const editorOpen = ref(false)
 const editing = ref(null)
@@ -59,6 +118,17 @@ onBeforeUnmount(() => controller?.abort())
     </div>
     <template v-else>
       <h2>Collection</h2>
+      <details ref="settings" class="catalog-tools float-end" @keydown.esc.prevent="closeSettings">
+        <summary ref="settingsSummary">Settings</summary>
+        <div class="tools-panel shadow">
+          <button type="button" @click="exportFullCatalog">Export full catalog CSV</button>
+          <button type="button" @click="chooseCsv">Update works from CSV</button>
+          <p class="small px-2">Keep ID and the fields to update. Use [CLEAR] to clear optional fields.</p>
+          <button type="button" @click="toggleTheme">Use {{ theme === 'dark' ? 'light' : 'dark' }} theme</button>
+        </div>
+      </details>
+      <input ref="csvFile" type="file" hidden accept=".csv" aria-label="Choose CSV updates" @change="reviewCsv">
+      <p v-if="notification" role="status">{{ notification }}</p>
       <button type="button" class="btn canon-add mb-2" @click="openEditor()">Add work</button>
       <dl class="d-flex flex-wrap gap-4" aria-label="Full collection">
         <div v-for="(value, label) in library.summary" :key="label">
@@ -68,6 +138,8 @@ onBeforeUnmount(() => controller?.abort())
       </dl>
       <CollectionView @edit="openEditor" />
     </template>
+    <CsvReview v-if="preview" :preview="preview" :busy="library.syncStatus === 'saving'"
+               :save-error="csvError" @close="closePreview" @apply="applyCsv" />
     <WorkEditor v-if="editorOpen" :book="editing" :draft="draft" @close="closeEditor" />
   </main>
 </template>

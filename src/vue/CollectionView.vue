@@ -3,6 +3,7 @@ import { computed, nextTick, reactive, ref, watch } from 'vue'
 import { centuryLabel, collectionOptions, indexCollection, searchCollection } from '../utils/collectionSearch.js'
 import { filterCollection } from '../utils/collectionFilters.js'
 import { sortBooks } from '../utils/dataUtils.js'
+import CollectionExports from './CollectionExports.vue'
 import WorkDetails from './WorkDetails.vue'
 import { useLibraryStore } from './libraryStore.js'
 
@@ -38,6 +39,16 @@ const options = computed(() => collectionOptions(library.books))
 const categories = computed(() => [...new Set(library.books.map(book => book.category).filter(Boolean))].sort())
 const index = computed(() => indexCollection(library.books, extended.value))
 const results = computed(() => sortBooks(filterCollection(searchCollection(index.value, query.value), filters), sort.column, sort.direction))
+const exportDetails = computed(() => [
+  query.value.trim() && 'Search: ' + query.value.trim(),
+  ...Object.entries({
+    Category: filters.selectedCategory, Author: filters.selectedAuthor, Country: filters.selectedCountry,
+    Language: filters.selectedLanguage, Reading: filters.filterRead, Continent: filters.filterContinent,
+    Region: filters.filterRegion, Tag: filters.filterTag,
+  }).filter(([, value]) => value && value !== 'all').map(([label, value]) => label + ': ' + value),
+  filters.filterCentury !== 'all' && 'Century: ' + centuryLabel(Number(filters.filterCentury)),
+  filters.filterPagesDir !== 'all' && 'Pages: ' + [filters.filterPagesDir, filters.filterPagesVal, filters.filterPagesValMax].filter(Boolean).join(' '),
+].filter(Boolean))
 watch([query, extended, filters, sort], () => { visibleCount.value = 50 })
 
 const explorationFilters = {
@@ -200,6 +211,7 @@ async function toggleRead(event, book) {
     </div>
     <button v-if="history.length" ref="backButton" type="button" class="btn btn-outline-secondary"
             @click="returnToResults">Back to previous results</button>
+    <CollectionExports :books="results" scope="Current results" :scope-details="exportDetails" />
     <p role="status">{{ results.length }} {{ results.length === 1 ? 'work' : 'works' }}</p>
     <p v-if="!results.length">{{ library.books.length ? 'No matching works' : 'Collection is empty' }}</p>
     <div v-else ref="tableScroll" class="table-responsive" data-testid="collection-table-scroll">
