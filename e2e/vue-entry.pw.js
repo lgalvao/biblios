@@ -382,3 +382,31 @@ test('Vue keeps Collection controls and menus within the viewport in both themes
     }
   }
 })
+
+test('Vue navigates between Collection, Overview and Atlas and opens their selections', async ({ page, request }) => {
+  const title = 'Vue Tab Navigation'
+  await seedWorks(request, [{ ...base, title, author: 'Vue Tab Author', year: '1900', category: 'Stories' }])
+  await page.goto('/vue.html')
+  const nav = page.getByRole('navigation', { name: 'Main' })
+  const tab = name => nav.getByRole('button', { name, exact: true })
+  await expect(tab('Collection')).toHaveAttribute('aria-current', 'page')
+  await page.getByRole('searchbox', { name: 'Search collection' }).fill('existing query')
+  await tab('Overview').click()
+  const overview = page.getByRole('region', { name: 'Overview' })
+  await expect(overview.getByRole('heading', { name: 'Overview' })).toBeVisible()
+  await overview.getByRole('searchbox', { name: 'Search indicators' }).fill('Vue Tab Author')
+  await expect(overview.getByRole('row').nth(1)).toContainText('1')
+  await tab('Atlas').click()
+  const atlas = page.getByRole('region', { name: 'Atlas' })
+  await expect(atlas.getByLabel('World map')).toBeVisible()
+  await atlas.getByRole('combobox', { name: 'Atlas country' }).selectOption('Brazil')
+  await atlas.getByRole('searchbox', { name: 'Filter works in country' }).fill(title)
+  await atlas.getByRole('button', { name: 'View in Collection (1)' }).click()
+  await expect(tab('Collection')).toHaveAttribute('aria-current', 'page')
+  await expect(page.getByRole('button', { name: title, exact: true })).toBeVisible()
+  await expect(page.getByRole('table', { name: 'Works in collection' }).getByRole('row')).toHaveCount(2)
+  await tab('Overview').click()
+  await expect(overview.getByRole('searchbox', { name: 'Search indicators' })).toHaveValue('Vue Tab Author')
+  await overview.getByRole('button', { name: 'Vue Tab Author', exact: true }).click()
+  await expect(page.getByRole('table', { name: 'Works in collection' }).getByRole('row')).toHaveCount(2)
+})

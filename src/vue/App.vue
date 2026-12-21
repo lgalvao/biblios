@@ -1,5 +1,5 @@
 <script setup>
-import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { clearDraft, readDraft } from '../utils/workDraft.js'
 import { exportCatalog, previewUpdates } from '../utils/catalogCsv.js'
 import { downloadCsv } from '../utils/downloadText.js'
@@ -7,6 +7,23 @@ import CsvReview from './CsvReview.vue'
 import WorkEditor from './WorkEditor.vue'
 import CollectionView from './CollectionView.vue'
 import { useLibraryStore } from './libraryStore.js'
+
+const OverviewView = defineAsyncComponent(() => import('./OverviewView.vue'))
+const AtlasView = defineAsyncComponent(() => import('./AtlasView.vue'))
+const tabs = ['Collection', 'Overview', 'Atlas']
+const activeTab = ref('Collection')
+const visited = ref(new Set(['Collection']))
+const selection = ref(null)
+
+function activate(tab) {
+  visited.value.add(tab)
+  activeTab.value = tab
+}
+
+function openSelection(scope) {
+  selection.value = scope
+  activate('Collection')
+}
 
 const library = useLibraryStore()
 const theme = ref(localStorage.getItem('books_library_theme') || 'dark')
@@ -137,13 +154,21 @@ onBeforeUnmount(() => controller?.abort())
           </details>
         </div>
       </header>
-      <div class="canon-nav">
-        <h2 class="vue-collection-heading">Collection</h2>
-      </div>
+      <nav class="canon-nav" aria-label="Main">
+        <div class="canon-tabs">
+          <button v-for="tab in tabs" :key="tab" type="button" :aria-current="activeTab === tab ? 'page' : undefined"
+                  @click="activate(tab)">{{ tab }}</button>
+        </div>
+      </nav>
       <input ref="csvFile" type="file" hidden accept=".csv" aria-label="Choose CSV updates" @change="reviewCsv">
       <p v-if="notification" role="status">{{ notification }}</p>
       <main>
-        <CollectionView @edit="openEditor" />
+        <section v-show="activeTab === 'Collection'" aria-labelledby="vue-collection-heading">
+          <h2 id="vue-collection-heading" class="visually-hidden">Collection</h2>
+          <CollectionView :selection="selection" @edit="openEditor" />
+        </section>
+        <OverviewView v-if="visited.has('Overview')" v-show="activeTab === 'Overview'" @select="openSelection" />
+        <AtlasView v-if="visited.has('Atlas')" v-show="activeTab === 'Atlas'" @select="openSelection" />
       </main>
     </template>
     <CsvReview v-if="preview" :preview="preview" :busy="library.syncStatus === 'saving'"

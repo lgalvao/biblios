@@ -291,3 +291,34 @@ it('suggests author geography and rolls back only untouched metadata suggestions
   expect(editor.getByLabelText('Pages')).toHaveValue(150)
   expect(editor.getByLabelText('Title', { exact: true })).toHaveValue('Typed title')
 })
+
+it('opens related works from Overview and Atlas through the Vue navigation', async () => {
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+    ok: true,
+    json: async () => ({
+      books: [
+        { id: 1, title: 'Brazil story', author: 'Author One', country: 'Brazil', continent: 'South America', region: 'South America' },
+        { id: 2, title: 'French story', author: 'Author Two', country: 'France', continent: 'Europe', region: 'Western Europe' },
+      ],
+      revision: 'initial', mappings: { geoscheme: {}, aliases: {} },
+    }),
+  }))
+  render(App, { global: { plugins: [createPinia()] } })
+  const nav = within(await screen.findByRole('navigation', { name: 'Main' }))
+  await fireEvent.click(nav.getByRole('button', { name: 'Overview' }))
+  await fireEvent.update(await screen.findByRole('combobox', { name: 'Explore by' }), 'country')
+  await fireEvent.update(screen.getByRole('searchbox', { name: 'Search indicators' }), 'Brazil')
+  await fireEvent.click(screen.getByRole('button', { name: 'Brazil', exact: true }))
+  expect(screen.getByRole('button', { name: 'Brazil story', exact: true })).toBeVisible()
+  await fireEvent.click(screen.getByRole('button', { name: 'Clear selection' }))
+  expect(screen.getByRole('button', { name: 'French story', exact: true })).toBeVisible()
+
+  await fireEvent.click(nav.getByRole('button', { name: 'Atlas' }))
+  await fireEvent.update(await screen.findByRole('combobox', { name: 'Atlas continent' }), 'Europe')
+  await fireEvent.update(screen.getByRole('combobox', { name: 'Atlas region' }), 'Western Europe')
+  await fireEvent.update(screen.getByRole('combobox', { name: 'Atlas country' }), 'France')
+  await fireEvent.update(screen.getByRole('searchbox', { name: 'Filter works in country' }), 'French')
+  await fireEvent.click(screen.getByRole('button', { name: 'View in Collection (1)' }))
+  expect(screen.getByRole('button', { name: 'French story', exact: true })).toBeVisible()
+  expect(screen.queryByRole('button', { name: 'Brazil story', exact: true })).toBeNull()
+})

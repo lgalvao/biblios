@@ -7,6 +7,8 @@ import CollectionExports from './CollectionExports.vue'
 import WorkDetails from './WorkDetails.vue'
 import { useLibraryStore } from './libraryStore.js'
 
+const props = defineProps({ selection: { type: Object, default: null } })
+const importedScope = ref(null)
 const emit = defineEmits(['edit'])
 const library = useLibraryStore()
 const query = ref('')
@@ -39,7 +41,7 @@ const columns = [
 const options = computed(() => collectionOptions(library.books))
 const categories = computed(() => [...new Set(library.books.map(book => book.category).filter(Boolean))].sort())
 const index = computed(() => indexCollection(library.books, extended.value))
-const results = computed(() => sortBooks(filterCollection(searchCollection(index.value, query.value), filters), sort.column, sort.direction))
+const results = computed(() => sortBooks(filterCollection(searchCollection(index.value, query.value), { ...filters, ...importedScope.value }), sort.column, sort.direction))
 const exportDetails = computed(() => [
   query.value.trim() && 'Search: ' + query.value.trim(),
   ...Object.entries({
@@ -52,6 +54,16 @@ const exportDetails = computed(() => [
 ].filter(Boolean))
 watch([query, extended, filters, sort], () => { visibleCount.value = 50 })
 
+watch(() => props.selection, selection => {
+  query.value = ''
+  expandedId.value = null
+  history.value = []
+  Object.assign(filters, defaultFilters)
+  importedScope.value = { group: selection.group, atlasQuery: selection.query }
+  filters.filterContinent = selection.continent || 'all'
+  filters.filterRegion = selection.region || 'all'
+  visibleCount.value = 50
+})
 const explorationFilters = {
   author: 'selectedAuthor', country: 'selectedCountry', language: 'selectedLanguage', century: 'filterCentury',
 }
@@ -69,11 +81,12 @@ function scrollToPosition({ card, table, page }) {
 
 async function explore(field, value) {
   history.value.push({
-    query: query.value, extended: extended.value, filters: { ...filters }, sort: { ...sort },
+    scope: importedScope.value, query: query.value, extended: extended.value, filters: { ...filters }, sort: { ...sort },
     expandedId: expandedId.value, descriptionExpanded: descriptionExpanded.value,
     visibleCount: visibleCount.value, filtersOpen: advanced.value.open, field,
     position: { card: collection.value.scrollTop, table: tableScroll.value.scrollTop, page: window.scrollY },
   })
+  importedScope.value = null
   query.value = ''
   extended.value = false
   Object.assign(filters, defaultFilters, { [explorationFilters[field]]: value })
@@ -85,6 +98,7 @@ async function explore(field, value) {
 
 async function returnToResults() {
   const view = history.value.pop()
+  importedScope.value = view.scope
   query.value = view.query
   extended.value = view.extended
   Object.assign(filters, view.filters)
@@ -141,6 +155,10 @@ async function toggleRead(event, book) {
 <template>
   <section ref="collection" class="card shadow-sm border-0 vue-collection" data-testid="collection-scroll" aria-label="Collection results">
     <div class="library-controls vue-library-controls">
+    <div v-if="importedScope" class="mb-2">
+      <span>{{ importedScope.group?.label || 'Atlas selection' }}</span>
+      <button type="button" class="btn btn-sm btn-outline-secondary ms-2" @click="importedScope = null; Object.assign(filters, defaultFilters)">Clear selection</button>
+    </div>
     <div class="library-toolbar">
       <div class="library-search">
         <label for="vue-search" class="visually-hidden">Search collection</label>
