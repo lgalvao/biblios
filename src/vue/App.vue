@@ -109,37 +109,45 @@ onBeforeUnmount(() => controller?.abort())
 </script>
 
 <template>
-  <main class="container py-3">
-    <h1>Biblios</h1>
+  <div class="app-container container-fluid px-md-4 py-2 py-md-3 vue-biblios">
     <p v-if="library.syncStatus === 'loading'" role="status">Loading collection…</p>
     <div v-else-if="['error', 'conflict'].includes(library.syncStatus)" role="alert" class="alert alert-danger">
       {{ library.syncStatus === 'conflict' ? 'The collection changed in another tab.' : 'Could not load the collection.' }}
       <button type="button" class="btn btn-outline-danger ms-2" @click="load">Retry</button>
     </div>
     <template v-else>
-      <h2>Collection</h2>
-      <details ref="settings" class="catalog-tools float-end" @keydown.esc.prevent="closeSettings">
-        <summary ref="settingsSummary">Settings</summary>
-        <div class="tools-panel shadow">
-          <button type="button" @click="exportFullCatalog">Export full catalog CSV</button>
-          <button type="button" @click="chooseCsv">Update works from CSV</button>
-          <p class="small px-2">Keep ID and the fields to update. Use [CLEAR] to clear optional fields.</p>
-          <button type="button" @click="toggleTheme">Use {{ theme === 'dark' ? 'light' : 'dark' }} theme</button>
+      <header class="canon-header">
+        <div class="canon-brand"><div><h1>Biblios</h1><p>World Literary Canon</p></div></div>
+        <dl class="canon-metrics" aria-label="Full collection">
+          <div v-for="(value, label) in library.summary" :key="label">
+            <dt>{{ label }}</dt>
+            <dd>{{ value.toLocaleString('en-US') }}</dd>
+          </div>
+        </dl>
+        <div class="d-flex align-items-center gap-2">
+          <button type="button" class="btn canon-add text-nowrap" @click="openEditor()">Add work</button>
+          <details ref="settings" class="catalog-tools" @keydown.esc.prevent="closeSettings">
+            <summary ref="settingsSummary">Settings</summary>
+            <div class="tools-panel shadow">
+              <button type="button" @click="exportFullCatalog">Export full catalog CSV</button>
+              <button type="button" @click="chooseCsv">Update works from CSV</button>
+              <p class="small px-2">Keep ID and the fields to update. Use [CLEAR] to clear optional fields.</p>
+              <button type="button" @click="toggleTheme">Use {{ theme === 'dark' ? 'light' : 'dark' }} theme</button>
+            </div>
+          </details>
         </div>
-      </details>
+      </header>
+      <div class="canon-nav">
+        <h2 class="vue-collection-heading">Collection</h2>
+      </div>
       <input ref="csvFile" type="file" hidden accept=".csv" aria-label="Choose CSV updates" @change="reviewCsv">
       <p v-if="notification" role="status">{{ notification }}</p>
-      <button type="button" class="btn canon-add mb-2" @click="openEditor()">Add work</button>
-      <dl class="d-flex flex-wrap gap-4" aria-label="Full collection">
-        <div v-for="(value, label) in library.summary" :key="label">
-          <dt>{{ label }}</dt>
-          <dd>{{ value.toLocaleString('en-US') }}</dd>
-        </div>
-      </dl>
-      <CollectionView @edit="openEditor" />
+      <main>
+        <CollectionView @edit="openEditor" />
+      </main>
     </template>
     <CsvReview v-if="preview" :preview="preview" :busy="library.syncStatus === 'saving'"
                :save-error="csvError" @close="closePreview" @apply="applyCsv" />
     <WorkEditor v-if="editorOpen" :book="editing" :draft="draft" @close="closeEditor" />
-  </main>
+  </div>
 </template>

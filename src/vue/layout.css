@@ -1,0 +1,94 @@
+.vue-biblios .vue-collection-heading {
+  margin: .75rem 0;
+  color: var(--canon-accent);
+  font-size: 1rem;
+}
+
+.vue-library-controls {
+  padding: .85rem 1rem;
+  border-bottom: 1px solid var(--canon-rule);
+}
+
+.vue-filter-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(9rem, 100%), 1fr));
+  gap: .55rem;
+}
+
+.vue-filter-grid label {
+  min-width: 0;
+  font-size: .8rem;
+}
+
+.vue-filter-grid select {
+  margin-top: .2rem;
+  text-overflow: ellipsis;
+}
+
+.vue-collection .table-responsive {
+  overflow-x: auto;
+}
+
+.vue-collection .collection-table {
+  min-width: 43rem;
+}
+
+.vue-collection .collection-table td {
+  vertical-align: middle;
+}
+
+.vue-collection .vue-column-title {
+  min-width: 12rem;
+}
+
+.vue-row-actions {
+  white-space: nowrap;
+}
+
+.vue-row-action {
+  border: 0;
+  border-radius: .3rem;
+  background: transparent;
+  color: var(--bs-secondary-color);
+  padding: .35rem .45rem;
+  font-size: .8rem;
+}
+
+.vue-row-action:hover {
+  background: var(--bs-tertiary-bg);
+}
+
+.vue-biblios :is(button, input, select, summary):focus-visible {
+  outline: 2px solid var(--canon-accent);
+  outline-offset: 2px;
+}
+
+@media (max-width: 767px) {
+  .vue-library-controls { padding: .65rem; }
+  .vue-library-controls .library-search { flex-wrap: wrap; }
+  .vue-library-controls .library-tools { justify-content: space-between; margin-left: 0; }
+  .vue-collection-export .tools-panel { right: auto; left: 0; width: min(19rem, calc(100vw - 2.8rem)); }
+  .vue-row-action { min-height: 44px; }
+}
+
+.vue-mobile-byline, .vue-mobile-sort, .vue-filter-toggle {
+  display: none;
+}
+
+@media (max-width: 575px) {
+  .vue-collection .collection-table { min-width: 0; }
+  .vue-collection .vue-column-title { min-width: 0; }
+  .vue-collection :is(.vue-column-author, .vue-column-year, .vue-column-country, .vue-column-originalLanguage, .vue-column-pages) {
+    display: none;
+  }
+  .vue-filter-toggle { display: inline-block; margin: .3rem 0; min-height: 36px; }
+  .vue-primary-filters:not(.is-open) { display: none; }
+  .vue-mobile-sort { display: flex; margin-top: .5rem; }
+  .vue-mobile-byline {
+    display: block;
+    color: var(--bs-secondary-color);
+    overflow-wrap: anywhere;
+  }
+  .vue-row-actions { white-space: normal; }
+  .vue-row-action { display: block; width: 100%; }
+}

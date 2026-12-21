@@ -338,3 +338,47 @@ test('Vue exports filtered works and statistics, and reviews a selective CSV upd
     before.books.find(work => work.title === 'Vue Export Outside'),
   )
 })
+
+test('Vue keeps Collection controls and menus within the viewport in both themes', async ({ page, request }, testInfo) => {
+  await seedWorks(request, [{
+    ...base, title: 'Layout Example with a Longer Title', year: '1900', category: 'Stories',
+    author: 'An Author with a Particularly Long Name for the Filter',
+  }])
+  for (const theme of ['light', 'dark']) {
+    for (const [width, height] of [[1366, 768], [820, 680], [375, 812]]) {
+      await page.setViewportSize({ width, height })
+      await page.goto('/vue.html')
+      await page.evaluate(theme => localStorage.setItem('books_library_theme', theme), theme)
+      await page.reload()
+      const add = page.getByRole('button', { name: 'Add work', exact: true })
+      await expect(add).toBeVisible()
+      await expect(page.getByRole('searchbox', { name: 'Search collection' })).toBeVisible()
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
+      for (const name of ['Settings', 'Export']) {
+        const summary = page.getByText(name, { exact: true })
+        await summary.click()
+        const action = page.getByRole('button', { name: name === 'Settings' ? 'Export full catalog CSV' : 'Download Markdown list' })
+        await expect(action).toBeVisible()
+        const rect = await action.boundingBox()
+        expect(rect.x).toBeGreaterThanOrEqual(0)
+        expect(rect.x + rect.width).toBeLessThanOrEqual(width)
+        await page.keyboard.press('Escape')
+        await expect(summary).toBeFocused()
+      }
+      if (width === 375) {
+        const filters = page.getByRole('button', { name: 'Filters', exact: true })
+        await expect(page.getByRole('combobox', { name: 'Category' })).toBeHidden()
+        await filters.click()
+        await expect(page.getByRole('combobox', { name: 'Category' })).toBeVisible()
+        await filters.click()
+        await page.getByRole('combobox', { name: 'Sort by' }).selectOption('year')
+        await page.getByRole('button', { name: 'Ascending', exact: true }).click()
+        await expect(page.getByRole('button', { name: 'Descending', exact: true })).toBeVisible()
+        await expect(page.getByRole('columnheader', { name: 'Year' })).toBeHidden()
+      }
+      if (width === 375 || width === 1366) {
+        await page.screenshot({ path: testInfo.outputPath(theme + '-' + width + '.png') })
+      }
+    }
+  }
+})

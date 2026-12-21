@@ -11,6 +11,7 @@ const emit = defineEmits(['edit'])
 const library = useLibraryStore()
 const query = ref('')
 const extended = ref(false)
+const basicFiltersOpen = ref(false)
 const visibleCount = ref(50)
 const expandedId = ref(null)
 const descriptionExpanded = ref(false)
@@ -138,13 +139,26 @@ async function toggleRead(event, book) {
 </script>
 
 <template>
-  <section ref="collection" data-testid="collection-scroll" aria-label="Collection results">
-    <label for="vue-search">Search collection</label>
-    <input id="vue-search" ref="searchInput" v-model="query" class="form-control mb-2" type="search">
-    <label><input v-model="extended" type="checkbox"> Search all fields</label>
-    <div class="d-flex gap-2 flex-wrap my-2">
+  <section ref="collection" class="card shadow-sm border-0 vue-collection" data-testid="collection-scroll" aria-label="Collection results">
+    <div class="library-controls vue-library-controls">
+    <div class="library-toolbar">
+      <div class="library-search">
+        <label for="vue-search" class="visually-hidden">Search collection</label>
+        <input id="vue-search" ref="searchInput" v-model="query" class="form-control" type="search" placeholder="Search collection">
+        <label class="text-nowrap"><input v-model="extended" type="checkbox"> Search all fields</label>
+      </div>
+      <div class="library-tools">
+        <CollectionExports :books="results" scope="Current results" :scope-details="exportDetails" />
+        <span class="small text-body-secondary text-nowrap" role="status">{{ results.length }} {{ results.length === 1 ? 'work' : 'works' }}</span>
+      </div>
+    </div>
+    <button type="button" class="btn btn-sm btn-outline-secondary vue-filter-toggle"
+            aria-controls="vue-primary-filters" :aria-expanded="basicFiltersOpen" @click="basicFiltersOpen = !basicFiltersOpen">
+      Filters
+    </button>
+    <div id="vue-primary-filters" class="vue-filter-grid vue-primary-filters my-2" :class="{ 'is-open': basicFiltersOpen }">
       <label>Category
-        <select v-model="filters.selectedCategory" class="form-select">
+        <select v-model="filters.selectedCategory" class="form-select form-select-sm">
           <option value="all">All categories</option>
           <option v-for="name in categories" :key="name">{{ name }}</option>
         </select>
@@ -154,13 +168,13 @@ async function toggleRead(event, book) {
         ['selectedCountry', 'Country', options.countries],
         ['selectedLanguage', 'Language', options.languages],
       ]" :key="field">{{ label }}
-        <select v-model="filters[field]" class="form-select">
+        <select v-model="filters[field]" class="form-select form-select-sm">
           <option value="">All</option>
           <option v-for="name in values" :key="name">{{ name }}</option>
         </select>
       </label>
       <label>Reading status
-        <select v-model="filters.filterRead" class="form-select">
+        <select v-model="filters.filterRead" class="form-select form-select-sm">
           <option value="all">All statuses</option>
           <option value="unread">Unread</option>
           <option value="progress">In progress</option>
@@ -170,9 +184,9 @@ async function toggleRead(event, book) {
     </div>
     <details ref="advanced" class="mb-2">
       <summary>More filters</summary>
-      <div class="d-flex gap-2 flex-wrap my-2">
+      <div class="vue-filter-grid my-2">
         <label>Century
-          <select v-model="filters.filterCentury" class="form-select">
+          <select v-model="filters.filterCentury" class="form-select form-select-sm">
             <option value="all">All centuries</option>
             <option v-for="century in options.centuries" :key="century" :value="century">{{ centuryLabel(century) }}</option>
           </select>
@@ -182,13 +196,13 @@ async function toggleRead(event, book) {
           ['filterRegion', 'Region', options.regions],
           ['filterTag', 'Tag', options.tags],
         ]" :key="field">{{ label }}
-          <select v-model="filters[field]" class="form-select">
+          <select v-model="filters[field]" class="form-select form-select-sm">
             <option value="all">All</option>
             <option v-for="value in values" :key="value">{{ value }}</option>
           </select>
         </label>
         <label>Page range
-          <select v-model="filters.filterPagesDir" class="form-select">
+          <select v-model="filters.filterPagesDir" class="form-select form-select-sm">
             <option value="all">Any length</option>
             <option value="under">Under</option>
             <option value="over">Over</option>
@@ -204,6 +218,16 @@ async function toggleRead(event, book) {
         </label>
       </div>
     </details>
+    <div class="vue-mobile-sort gap-2 align-items-end">
+      <label>Sort by
+        <select v-model="sort.column" class="form-select form-select-sm">
+          <option v-for="[field, label] in columns" :key="field" :value="field">{{ label }}</option>
+        </select>
+      </label>
+      <button type="button" class="btn btn-sm btn-outline-secondary" @click="changeSort(sort.column)">
+        {{ sort.direction === 'asc' ? 'Ascending' : 'Descending' }}
+      </button>
+    </div>
     <div v-if="undo" class="alert alert-warning">
       Deleted “{{ undo.title }}”.
       <button ref="undoButton" type="button" class="btn btn-outline-secondary ms-2"
@@ -211,15 +235,14 @@ async function toggleRead(event, book) {
     </div>
     <button v-if="history.length" ref="backButton" type="button" class="btn btn-outline-secondary"
             @click="returnToResults">Back to previous results</button>
-    <CollectionExports :books="results" scope="Current results" :scope-details="exportDetails" />
-    <p role="status">{{ results.length }} {{ results.length === 1 ? 'work' : 'works' }}</p>
-    <p v-if="!results.length">{{ library.books.length ? 'No matching works' : 'Collection is empty' }}</p>
+    </div>
+    <p v-if="!results.length" class="p-3 text-body-secondary">{{ library.books.length ? 'No matching works' : 'Collection is empty' }}</p>
     <div v-else ref="tableScroll" class="table-responsive" data-testid="collection-table-scroll">
-      <table class="table" aria-label="Works in collection">
+      <table class="table table-hover mb-0 collection-table" aria-label="Works in collection">
         <thead>
           <tr>
             <th scope="col">Read</th>
-            <th v-for="[field, title] in columns" :key="field" scope="col"
+            <th v-for="[field, title] in columns" :key="field" scope="col" :class="'vue-column-' + field"
                 :aria-sort="sort.column === field ? (sort.direction === 'asc' ? 'ascending' : 'descending') : undefined">
               <button type="button" class="column-sort" @click="changeSort(field)">{{ title }}</button>
             </th>
@@ -233,16 +256,19 @@ async function toggleRead(event, book) {
               <input type="checkbox" :checked="book.read" :disabled="library.syncStatus !== 'synced'"
                      :aria-label="'Mark ' + book.title + ' as read'" @change="toggleRead($event, book)">
             </td>
-            <td v-for="[field] in columns" :key="field">
-              <button v-if="field === 'title'" :ref="element => element ? titleButtons.set(book.id, element) : titleButtons.delete(book.id)"
-                      type="button" class="btn btn-link p-0" :aria-expanded="expandedId === book.id"
+            <td v-for="[field] in columns" :key="field" :class="'vue-column-' + field">
+              <template v-if="field === 'title'">
+              <button :ref="element => element ? titleButtons.set(book.id, element) : titleButtons.delete(book.id)"
+                      type="button" class="book-details-toggle" :aria-expanded="expandedId === book.id"
                       @click="toggleDetails(book.id)">{{ book.title }}</button>
+              <small class="vue-mobile-byline">{{ [book.author, book.year, book.country].filter(Boolean).join(' · ') }}</small>
+              </template>
               <template v-else>{{ book[field] }}</template>
             </td>
-            <td>
-              <button type="button" class="btn btn-sm btn-outline-secondary me-1"
+            <td class="vue-row-actions">
+              <button type="button" class="vue-row-action"
                       :aria-label="'Edit ' + book.title" @click="emit('edit', book)">Edit</button>
-              <button type="button" class="btn btn-sm btn-outline-danger" :disabled="library.syncStatus !== 'synced'"
+              <button type="button" class="vue-row-action text-danger" :disabled="library.syncStatus !== 'synced'"
                       :aria-label="(deletionId === book.id ? 'Confirm deletion of ' : 'Delete ') + book.title"
                       @click="deleteWork(book)" @keydown.esc="deletionId = null" @blur="deletionId = null">
                 {{ deletionId === book.id ? 'Confirm delete' : 'Delete' }}
@@ -256,7 +282,7 @@ async function toggleRead(event, book) {
         </tbody>
       </table>
     </div>
-    <button v-if="visibleCount < results.length" type="button" class="btn btn-outline-secondary" @click="visibleCount += 50">
+    <button v-if="visibleCount < results.length" type="button" class="btn btn-outline-secondary align-self-center m-3" @click="visibleCount += 50">
       Show more
     </button>
   </section>

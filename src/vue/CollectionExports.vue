@@ -57,7 +57,7 @@ async function run(format) {
 </script>
 
 <template>
-  <details v-if="books.length" ref="menu" class="catalog-tools my-2" @keydown.esc.prevent="close">
+  <details v-if="books.length" ref="menu" class="catalog-tools vue-collection-export" @keydown.esc.prevent="close">
     <summary ref="summary">Export</summary>
     <div class="tools-panel shadow">
       <button type="button" aria-describedby="vue-works-csv-fields" @click="run('csv')">CSV</button>
