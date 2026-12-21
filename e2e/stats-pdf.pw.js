@@ -3,6 +3,7 @@ import { expect, test } from '@playwright/test'
 import { pdfPages } from './pdf-text.mjs'
 
 test('exports a paginated statistics report with the selected scope and counts', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 1366, height: 768 })
   const author = 'João Guimarães Rosa'
   const countries = [
     'Brazil', 'Japan', 'France', 'Portugal', 'Germany', 'Mexico', 'Argentina', 'Chile', 'Peru',
@@ -46,4 +47,18 @@ test('exports a paginated statistics report with the selected scope and counts',
   expect(text).toContain('João Guimarães Rosa 46 92%')
   expect(text).toContain('Natsume Sōseki 2 4%')
   expect(text).toContain('Lev Tolstói 2 4%')
+
+  await test.step('opening an Overview selection resets the Collection scroll and restores focus on return', async () => {
+    const table = page.getByTestId('collection-table-scroll')
+    expect(await table.evaluate(element => { element.scrollTop = 250; return element.scrollTop })).toBeGreaterThan(0)
+    await page.getByRole('button', { name: 'Overview', exact: true }).click()
+    await page.getByRole('searchbox', { name: 'Search authors' }).fill(author)
+    const trigger = page.getByRole('button', { name: 'View author João Guimarães Rosa in Collection (46)' })
+    await trigger.click()
+    await expect(page.getByTestId('collection-scroll')).toBeVisible()
+    expect(await table.evaluate(element => element.scrollTop)).toBe(0)
+    await page.getByRole('button', { name: /Back to Overview/ }).click()
+    await expect(page.getByTestId('overview-scroll')).toBeVisible()
+    await expect(trigger).toBeFocused()
+  })
 })

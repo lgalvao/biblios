@@ -271,7 +271,7 @@ function App() {
           ) : (
             <div className="tab-panes">
               {(activeTab === 'dashboard' || origin?.tab === 'dashboard') && (
-                <div className="overview-pane" ref={overviewPane} hidden={activeTab !== 'dashboard'}>
+                <div className="overview-pane" data-testid="overview-scroll" ref={overviewPane} hidden={activeTab !== 'dashboard'}>
                   <Dashboard category={overviewCategory} onCategoryChange={setSelectedCategory}
                     books={books} onOpenGroup={group => openSelection({ group })} onShowToast={showToast} />
                 </div>

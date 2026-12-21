@@ -356,7 +356,7 @@ export default function BookTable({
   );
 
   return (
-    <div ref={collection} className="collection-card card shadow-sm border-0 rounded-3">
+    <div ref={collection} data-testid="collection-scroll" className="collection-card card shadow-sm border-0 rounded-3">
       
       {/* Controls */}
       <div className="card-header bg-white border-bottom p-3 library-controls">
@@ -646,7 +646,7 @@ export default function BookTable({
       </div>
 
       {/* Table */}
-      <div ref={scrollArea} className="table-responsive">
+      <div ref={scrollArea} data-testid="collection-table-scroll" className="table-responsive">
         <table className="collection-table table table-hover align-middle mb-0" style={{ fontSize: '0.85rem' }}>
           <thead className="table-light sticky-top" style={{ zIndex: 10 }}>
             <tr>

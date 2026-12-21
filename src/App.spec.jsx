@@ -154,9 +154,9 @@ it('opens the exact Overview selection, exports it and returns to the breakdown'
   fireEvent.click(await screen.findByRole('button', { name: 'Countries' }))
   const breakdown = screen.getByLabelText('Search countries')
   fireEvent.change(breakdown, { target: { value: 'UK' } })
-  const overview = breakdown.closest('.overview-pane')
-  const collection = search.closest('.collection-card')
-  const table = collection.querySelector('.table-responsive')
+  const overview = screen.getByTestId('overview-scroll')
+  const collection = screen.getByTestId('collection-scroll')
+  const table = screen.getByTestId('collection-table-scroll')
   overview.scrollTop = 207
   collection.scrollTop = 40
   table.scrollTop = 310
@@ -265,8 +265,8 @@ it('restores each exploration step with its details, filters, sort, scroll and f
     expect(screen.queryByRole('button', { name: 'The Trial' })).toBeNull()
   }
 
-  const card = search.closest('.collection-card')
-  const table = card.querySelector('.table-responsive')
+  const card = screen.getByTestId('collection-scroll')
+  const table = screen.getByTestId('collection-table-scroll')
   click('Diaries')
   const preview = button('Read full description')
   expect(preview).toHaveAttribute('aria-expanded', 'false')

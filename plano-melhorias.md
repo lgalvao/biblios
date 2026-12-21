@@ -18,7 +18,7 @@ O PDF de estatísticas agora detalha o recorte, resume o total na primeira pági
 
 A sessão de persistência do acervo foi extraída para JavaScript sem dependência de React. Os testes de IDs, revisões, conflitos e concorrência exercitam essa sessão diretamente. O React monta a sessão e apresenta seu estado. Os filtros da Collection também são testados diretamente em JavaScript.
 
-- [ ] Usar papéis e nomes acessíveis nos testes que conferem ações visíveis. Manter verificações de estrutura apenas quando ela faz parte do comportamento, como a restauração de rolagem.
+A suíte usa papéis e nomes acessíveis para os controles revisados e identificadores estáveis para os contêineres de rolagem.
 
 - [ ] **Componentes.** Separar lógica de edição e agregação da apresentação em BookTable, BookModal, Dashboard, MapView e MappingsEditor. Fazer uma extração por vez, com testes de regressão.
 
