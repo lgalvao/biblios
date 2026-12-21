@@ -74,3 +74,35 @@ it('shows the remaining works when requested and resets the limit with a new sea
   await fireEvent.update(screen.getByRole('searchbox'), 'Work')
   expect(screen.queryByText('Work 50')).toBeNull()
 })
+
+it('shows details and can restore the last deleted work even from an empty collection', async () => {
+  const book = {
+    id: 1, title: 'Example Details', author: 'Writer', year: '1900', pages: 120,
+    region: 'South America', category: 'Stories', tags: ['fiction'],
+    startedOn: '2025-01-01', finishedOn: '2025-01-03', read: true,
+    description: 'A long description about the collection. '.repeat(12) + 'Last words.',
+  }
+  const request = vi.fn().mockResolvedValueOnce({
+    ok: true,
+    json: async () => ({ books: [book], revision: 'initial', mappings: { geoscheme: {}, aliases: {} } }),
+  }).mockResolvedValueOnce({ ok: true, json: async () => ({ revision: 'deleted' }) })
+    .mockResolvedValueOnce({ ok: true, json: async () => ({ revision: 'restored' }) })
+  vi.stubGlobal('fetch', request)
+  render(App, { global: { plugins: [createPinia()] } })
+
+  await fireEvent.click(await screen.findByRole('button', { name: book.title, exact: true }))
+  expect(screen.getByRole('region', { name: 'Details for ' + book.title })).toHaveTextContent('120 pages')
+  expect(screen.queryByText(/Last words/)).not.toBeInTheDocument()
+  await fireEvent.click(screen.getByRole('button', { name: 'Read full description' }))
+  expect(screen.getByText(/Last words/)).toBeVisible()
+
+  await fireEvent.click(screen.getByRole('button', { name: 'Delete ' + book.title }))
+  await fireEvent.click(screen.getByRole('button', { name: 'Confirm deletion of ' + book.title }))
+  const undo = await screen.findByRole('button', { name: 'Undo' })
+  expect(screen.getByText('Collection is empty')).toBeVisible()
+  await waitFor(() => expect(undo).toHaveFocus())
+  await fireEvent.click(undo)
+  const restored = await screen.findByRole('button', { name: book.title, exact: true })
+  await waitFor(() => expect(restored).toHaveFocus())
+  expect(JSON.parse(request.mock.calls[2][1].body)).toMatchObject({ action: 'restore', books: [book], revision: 'deleted' })
+})

@@ -35,8 +35,7 @@ onBeforeUnmount(() => controller?.abort())
           <dd>{{ value.toLocaleString('en-US') }}</dd>
         </div>
       </dl>
-      <p v-if="!library.books.length">Collection is empty</p>
-      <CollectionView v-else />
+      <CollectionView />
     </template>
   </main>
 </template>

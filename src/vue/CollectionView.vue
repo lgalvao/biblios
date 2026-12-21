@@ -1,17 +1,25 @@
 <script setup>
-import { computed, reactive, ref, watch } from 'vue'
-import { collectionOptions, indexCollection, searchCollection } from '../utils/collectionSearch.js'
+import { computed, nextTick, reactive, ref, watch } from 'vue'
+import { centuryLabel, collectionOptions, indexCollection, searchCollection } from '../utils/collectionSearch.js'
 import { filterCollection } from '../utils/collectionFilters.js'
 import { sortBooks } from '../utils/dataUtils.js'
+import WorkDetails from './WorkDetails.vue'
 import { useLibraryStore } from './libraryStore.js'
 
 const library = useLibraryStore()
 const query = ref('')
 const extended = ref(false)
 const visibleCount = ref(50)
+const expandedId = ref(null)
+const deletionId = ref(null)
+const undo = ref(null)
+const undoButton = ref(null)
+const titleButtons = new Map()
 const sort = reactive({ column: 'title', direction: 'asc' })
 const filters = reactive({
   selectedCategory: 'all', selectedAuthor: '', selectedCountry: '', selectedLanguage: '', filterRead: 'all',
+  filterCentury: 'all', filterContinent: 'all', filterRegion: 'all', filterTag: 'all',
+  filterPagesDir: 'all', filterPagesVal: '', filterPagesValMax: '',
 })
 const columns = [
   ['title', 'Title'], ['author', 'Author'], ['year', 'Year'],
@@ -26,6 +34,29 @@ watch([query, extended, filters, sort], () => { visibleCount.value = 50 })
 function changeSort(column) {
   sort.direction = sort.column === column && sort.direction === 'asc' ? 'desc' : 'asc'
   sort.column = column
+}
+
+async function deleteWork(book) {
+  if (deletionId.value !== book.id) {
+    deletionId.value = book.id
+    return
+  }
+  deletionId.value = null
+  if (await library.save('delete', [{ id: book.id }])) {
+    if (expandedId.value === book.id) expandedId.value = null
+    undo.value = book
+    await nextTick()
+    undoButton.value?.focus()
+  }
+}
+
+async function undoDelete() {
+  const book = undo.value
+  if (await library.save('restore', [book])) {
+    undo.value = null
+    await nextTick()
+    titleButtons.get(book.id)?.focus()
+  }
 }
 
 async function toggleRead(event, book) {
@@ -68,8 +99,49 @@ async function toggleRead(event, book) {
         </select>
       </label>
     </div>
+    <details class="mb-2">
+      <summary>More filters</summary>
+      <div class="d-flex gap-2 flex-wrap my-2">
+        <label>Century
+          <select v-model="filters.filterCentury" class="form-select">
+            <option value="all">All centuries</option>
+            <option v-for="century in options.centuries" :key="century" :value="century">{{ centuryLabel(century) }}</option>
+          </select>
+        </label>
+        <label v-for="[field, label, values] in [
+          ['filterContinent', 'Continent', options.continents],
+          ['filterRegion', 'Region', options.regions],
+          ['filterTag', 'Tag', options.tags],
+        ]" :key="field">{{ label }}
+          <select v-model="filters[field]" class="form-select">
+            <option value="all">All</option>
+            <option v-for="value in values" :key="value">{{ value }}</option>
+          </select>
+        </label>
+        <label>Page range
+          <select v-model="filters.filterPagesDir" class="form-select">
+            <option value="all">Any length</option>
+            <option value="under">Under</option>
+            <option value="over">Over</option>
+            <option value="between">Between</option>
+          </select>
+        </label>
+        <label v-if="filters.filterPagesDir !== 'all'">
+          {{ filters.filterPagesDir === 'between' ? 'Minimum pages' : 'Page threshold' }}
+          <input v-model="filters.filterPagesVal" type="number" min="1" class="form-control">
+        </label>
+        <label v-if="filters.filterPagesDir === 'between'">Maximum pages
+          <input v-model="filters.filterPagesValMax" type="number" min="1" class="form-control">
+        </label>
+      </div>
+    </details>
+    <div v-if="undo" class="alert alert-warning">
+      Deleted “{{ undo.title }}”.
+      <button ref="undoButton" type="button" class="btn btn-outline-secondary ms-2"
+              :disabled="library.syncStatus !== 'synced'" @click="undoDelete">Undo</button>
+    </div>
     <p role="status">{{ results.length }} {{ results.length === 1 ? 'work' : 'works' }}</p>
-    <p v-if="!results.length">No matching works</p>
+    <p v-if="!results.length">{{ library.books.length ? 'No matching works' : 'Collection is empty' }}</p>
     <div v-else class="table-responsive" data-testid="collection-table-scroll">
       <table class="table" aria-label="Works in collection">
         <thead>
@@ -79,16 +151,34 @@ async function toggleRead(event, book) {
                 :aria-sort="sort.column === field ? (sort.direction === 'asc' ? 'ascending' : 'descending') : undefined">
               <button type="button" class="column-sort" @click="changeSort(field)">{{ title }}</button>
             </th>
+            <th scope="col">Actions</th>
           </tr>
         </thead>
         <tbody>
-          <tr v-for="book in results.slice(0, visibleCount)" :key="book.id">
+          <template v-for="book in results.slice(0, visibleCount)" :key="book.id">
+          <tr>
             <td>
               <input type="checkbox" :checked="book.read" :disabled="library.syncStatus !== 'synced'"
                      :aria-label="'Mark ' + book.title + ' as read'" @change="toggleRead($event, book)">
             </td>
-            <td v-for="[field] in columns" :key="field">{{ book[field] }}</td>
+            <td v-for="[field] in columns" :key="field">
+              <button v-if="field === 'title'" :ref="element => element ? titleButtons.set(book.id, element) : titleButtons.delete(book.id)"
+                      type="button" class="btn btn-link p-0" :aria-expanded="expandedId === book.id"
+                      @click="expandedId = expandedId === book.id ? null : book.id">{{ book.title }}</button>
+              <template v-else>{{ book[field] }}</template>
+            </td>
+            <td>
+              <button type="button" class="btn btn-sm btn-outline-danger" :disabled="library.syncStatus !== 'synced'"
+                      :aria-label="(deletionId === book.id ? 'Confirm deletion of ' : 'Delete ') + book.title"
+                      @click="deleteWork(book)" @keydown.esc="deletionId = null" @blur="deletionId = null">
+                {{ deletionId === book.id ? 'Confirm delete' : 'Delete' }}
+              </button>
+            </td>
           </tr>
+          <tr v-if="expandedId === book.id">
+            <td :colspan="columns.length + 2"><WorkDetails :book="book" /></td>
+          </tr>
+          </template>
         </tbody>
       </table>
     </div>

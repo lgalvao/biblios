@@ -21,7 +21,7 @@ test('Vue recovers from a catalog load failure and shows books from the shared A
   await page.getByRole('button', { name: 'Retry' }).click()
   await expect(page.getByRole('heading', { name: 'Collection' })).toBeVisible()
   await page.getByRole('searchbox', { name: 'Search collection' }).fill('Vue Entry Example')
-  await expect(page.getByRole('cell', { name: 'Vue Entry Example', exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Vue Entry Example', exact: true })).toBeVisible()
 })
 
 test('Vue combines filters, sorts results and persists reading status', async ({ page, request }) => {
@@ -50,4 +50,47 @@ test('Vue combines filters, sorts results and persists reading status', async ({
   await page.getByRole('combobox', { name: 'Reading status' }).selectOption('read')
   await expect(table.getByRole('row')).toHaveCount(2)
   await expect(read).toBeChecked()
+})
+
+test('Vue opens work details and restores the same work after deletion', async ({ page, request }) => {
+  const title = 'Vue Restore Example'
+  const description = 'A long description about the collection. '.repeat(12) + 'End of the description.'
+  await seedWorks(request, [{ ...base, title, description, pages: 120, year: '1900', category: 'Stories' }])
+  const before = await (await request.get('/api/books')).json()
+  const original = before.books.find(book => book.title === title)
+
+  await page.goto('/vue.html')
+  await page.getByRole('searchbox', { name: 'Search collection' }).fill(title)
+  await page.getByText('More filters', { exact: true }).click()
+  await page.getByRole('combobox', { name: 'Century' }).selectOption('19')
+  await page.getByRole('combobox', { name: 'Page range' }).selectOption('between')
+  await page.getByRole('spinbutton', { name: 'Minimum pages' }).fill('121')
+  await expect(page.getByText('No matching works')).toBeVisible()
+  await page.getByRole('spinbutton', { name: 'Minimum pages' }).fill('120')
+
+  const work = page.getByRole('button', { name: title, exact: true })
+  await work.click()
+  const details = page.getByRole('region', { name: 'Details for ' + title })
+  await expect(details).toBeVisible()
+  await expect(details).not.toContainText('End of the description.')
+  await details.getByRole('button', { name: 'Read full description' }).click()
+  await expect(details).toContainText('End of the description.')
+
+  const remove = page.getByRole('button', { name: 'Delete ' + title, exact: true })
+  const confirm = page.getByRole('button', { name: 'Confirm deletion of ' + title })
+  await remove.click()
+  await confirm.press('Escape')
+  await expect(remove).toBeFocused()
+  await expect(work).toBeVisible()
+  await remove.click()
+  await confirm.click()
+  await expect(work).toBeHidden()
+  const undo = page.getByRole('button', { name: 'Undo', exact: true })
+  await expect(undo).toBeFocused()
+  await undo.click()
+  await expect(work).toBeFocused()
+  await page.reload()
+  await expect(work).toBeVisible()
+  const after = await (await request.get('/api/books')).json()
+  expect(after.books.find(book => book.id === original.id)).toEqual(original)
 })
