@@ -58,8 +58,12 @@ watch(() => props.selection, selection => {
   query.value = ''
   expandedId.value = null
   history.value = []
-  Object.assign(filters, defaultFilters)
-  importedScope.value = { group: selection.group, atlasQuery: selection.query }
+  Object.assign(filters, defaultFilters, { selectedCategory: selection.category || 'all' })
+  importedScope.value = {
+    group: selection.group,
+    atlasQuery: selection.query,
+    category: selection.category || 'all',
+  }
   filters.filterContinent = selection.continent || 'all'
   filters.filterRegion = selection.region || 'all'
   visibleCount.value = 50
@@ -155,8 +159,8 @@ async function toggleRead(event, book) {
 <template>
   <section ref="collection" class="card shadow-sm border-0 vue-collection" data-testid="collection-scroll" aria-label="Collection results">
     <div class="library-controls vue-library-controls">
-    <div v-if="importedScope" class="mb-2">
-      <span>{{ importedScope.group?.label || 'Atlas selection' }}</span>
+    <div v-if="importedScope && (importedScope.group || importedScope.atlasQuery || importedScope.category !== 'all')" class="mb-2">
+      <span>{{ importedScope.group?.label || importedScope.category || 'Atlas selection' }}</span>
       <button type="button" class="btn btn-sm btn-outline-secondary ms-2" @click="importedScope = null; Object.assign(filters, defaultFilters)">Clear selection</button>
     </div>
     <div class="library-toolbar">
