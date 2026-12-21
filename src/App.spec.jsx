@@ -1,9 +1,10 @@
 import { afterEach, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import App from './App'
 
 afterEach(() => {
   cleanup()
+  sessionStorage.clear()
   vi.unstubAllGlobals()
 })
 
@@ -312,4 +313,96 @@ it('restores each exploration step with its details, filters, sort, scroll and f
   expect(screen.queryByRole('region', { name: 'Details for Diaries' })).not.toBeInTheDocument()
   click('Diaries')
   expect(button('Read full description')).toHaveAttribute('aria-expanded', 'false')
+})
+
+it('reads CSV asynchronously, reports read errors, and applies only reviewed fields', async () => {
+  const book = { id: 7, title: 'CSV work', author: 'Ana', year: '1990', country: 'Brazil',
+    originalLanguage: 'Portuguese', region: '', continent: '', tags: [], pages: 20,
+    description: '', category: 'Novel', read: false }
+  const request = vi.fn()
+    .mockResolvedValueOnce({ ok: true, json: async () => ({
+      books: [book], mappings: { geoscheme: {}, aliases: {} }, revision: 'first'
+    }) })
+    .mockResolvedValueOnce({ ok: true, json: async () => ({ revision: 'second' }) })
+  vi.stubGlobal('fetch', request)
+  HTMLDialogElement.prototype.showModal = function () { this.open = true }
+  HTMLDialogElement.prototype.close = function () { this.open = false }
+  try {
+    render(<App />)
+    await screen.findByText(book.title)
+    const settings = screen.getByLabelText('Settings')
+    const menu = settings.closest('details')
+    menu.open = true
+    const theme = screen.getByRole('button', { name: /Use (light|dark) theme/ })
+    const oldTheme = document.documentElement.dataset.bsTheme
+    fireEvent.click(theme)
+    expect(document.documentElement.dataset.bsTheme).not.toBe(oldTheme)
+    fireEvent.keyDown(theme, { key: 'Escape' })
+    expect(menu.open).toBe(false)
+    expect(settings).toHaveFocus()
+
+    menu.open = true
+    const input = screen.getByLabelText('Choose CSV updates')
+    const choose = vi.spyOn(input, 'click').mockImplementation(() => {})
+    fireEvent.click(screen.getByRole('button', { name: 'Update works from CSV' }))
+    expect(choose).toHaveBeenCalledOnce()
+    expect(menu.open).toBe(false)
+
+    const upload = text => fireEvent.change(input, { target: { files: [{ name: 'pages.csv', text }] } })
+    upload(async () => { throw new Error('Cannot read file') })
+    expect(await screen.findByRole('alert')).toHaveTextContent('Cannot read file')
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'Review CSV updates' })).getByRole('button', { name: 'Cancel' }))
+    upload(async () => 'ID,Pages\n7,45')
+    expect(await screen.findByText('Proposed: 45')).toBeVisible()
+    expect(request).toHaveBeenCalledTimes(1)
+    fireEvent.click(screen.getByRole('button', { name: 'Apply updates' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(JSON.parse(request.mock.calls[1][1].body)).toEqual({
+      action: 'csvEdit', revision: 'first', books: [{ ...book, pages: 45 }]
+    })
+  } finally {
+    cleanup()
+    delete HTMLDialogElement.prototype.showModal
+    delete HTMLDialogElement.prototype.close
+  }
+})
+
+it('sends deletion and undo with the same work identity', async () => {
+  const book = { id: 9, title: 'Undo this work', author: 'Ana', year: '1990', country: 'Brazil',
+    originalLanguage: 'Portuguese', tags: [], pages: 20, category: 'Novel', read: false }
+  const response = data => ({ ok: true, json: async () => data })
+  const request = vi.fn()
+    .mockResolvedValueOnce(response({ books: [book], revision: 'a', mappings: { aliases: {}, geoscheme: {} } }))
+    .mockResolvedValueOnce(response({ revision: 'b' }))
+    .mockResolvedValueOnce(response({ revision: 'c' }))
+  vi.stubGlobal('fetch', request)
+  render(<App />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Delete Undo this work' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Confirm deletion of Undo this work' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Undo' }))
+  expect(await screen.findByText(book.title)).toBeVisible()
+  expect(request.mock.calls.slice(1).map(([, options]) => JSON.parse(options.body))).toEqual([
+    { action: 'delete', revision: 'a', books: [{ id: 9 }] },
+    { action: 'restore', revision: 'b', books: [book] },
+  ])
+})
+
+it('saves the Atlas configuration from Settings', async () => {
+  const mappings = { aliases: {}, geoscheme: { EU: [{ 'Northern Europe': ['Sweden'] }] } }
+  const response = data => ({ ok: true, json: async () => data })
+  const request = vi.fn()
+    .mockResolvedValueOnce(response({ books: [], revision: 'a', mappings }))
+    .mockResolvedValueOnce(response(mappings))
+    .mockResolvedValueOnce(response({ revision: 'b' }))
+  vi.stubGlobal('fetch', request)
+  render(<App />)
+  const settings = await screen.findByLabelText('Settings')
+  settings.closest('details').open = true
+  fireEvent.click(screen.getByRole('button', { name: 'Atlas Editor' }))
+  expect(await screen.findByText('Sweden')).toBeVisible()
+  fireEvent.click(screen.getByRole('button', { name: 'Save Mappings' }))
+  expect(await screen.findByText('Region mappings saved and synced successfully!')).toBeVisible()
+  expect(JSON.parse(request.mock.calls[2][1].body)).toEqual({
+    action: 'edit', revision: 'a', books: [], mappings,
+  })
 })
