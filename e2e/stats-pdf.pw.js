@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { expect, test } from '@playwright/test'
+import { pdfPages } from './pdf-text.mjs'
 
 test('exports a paginated statistics report with the selected scope and counts', async ({ page }, testInfo) => {
   const author = 'João Guimarães Rosa'
@@ -7,6 +8,9 @@ test('exports a paginated statistics report with the selected scope and counts',
     'Brazil', 'Japan', 'France', 'Portugal', 'Germany', 'Mexico', 'Argentina', 'Chile', 'Peru',
     'Colombia', 'Spain', 'Italy', 'Greece', 'Poland', 'Norway', 'Sweden', 'Finland', 'Denmark',
     'India', 'China', 'Vietnam', 'Indonesia', 'Egypt', 'Nigeria', 'Kenya', 'Australia',
+    'Canada', 'USA', 'Uruguay', 'Paraguay', 'Bolivia', 'Ecuador', 'Belgium', 'Netherlands',
+    'Switzerland', 'Austria', 'Lithuania', 'Latvia', 'Iceland', 'Ireland', 'Turkey', 'Georgia',
+    'Romania', 'Bulgaria', 'Serbia', 'Croatia',
   ]
   await page.goto('/')
   await page.getByRole('button', { name: 'Add work', exact: true }).click()
@@ -16,6 +20,8 @@ test('exports a paginated statistics report with the selected scope and counts',
     ...countries.map((country, index) => `PDF Study ${index} by ${author} (${country}, 1900), Portuguese`),
     'PDF Study 101 by 夏目漱石 (Japan, 1906), Japanese',
     'PDF Study 102 by 夏目漱石 (Japan, 1908), Japanese',
+    'PDF Study 103 by Лев Толстой (Russia, 1869), Russian',
+    'PDF Study 104 by Лев Толстой (Russia, 1878), Russian',
     'Outside the filter by Another Author (Brazil, 1950), Portuguese',
   ].join('\n'))
   await editor.getByRole('button', { name: 'Add Batch' }).click()
@@ -28,10 +34,16 @@ test('exports a paginated statistics report with the selected scope and counts',
   ])
   const path = testInfo.outputPath('collection_statistics_report.pdf')
   await download.saveAs(path)
-  const pdf = await readFile(path, 'latin1')
-  expect(pdf).toMatch(/^%PDF-/)
-  expect(pdf).toContain('Total Works: 28')
-  expect(pdf).toContain('WORKS BY COUNTRY')
-  expect(pdf).toContain('AUTHORS WITH TWO OR MORE WORKS')
-  expect(pdf).toContain('Page 2')
+  const pages = await pdfPages(await readFile(path))
+  expect(pages.length).toBeGreaterThan(1)
+  expect(pages[0]).toContain('50 Total works')
+  expect(pages[0]).toContain('Search (title or author): PDF Study')
+  expect(pages[0]).toContain('Share of total')
+  expect(pages.slice(1).join(' ')).toContain('Works by Country (continued)')
+  const text = pages.join(' ')
+  expect(text).toContain('Works by Country')
+  expect(text).toContain('Authors with two or more works')
+  expect(text).toContain('João Guimarães Rosa 46 92%')
+  expect(text).toContain('夏目漱石 2 4%')
+  expect(text).toContain('Лев Толстой 2 4%')
 })

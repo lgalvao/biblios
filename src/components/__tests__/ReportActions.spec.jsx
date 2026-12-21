@@ -25,7 +25,7 @@ it('passes the filtered scope to the PDF and Markdown generators', () => {
   expect(screen.getByText('Statistics · Collection · 1 work')).toBeVisible()
   expect(screen.getByText('Only filtered works')).toBeVisible()
   fireEvent.click(screen.getByRole('button', { name: 'Statistics as PDF' }))
-  expect(exportStatsPDF).toHaveBeenCalledWith(books, null, scope)
+  expect(exportStatsPDF).toHaveBeenCalledWith(books, null, scope, ['Only filtered works'])
   fireEvent.click(screen.getByRole('button', { name: 'Statistics as Markdown' }))
   expect(generateStatsMarkdown).toHaveBeenCalledWith(books, null, scope)
   expect(downloadText).toHaveBeenCalledWith('# Statistics', 'collection_statistics_report.md', 'text/markdown;charset=utf-8')

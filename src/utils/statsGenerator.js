@@ -1,6 +1,5 @@
 import { overviewGroups, rankedGroups } from './overview.js'
 import { jsPDF } from 'jspdf'
-import { normalizeToASCII } from './dataUtils.js'
 
 export function calculateStats(books) {
   if (!books) return null
@@ -43,113 +42,152 @@ export function generateStatsMarkdown(books, stats, scope = 'Full canon') {
   return lines.join('\n')
 }
 
-export const exportStatsPDF = (books, stats, scope = 'Full canon') => {
-  const s = stats || calculateStats(books);
-  if (!s || s.totalBooks === 0) return;
+const fontUrl = import.meta.env.BASE_URL + 'fonts/NotoSansJP.ttf'
+const fontName = 'NotoSansJP'
+const fileName = 'collection_statistics_report.pdf'
+const number = new Intl.NumberFormat('en-US')
+const percent = new Intl.NumberFormat('en-US', { style: 'percent', maximumFractionDigits: 1 })
+let fontRequest
 
-  const doc = new jsPDF({
-    orientation: 'portrait',
-    unit: 'mm',
-    format: 'a4'
-  });
+async function loadFont() {
+  const response = await fetch(fontUrl)
+  if (!response.ok) throw new Error('Could not load the report font')
+  const bytes = new Uint8Array(await response.arrayBuffer())
+  let binary = ''
+  for (let start = 0; start < bytes.length; start += 8192) {
+    binary += String.fromCharCode(...bytes.subarray(start, start + 8192))
+  }
+  return binary
+}
 
-  const pageWidth = doc.internal.pageSize.getWidth();
-  const pageHeight = doc.internal.pageSize.getHeight();
-  const margin = 15;
+export async function exportStatsPDF(books, stats, scope = 'Full canon', scopeDetails = []) {
+  const s = stats || calculateStats(books)
+  if (!s?.totalBooks) return
 
-  let y = margin;
-  let pageNumber = 1;
+  fontRequest ??= loadFont().catch(error => {
+    fontRequest = undefined
+    throw error
+  })
+  const font = await fontRequest
+  const doc = new jsPDF({ unit: 'mm', format: 'a4', putOnlyUsedFonts: true })
+  doc.addFileToVFS(fontName + '.ttf', font)
+  doc.addFont(fontName + '.ttf', fontName, 'normal')
+  doc.setProperties({ title: 'Biblios | Collection statistics' })
 
-  const printHeader = () => {
-    doc.setFont('Helvetica', 'normal');
-    doc.setFontSize(8);
-    doc.setTextColor(100, 116, 139); // Slate-500
-    doc.text('BIBLIOS - WORLD LITERARY CANON - STATISTICS', margin, 10);
-    doc.text(`Page ${pageNumber}`, pageWidth - margin, 10, { align: 'right' });
-    doc.setDrawColor(226, 232, 240); // Slate-200
-    doc.setLineWidth(0.2);
-    doc.line(margin, 12, pageWidth - margin, 12);
-  };
+  const margin = 16
+  const right = doc.internal.pageSize.getWidth() - margin
+  const bottom = doc.internal.pageSize.getHeight() - margin
+  const sharesX = right - 3
+  const countsX = right - 29
+  const labelWidth = countsX - margin - 24
+  const lineHeight = 4.8
+  let y
 
-  const checkPageBreak = (neededHeight) => {
-    if (y + neededHeight > pageHeight - margin) {
-      doc.addPage();
-      pageNumber++;
-      y = margin + 5;
-      printHeader();
-      return true;
+  function style(size, color, face = 'normal') {
+    doc.setFont(face === 'unicode' ? fontName : 'Helvetica', face === 'unicode' ? 'normal' : face)
+    doc.setFontSize(size)
+    doc.setTextColor(color)
+  }
+
+  function startPage() {
+    style(9, '#45574f')
+    doc.text('BIBLIOS  /  WORLD LITERARY CANON', margin, 10)
+    doc.text('Page ' + doc.getNumberOfPages(), right, 10, { align: 'right' })
+    doc.setDrawColor('#c4d0c8')
+    doc.line(margin, 13, right, 13)
+    y = 22
+  }
+
+  function newPage() {
+    doc.addPage()
+    startPage()
+  }
+
+  function scopeLine(text) {
+    style(10, '#33463e', 'unicode')
+    for (const line of doc.splitTextToSize(text.normalize('NFC'), right - margin)) {
+      if (y + lineHeight > bottom) {
+        newPage()
+        style(10, '#33463e', 'unicode')
+      }
+      doc.text(line, margin, y)
+      y += lineHeight
     }
-    return false;
-  };
+  }
 
-  // Primeira página cabeçalho
-  printHeader();
-  y = 20;
+  startPage()
+  style(23, '#203631', 'bold')
+  doc.text('Collection statistics', margin, y + 3)
+  y += 12
+  const date = new Date().toLocaleDateString('en-US', { dateStyle: 'long' })
+  scopeLine(scope + ' | ' + date)
+  for (const detail of scopeDetails) scopeLine(detail)
 
-  // Título do Relatório
-  doc.setFont('Helvetica', 'bold');
-  doc.setFontSize(16);
-  doc.setTextColor(15, 23, 42); // Slate-900
-  doc.text('Statistics Report', margin, y);
-  y += 6;
+  if (y + 20 > bottom) newPage()
+  y += 3
+  doc.setFillColor('#edf3ef')
+  doc.roundedRect(margin, y, right - margin, 17, 2, 2, 'F')
+  style(18, '#185d53', 'bold')
+  doc.text(number.format(s.totalBooks), margin + 4, y + 11)
+  const totalLabelX = margin + 8 + doc.getTextWidth(number.format(s.totalBooks))
+  style(10, '#203631', 'bold')
+  doc.text('Total works', totalLabelX, y + 11)
+  style(10, '#33463e')
+  doc.text(number.format(s.byCountry.length) + ' countries  |  ' +
+    number.format(s.byLanguage.length) + ' original languages', right - 4, y + 11, { align: 'right' })
+  y += 24
 
-  // Subtítulo / Data
-  doc.setFont('Helvetica', 'normal');
-  doc.setFontSize(8.5);
-  doc.setTextColor(71, 85, 105); // Slate-600
-  const dataGeracao = new Date().toLocaleDateString('en-US');
-  doc.text(`${normalizeToASCII(scope)}  |  ${dataGeracao}  |  Total Works: ${s.totalBooks}`, margin, y);
-  y += 10;
+  function sectionHeading(title) {
+    style(12, '#185d53', 'bold')
+    doc.text(title, margin, y)
+    y += 6
+    style(9, '#45574f', 'bold')
+    doc.text('Group', margin + 2, y)
+    doc.text('Works', countsX, y, { align: 'right' })
+    doc.text('Share of total', sharesX, y, { align: 'right' })
+    doc.setDrawColor('#9db4a7')
+    doc.line(margin, y + 1.5, right, y + 1.5)
+    y += 7
+  }
 
-  const renderSection = (titulo, items, emptyMessage = 'No data available') => {
-    checkPageBreak(15);
-    
-    // Título da Seção
-    y += 2;
-    doc.setFont('Helvetica', 'bold');
-    doc.setFontSize(10.5);
-    doc.setTextColor(24, 93, 83);
-    doc.text(normalizeToASCII(titulo.toUpperCase()), margin, y);
-
-    // Linha divisória da Seção
-    doc.setDrawColor(24, 93, 83);
-    doc.setLineWidth(0.3);
-    doc.line(margin, y + 1.5, pageWidth - margin, y + 1.5);
-    y += 5.5;
-
-    if (items.length === 0) {
-      checkPageBreak(6);
-      doc.setFont('Helvetica', 'italic');
-      doc.setFontSize(8);
-      doc.setTextColor(100, 116, 139);
-      doc.text(normalizeToASCII(emptyMessage), margin, y);
-      y += 6;
-      return;
+  for (const [title, items] of sections(s)) {
+    if (y + 22 > bottom) newPage()
+    sectionHeading(title)
+    if (!items.length) {
+      style(10, '#45574f', 'italic')
+      doc.text('No data available', margin + 2, y)
+      y += 7
     }
 
-    items.forEach(item => {
-      checkPageBreak(6);
-      
-      doc.setFont('Helvetica', 'normal');
-      doc.setFontSize(8.5);
-      doc.setTextColor(30, 41, 59); // Slate-800
-      doc.text(normalizeToASCII(item.label), margin, y);
+    for (const { label, count } of items) {
+      style(10, '#203631', 'unicode')
+      const lines = doc.splitTextToSize(label.normalize('NFC'), labelWidth)
+      if (lines.length > 1 && lines.length * lineHeight <= bottom - 35 && y + lines.length * lineHeight > bottom) {
+        newPage()
+        sectionHeading(title + ' (continued)')
+      }
+      for (let index = 0; index < lines.length; index++) {
+        if (y + lineHeight > bottom) {
+          newPage()
+          sectionHeading(title + ' (continued)')
+        }
+        style(10, '#203631', 'unicode')
+        doc.text(lines[index], margin + 2, y)
+        if (!index) {
+          style(10, '#203631', 'bold')
+          doc.text(number.format(count), countsX, y, { align: 'right' })
+          style(10, '#45574f')
+          const share = count / s.totalBooks
+          doc.text(share > 0 && share < 0.001 ? '<0.1%' : percent.format(share), sharesX, y, { align: 'right' })
+        }
+        y += lineHeight
+      }
+      doc.setDrawColor('#e0e8e2')
+      doc.line(margin, y - 2.4, right, y - 2.4)
+      y += 1.2
+    }
+    y += 5
+  }
 
-      // Quantidade alinhada à direita
-      doc.setFont('Helvetica', 'bold');
-      doc.text(String(item.count), pageWidth - margin, y, { align: 'right' });
-
-      // Linha pontilhada / sutil entre itens
-      doc.setDrawColor(241, 245, 249); // Slate-100
-      doc.setLineWidth(0.15);
-      doc.line(margin, y + 1.8, pageWidth - margin, y + 1.8);
-
-      y += 5.5;
-    });
-
-    y += 3; // Espaçamento extra após a seção
-  };
-
-  for (const [title, items] of sections(s)) renderSection(title, items)
-  doc.save('collection_statistics_report.pdf')
+  doc.save(fileName)
 }

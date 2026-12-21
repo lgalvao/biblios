@@ -485,6 +485,10 @@ export default function BookTable({
                   <li><hr className="dropdown-divider" /></li>
                   <ReportActions books={filteredBooks} onShowToast={onShowToast}
                     scope={selectedCategory === 'all' ? 'Current results' : selectedCategory + ' results'}
+                    scopeDetails={[
+                      search?.trim() && `Search (${searchAllFields ? 'all fields' : 'title or author'}): ${search.trim()}`,
+                      ...chips.map(([label, value]) => `${label}: ${value}`),
+                    ].filter(Boolean)}
                     close={() => setShowExportDropdown(false)} />
                 </ul>
               )}

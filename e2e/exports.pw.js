@@ -1,6 +1,7 @@
 import { Buffer } from 'node:buffer'
 import { readFile } from 'node:fs/promises'
 import { expect, test } from '@playwright/test'
+import { pdfPages } from './pdf-text.mjs'
 
 async function download(page, action, encoding = 'utf8') {
   const [file] = await Promise.all([page.waitForEvent('download'), action.click()])
@@ -69,8 +70,9 @@ test('exports work lists, statistics and catalog data from their respective scop
 
     const statsPdf = await exportFromMenu('Statistics as PDF', 'latin1')
     expect(statsPdf.content).toMatch(/^%PDF-/)
-    expect(statsPdf.content).toContain('Total Works: 2')
-    expect(statsPdf.content).toContain('Audit Author')
+    const [summary] = await pdfPages(Buffer.from(statsPdf.content, 'latin1'))
+    expect(summary).toContain('2 Total works')
+    expect(summary).toContain('Audit Author 2 100%')
   })
 
   const settings = page.getByLabel('Settings', { exact: true })

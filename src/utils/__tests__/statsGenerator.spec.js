@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { calculateStats, generateStatsMarkdown, exportStatsPDF } from '../statsGenerator';
 
 // Mock jsPDF library
@@ -10,6 +10,14 @@ vi.mock('jspdf', () => {
         getHeight: vi.fn(() => 297)
       }
     },
+    addFileToVFS: vi.fn(),
+    addFont: vi.fn(),
+    setProperties: vi.fn(),
+    getNumberOfPages: vi.fn(() => 1),
+    splitTextToSize: vi.fn(text => [text]),
+    setFillColor: vi.fn(),
+    roundedRect: vi.fn(),
+    getTextWidth: vi.fn(() => 5),
     setFont: vi.fn(),
     setFontSize: vi.fn(),
     setTextColor: vi.fn(),
@@ -209,15 +217,23 @@ describe('statsGenerator', () => {
   });
 
   describe('exportStatsPDF', () => {
-    it('should call jsPDF and save PDF with correct filename', async () => {
-      exportStatsPDF(testBooks);
+    beforeEach(() => vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+      ok: true, arrayBuffer: async () => new Uint8Array([1, 2, 3]).buffer,
+    })))
+    afterEach(() => vi.unstubAllGlobals())
+
+    it('retries loading the font after a failure and saves the report', async () => {
+      fetch.mockResolvedValueOnce({ ok: false })
+      await expect(exportStatsPDF(testBooks)).rejects.toThrow('Could not load the report font')
+      await exportStatsPDF(testBooks)
+      expect(fetch).toHaveBeenCalledTimes(2)
 
       const { jsPDF } = await import('jspdf');
       expect(jsPDF).toHaveBeenCalled();
 
       const mockDoc = jsPDF.mock.results[0].value;
       expect(mockDoc.save).toHaveBeenCalledWith('collection_statistics_report.pdf');
-      expect(mockDoc.text).toHaveBeenCalledWith('Statistics Report', 15, 20);
+      expect(mockDoc.text).toHaveBeenCalledWith('Collection statistics', 16, 25);
     });
 
     it('names the selected scope and shares the grouped totals across exports', async () => {
@@ -227,15 +243,15 @@ describe('statsGenerator', () => {
       expect(md).toContain('Drama')
       expect(md).toContain('- Americas: 3')
       expect(md).not.toContain('Works by Category')
-      exportStatsPDF(books, null, 'Drama')
+      await exportStatsPDF(books, null, 'Drama', ['Search: peça'])
       const doc = jsPDF.mock.results[0].value
-      expect(doc.text).toHaveBeenCalledWith(expect.stringContaining('Drama'), 15, 26)
-      expect(doc.text).toHaveBeenCalledWith('Americas', 15, expect.any(Number))
+      expect(doc.text).toHaveBeenCalledWith(expect.stringContaining('Drama'), 16, 34)
+      expect(doc.text).toHaveBeenCalledWith('Americas', 18, expect.any(Number))
     })
 
     it('should early return if books list is empty', async () => {
       const { jsPDF } = await import('jspdf');
-      exportStatsPDF([]);
+      await exportStatsPDF([]);
       expect(jsPDF).not.toHaveBeenCalled();
     });
   });

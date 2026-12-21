@@ -1,11 +1,14 @@
 import { downloadText } from '../utils/downloadText'
 import { exportStatsPDF, generateStatsMarkdown } from '../utils/statsGenerator'
 
-export default function ReportActions({ books, scope, scopeNote, close, onShowToast }) {
+export default function ReportActions({ books, scope, scopeNote, scopeDetails = [], close, onShowToast }) {
   async function run(format) {
     close()
     try {
-      if (format === 'PDF') return exportStatsPDF(books, null, scope)
+      if (format === 'PDF') {
+        await exportStatsPDF(books, null, scope, scopeNote ? [...scopeDetails, scopeNote] : scopeDetails)
+        return
+      }
       const markdown = generateStatsMarkdown(books, null, scope)
       if (format === 'Markdown') return downloadText(markdown, 'collection_statistics_report.md', 'text/markdown;charset=utf-8')
       if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(markdown)
