@@ -153,11 +153,25 @@ it('normalizes and saves the individual editor fields and restores focus', async
   const editor = within(screen.getByRole('dialog', { name: 'Add work' }))
   for (const [label, value] of [
     ['Title', ' Story '], ['Author', ' Writer '], ['Publication year', 'c. 1900'],
-    ['Country', 'Brazil'], ['Continent', 'South America'], ['Tags', 'one; one; two'],
+    ['Country', 'Brazil'], ['Continent', 'South America'],
     ['Finished on', '2026-01-01'],
   ]) {
     await fireEvent.update(editor.getByLabelText(label, { exact: true }), value)
   }
+  const tags = editor.getByLabelText('Tags', { exact: true })
+  await fireEvent.update(tags, ' One! ')
+  await fireEvent.click(editor.getByRole('button', { name: 'Add', exact: true }))
+  expect(editor.getByRole('button', { name: 'Remove tag one' })).toBeVisible()
+  await fireEvent.update(tags, 'one')
+  await fireEvent.keyDown(tags, { key: 'Enter' })
+  expect(tags).toHaveValue('')
+  expect(editor.getAllByRole('button', { name: 'Remove tag one' })).toHaveLength(1)
+  await fireEvent.click(editor.getByRole('button', { name: 'Remove tag one' }))
+  expect(editor.queryByRole('button', { name: 'Remove tag one' })).toBeNull()
+  await fireEvent.update(tags, 'ONE')
+  await fireEvent.keyDown(tags, { key: 'Enter' })
+  await fireEvent.update(tags, 'two')
+  await fireEvent.click(editor.getByRole('button', { name: 'Add', exact: true }))
   expect(editor.getByRole('checkbox', { name: 'Mark as read', exact: true })).toBeChecked()
   const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
   try {

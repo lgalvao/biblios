@@ -75,13 +75,14 @@ Em 22/12/2026, corrigi os dois casos em `CollectionView.vue`. `e2e/vue-review.pw
 | `npm run build` | Passou com as entradas React e Vue. |
 | `npm run test:coverage` | 363 testes passaram; cobertura global de linhas 95,11%. |
 | `npm run test:e2e -- e2e/vue-entry.pw.js e2e/vue-review.pw.js e2e/work-form.pw.js` | 15 cenários passaram. |
+| `npm run test:e2e` | 37 cenários passaram, sem falhas esperadas. |
 
-Os testes unitários também confirmam a observação do fim da lista. A suíte Playwright completa ainda precisa ser repetida após estas correções.
+Os testes unitários também confirmam a observação do fim da lista.
 
 ### P1 — Riscos encontrados na leitura do código
 
 - [ ] **Falha ao gravar.** App.vue substitui a área principal pelo alerta de carga também em erro ou conflito de gravação. O editor de mapeamentos fica dentro dessa área e pode perder edições locais. Simular falha e revisão obsoleta em duas abas para mapeamentos, leitura e CSV. Distinguir erro de carga e de gravação, manter o contexto e impedir sobrescrita sem revisão. Comparar o catálogo e os aliases após recarregar.
-- [ ] **Tags e rascunhos.** BookModal.jsx separa tagInput das tags confirmadas e normaliza a entrada. WorkEditor.vue junta ambos com ponto e vírgula. Conferir se salvar um rascunho recuperado incorpora texto pendente, muda grafia ou perde tags. Comparar o payload e o registro recarregado nos dois sentidos, com duplicatas e caracteres especiais.
+- [x] **Tags e rascunhos.** `WorkEditor.vue` agora mantém `tagInput` separado das tags confirmadas, normaliza novas tags e impede duplicatas. O teste unitário cobre confirmação por botão e teclado, remoção e duplicatas. O Playwright percorre React → Vue e Vue → React, recupera tags confirmadas e texto pendente e confirma no SQLite que só as tags confirmadas foram salvas.
 
 ### P2 — Diferenças no código e nas capturas anteriores
 

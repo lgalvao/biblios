@@ -44,8 +44,9 @@ const fields = reactive({
   originalLanguage: '', pages: '', category: '', description: '', read: false,
   startedOn: '', finishedOn: '', ...book, ...initial,
 })
-const tags = ref([...(initial.tags ?? []), draft?.tagInput].filter(Boolean).join('; '))
-const tagValues = computed(() => [...new Set(tags.value.split(';').map(tag => tag.trim()).filter(Boolean))])
+const tags = ref([...(initial.tags ?? [])])
+const tagInput = ref(draft?.tagInput ?? '')
+const tagValues = computed(() => tags.value)
 
 function persistDraft() {
   if (!dirty.value) return
@@ -54,12 +55,22 @@ function persistDraft() {
     batchText: text.value,
     batchCategory: batchCategory.value,
     base: needsReview.value ? draft.base : (book ?? draft?.base ?? null),
-    fields: { ...fields, tags: tagValues.value },
-    tagInput: '',
+    fields: { ...fields, tags: [...tagValues.value] },
+    tagInput: tagInput.value,
   })
 }
 
-watch([fields, tags, text, batchCategory], () => {
+function addTag() {
+  const tag = tagInput.value.trim().toLowerCase().replace(/[^a-z0-9_-]/g, '')
+  if (tag && !tags.value.includes(tag)) tags.value = [...tags.value, tag]
+  tagInput.value = ''
+}
+
+function removeTag(tag) {
+  tags.value = tags.value.filter(value => value !== tag)
+}
+
+watch([fields, tags, tagInput, text, batchCategory], () => {
   dirty.value = true
   persistDraft()
 }, { flush: 'sync' })
@@ -280,7 +291,21 @@ async function submit() {
             <option v-for="category in categories" :key="category">{{ category }}</option>
           </select>
         </label>
-        <label class="col-md-6">Tags <input v-model="tags" class="form-control" placeholder="Separate tags with semicolons"></label>
+        <div class="col-md-6">
+          <label for="vue-tag-input" class="form-label">Tags</label>
+          <div class="input-group input-group-sm">
+            <input id="vue-tag-input" v-model="tagInput" class="form-control"
+                   placeholder="Add tag (e.g. classic, biography)..." @keydown.enter.prevent="addTag">
+            <button type="button" class="btn btn-outline-secondary" @click="addTag">Add</button>
+          </div>
+          <div class="d-flex flex-wrap gap-2 mt-2">
+            <span v-for="tag in tags" :key="tag" class="badge bg-secondary text-white d-flex align-items-center gap-2 py-1 px-2 rounded-pill">
+              <span>#{{ tag }}</span>
+              <button type="button" class="btn-close btn-close-white p-0" :aria-label="'Remove tag ' + tag"
+                      @click="removeTag(tag)">×</button>
+            </span>
+          </div>
+        </div>
         <label class="col-12">Description <textarea v-model="fields.description" @input="manualEdit('description')" class="form-control" /></label>
         <label class="col-md-6">Started on <input v-model="fields.startedOn" :max="fields.finishedOn || undefined" type="date" class="form-control"></label>
         <label class="col-md-6">Finished on <input :value="fields.finishedOn" :min="fields.startedOn || undefined" type="date" @input="updateFinish" class="form-control"></label>
