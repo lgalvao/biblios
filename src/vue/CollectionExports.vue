@@ -1,4 +1,5 @@
 <script setup>
+import { copyMarkdown } from '../utils/copyMarkdown.js'
 import { ref } from 'vue'
 import { Download } from '@lucide/vue'
 import { downloadText, downloadWorksCsv } from '../utils/downloadText.js'
@@ -19,24 +20,6 @@ function close() {
   summary.value.focus()
 }
 
-async function copy(text) {
-  if (navigator.clipboard?.writeText) {
-    await navigator.clipboard.writeText(text)
-  } else {
-    const input = document.createElement('textarea')
-    input.value = text
-    document.body.append(input)
-    try {
-      input.select()
-      if (!document.execCommand('copy')) throw new Error('Copy failed')
-    } finally {
-      input.remove()
-      summary.value.focus()
-    }
-  }
-  status.value = 'Copied as Markdown.'
-}
-
 async function run(format) {
   close()
   status.value = ''
@@ -45,12 +28,13 @@ async function run(format) {
     if (format === 'csv') downloadWorksCsv(books, 'library_filtered.csv')
     else if (format === 'pdf') await exportStatsPDF(books, null, scope, scopeDetails)
     else if (format === 'works') downloadText(formatMDExport(books), 'library_filtered.md', 'text/markdown;charset=utf-8')
-    else if (format === 'copyWorks') await copy(formatMDExport(books))
+    else if (format === 'copyWorks') await copyMarkdown(formatMDExport(books))
     else {
       const text = generateStatsMarkdown(books, null, scope)
-      if (format === 'copyReport') await copy(text)
+      if (format === 'copyReport') await copyMarkdown(text)
       else downloadText(text, 'collection_statistics_report.md', 'text/markdown;charset=utf-8')
     }
+    if (format === 'copyWorks' || format === 'copyReport') status.value = 'Copied as Markdown.'
   } catch {
     status.value = 'Could not export the collection.'
   }

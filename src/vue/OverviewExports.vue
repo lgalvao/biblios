@@ -1,4 +1,5 @@
 <script setup>
+import { copyMarkdown } from '../utils/copyMarkdown.js'
 import { ref } from 'vue'
 import { Download } from '@lucide/vue'
 import { downloadText } from '../utils/downloadText.js'
@@ -32,18 +33,7 @@ async function run(format) {
     } else {
       const markdown = generateStatsMarkdown(props.books, null, props.scope)
       if (format === 'markdown') downloadText(markdown, 'collection_statistics_report.md', 'text/markdown;charset=utf-8')
-      else if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(markdown)
-      else {
-        const input = document.createElement('textarea')
-        input.value = markdown
-        document.body.appendChild(input)
-        try {
-          input.select()
-          if (!document.execCommand('copy')) throw new Error('Copy failed')
-        } finally {
-          input.remove()
-        }
-      }
+      else await copyMarkdown(markdown)
       if (format === 'copy') status.value = 'Statistics copied as Markdown.'
     }
   } catch {
