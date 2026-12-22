@@ -24,7 +24,7 @@ function display(value) {
     <header class="editor-head"><h2 id="vue-csv-title">Review CSV updates</h2></header>
     <div class="editor-body text-start text-break">
       <p>{{ preview.name }} · {{ preview.updates.length }} works with changes</p>
-      <p class="small">Blank cells are skipped. A SQLite backup will be created before saving.</p>
+      <p class="small">Filled cells can overwrite recent edits. Blank cells are skipped. A SQLite backup will be created before saving.</p>
       <div v-if="preview.errors.length || saveError" class="alert alert-danger" role="alert">
         <div v-for="(error, index) in preview.errors" :key="index">{{ error }}</div>
         <div v-if="saveError">Could not apply this CSV. Reload the collection and review the changes again.</div>

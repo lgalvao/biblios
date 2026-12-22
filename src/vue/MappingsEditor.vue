@@ -331,7 +331,7 @@ function reset() {
         <section class="card border shadow-sm p-3 h-100">
           <h3 class="h6 fw-bold text-uppercase text-body-secondary border-bottom pb-2 mb-3">3. Country Aliases</h3>
           <label class="input-group input-group-sm mb-3"><span class="input-group-text bg-body-secondary border-end-0 text-body-secondary"><Search :size="12" /></span>
-            <input v-model="aliasSearch" type="search" class="form-control border-start-0" placeholder="Search aliases..." aria-label="Search aliases"></label>
+            <input v-model="aliasSearch" type="text" class="form-control border-start-0" placeholder="Search aliases..." aria-label="Search aliases"></label>
           <div class="mb-3 overflow-auto flex-fill" style="max-height: 290px; min-height: 290px">
             <p v-if="!filteredAliases.length" class="small text-body-secondary text-center my-5 py-4">No aliases match your search.</p>
             <div v-else class="list-group list-group-flush border rounded">

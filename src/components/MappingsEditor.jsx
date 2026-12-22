@@ -666,6 +666,7 @@ export default function MappingsEditor({ onSyncSuccess, onSyncError, onUpdateBoo
               <input
                 type="text"
                 className="form-control border-start-0"
+                aria-label="Search aliases"
                 placeholder="Search aliases..."
                 value={aliasSearch}
                 onChange={e => setAliasSearch(e.target.value)}

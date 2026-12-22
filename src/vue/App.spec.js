@@ -126,6 +126,7 @@ it('suggests authors, geography, languages and tags from the loaded catalog', as
   expect([...options('author-suggestions')].map(option => option.value)).toEqual(['Author Alpha', 'Author Beta'])
   expect([...options('language-suggestions')].map(option => option.value)).toEqual(['French', 'Portuguese'])
   expect([...options('country-suggestions')].map(option => option.value)).toEqual(['Brazil', 'France'])
+  await fireEvent.update(editor.getByLabelText('Country', { exact: true }), 'Unknownland')
   expect([...options('continent-suggestions')].map(option => option.value)).toContain('Europe')
   expect([...options('region-suggestions')].map(option => option.value)).toContain('Western Europe')
   expect([...options('tag-suggestions')].map(option => option.value)).toEqual(['fiction', 'history', 'memoir'])
@@ -177,10 +178,11 @@ it('normalizes and saves the individual editor fields and restores focus', async
   const editor = within(screen.getByRole('dialog', { name: 'Add work' }))
   for (const [label, value] of [
     ['Title', ' Story '], ['Author', ' Writer '], ['Publication year', 'c. 1900'],
-    ['Country', 'Brazil'], ['Continent', 'South America'],
+    ['Country', 'Unknownland'], ['Continent', 'South America'], ['Region', 'South America'],
     ['Finished on', '2026-01-01'],
   ]) {
-    await fireEvent.update(editor.getByLabelText(label, { exact: true }), value)
+    const field = label === 'Continent' ? editor.getByLabelText(/Continent/) : editor.getByLabelText(label, { exact: true })
+    await fireEvent.update(field, value)
   }
   const tags = editor.getByLabelText('Tags', { exact: true })
   await fireEvent.update(tags, ' One! ')
@@ -196,10 +198,10 @@ it('normalizes and saves the individual editor fields and restores focus', async
   await fireEvent.keyDown(tags, { key: 'Enter' })
   await fireEvent.update(tags, 'two')
   await fireEvent.click(editor.getByRole('button', { name: 'Add', exact: true }))
-  expect(editor.getByRole('checkbox', { name: 'Mark as read', exact: true })).toBeChecked()
+  expect(editor.getByRole('checkbox', { name: 'Mark as Read', exact: true })).toBeChecked()
   const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
   try {
-    await fireEvent.click(editor.getByRole('checkbox', { name: 'Mark as read', exact: true }))
+    await fireEvent.click(editor.getByRole('checkbox', { name: 'Mark as Read', exact: true }))
     expect(editor.getByLabelText('Finished on')).toHaveValue('2026-01-01')
   } finally {
     confirm.mockRestore()
@@ -208,8 +210,8 @@ it('normalizes and saves the individual editor fields and restores focus', async
   await waitFor(() => expect(add).toHaveFocus())
   expect(JSON.parse(request.mock.calls[1][1].body)).toMatchObject({
     action: 'add', revision: 'initial', books: [{
-      title: 'Story', author: 'Writer', year: '1900', country: 'Brazil',
-      continent: 'South America', tags: ['one', 'two'], read: true, finishedOn: '2026-01-01',
+      title: 'Story', author: 'Writer', year: '1900', country: 'Unknownland',
+      continent: 'South America', region: 'South America', tags: ['one', 'two'], read: true, finishedOn: '2026-01-01',
     }],
   })
 })
@@ -263,7 +265,7 @@ it('validates batches and saves only the selected non-duplicates', async () => {
   await fireEvent.update(editor.getByRole('combobox', { name: 'Category for all' }), 'Stories')
   const review = () => fireEvent.click(editor.getByRole('button', { name: 'Review Batch' }))
   await review()
-  expect(editor.getByRole('heading', { name: 'Duplicate Books Detected' })).toHaveFocus()
+  expect(editor.getByRole('heading', { name: /Duplicate Books Detected/ })).toHaveFocus()
   await fireEvent.click(editor.getByRole('button', { name: 'Go Back & Edit' }))
   expect(input()).toHaveFocus()
   await review()

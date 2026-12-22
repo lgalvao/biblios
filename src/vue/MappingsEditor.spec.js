@@ -123,9 +123,9 @@ it('searches aliases and saves the edited mappings through the library store', a
   const onSuccess = vi.fn()
   render(MappingsEditor, { props: { onSyncSuccess: onSuccess } })
   await screen.findByRole('button', { name: 'EU' })
-  await fireEvent.update(screen.getByRole('searchbox', { name: 'Search aliases' }), 'missing')
+  await fireEvent.update(screen.getByRole('textbox', { name: 'Search aliases' }), 'missing')
   expect(screen.getByText('No aliases match your search.')).toBeVisible()
-  await fireEvent.update(screen.getByRole('searchbox', { name: 'Search aliases' }), 'se')
+  await fireEvent.update(screen.getByRole('textbox', { name: 'Search aliases' }), 'se')
   expect(screen.getByText('"se"')).toBeVisible()
 
   await fireEvent.update(screen.getByRole('textbox', { name: 'New region name' }), 'Nordic Region')

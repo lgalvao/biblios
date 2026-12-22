@@ -8,6 +8,7 @@ import { findWorkMatches, prepareWork } from '../utils/workForm.js'
 import { confirmDuplicates } from '../utils/duplicates.js'
 import { allCountries, allContinents, allRegions, getGeoInfo } from '../utils/geography.js'
 import { useLibraryStore } from './libraryStore.js'
+import { Download } from '@lucide/vue'
 
 const { book, draft } = defineProps({
   book: { type: Object, default: null },
@@ -84,6 +85,8 @@ watch([mode, reviewed], persistDraft, { flush: 'sync' })
 const categories = computed(() => [...new Set([
   'Novel', 'Novella', 'Nonfiction', 'Stories', 'Essays', 'Drama', 'Long verse', book?.category,
 ].filter(Boolean))])
+const geo = computed(() => getGeoInfo(fields.country))
+const isKnownCountry = computed(() => Boolean(geo.value.continent && geo.value.region))
 const matches = computed(() => findWorkMatches(fields.title, fields.author, library.books, book))
 
 onMounted(() => {
@@ -262,6 +265,7 @@ async function submit() {
           <button type="button" :aria-pressed="mode === 'single'" :disabled="library.syncStatus === 'saving'" @click="setMode('single')">Single work</button>
           <button type="button" :aria-pressed="mode === 'batch'" :disabled="library.syncStatus === 'saving'" @click="setMode('batch')">Batch add</button>
         </div>
+        <button type="button" class="btn-close" aria-label="Close" @click="close" />
       </header>
       <div class="editor-body">
       <p v-if="draft" class="small">{{ draft.base && !book ? 'This work was deleted. Saving will create a new work.' : 'Draft recovered from this tab.' }}</p>
@@ -275,47 +279,81 @@ async function submit() {
         </ul>
         <label><input v-model="reviewed" type="checkbox"> I reviewed the differences and want to save the form values.</label>
       </section>
-      <fieldset v-if="mode === 'single'" :disabled="library.syncStatus === 'saving'" class="row g-2" @input="cancelLookup">
-        <label v-for="[field, label] in [['title', 'Title'], ['author', 'Author'], ['year', 'Publication year']]"
-               :key="field" class="col-md-6">{{ label }}
-          <input :value="fields[field]" :aria-label="label" class="form-control" required :autofocus="field === 'title'"
-                 :aria-describedby="suggested[field] ? 'vue-suggestion-' + field : undefined"
-                 :list="field === 'author' ? 'vue-authors' : undefined"
-                 @input="updateIdentity(field, $event.target.value)">
-          <small v-if="suggested[field]" :id="'vue-suggestion-' + field">Suggested</small>
+      <fieldset v-if="mode === 'single'" :disabled="library.syncStatus === 'saving'" class="row g-3 border-0 p-0" @input="cancelLookup">
+        <label class="col-12 col-md-7 form-label">Title <span aria-hidden="true" style="color: var(--canon-accent)">*</span>
+          <input :value="fields.title" aria-label="Title" class="form-control" required autofocus
+                 :aria-describedby="suggested.title ? 'vue-suggestion-title' : undefined"
+                 @input="updateIdentity('title', $event.target.value)">
+          <small v-if="suggested.title" id="vue-suggestion-title">Suggested</small>
+        </label>
+        <label class="col-12 col-md-5 form-label">Author <span aria-hidden="true" style="color: var(--canon-accent)">*</span>
+          <input :value="fields.author" aria-label="Author" class="form-control" required list="vue-authors"
+                 :aria-describedby="suggested.author ? 'vue-suggestion-author' : undefined"
+                 @input="updateIdentity('author', $event.target.value)">
+          <small v-if="suggested.author" id="vue-suggestion-author">Suggested</small>
         </label>
         <datalist id="vue-authors" data-testid="author-suggestions">
           <option v-for="author in authors" :key="author" :value="author" />
         </datalist>
-        <label class="col-md-6">Country
-          <input v-model="fields.country" class="form-control" list="vue-countries" required @input="updateCountry">
-          <datalist id="vue-countries" data-testid="country-suggestions"><option v-for="country in allCountries" :key="country" :value="country" /></datalist>
+        <div v-if="matches.length" class="col-12" role="status">
+          <div class="alert alert-warning py-2 mb-0 small">Possible duplicate · {{ matches[0].other.title }} — {{ matches[0].other.author }} {{ matches[0].other.year }}</div>
+        </div>
+        <div class="col-12 editor-lookup">
+          <button type="button" class="btn btn-sm btn-outline-secondary"
+                  :disabled="loadingMetadata || saving || (!fields.title.trim() && !fields.author.trim())" @click="fetchMetadata">
+            <Download :size="14" aria-hidden="true" />
+            {{ loadingMetadata ? 'Fetching…' : 'Fetch Metadata' }}
+          </button>
+          <button v-if="Object.keys(suggested).length" type="button" class="btn btn-sm btn-outline-secondary" @click="undoMetadata">Undo suggestions</button>
+          <span role="status">{{ metadataStatus || 'Fill empty fields from Open Library or Google Books. Verify edition details.' }}</span>
+          <span v-for="field in ['country', 'region', 'continent', 'originalLanguage', 'pages', 'description'].filter(name => suggested[name])"
+                :key="field" class="small">{{ field }} · Suggested</span>
+        </div>
+        <label class="col-6 col-md-3 form-label">Publication year <span aria-hidden="true" style="color: var(--canon-accent)">*</span>
+          <input :value="fields.year" aria-label="Publication year" class="form-control" required
+                 :aria-describedby="suggested.year ? 'vue-suggestion-year' : undefined"
+                 @input="updateIdentity('year', $event.target.value)">
+          <small v-if="suggested.year" id="vue-suggestion-year">Suggested</small>
         </label>
-        <label class="col-md-6">Region <input v-model="fields.region" class="form-control" list="vue-regions" @input="manualEdit('region')">
-          <datalist id="vue-regions" data-testid="region-suggestions"><option v-for="region in allRegions" :key="region" :value="region" /></datalist>
-        </label>
-        <label class="col-md-6">Continent <input v-model="fields.continent" class="form-control" list="vue-continents" @input="manualEdit('continent')" required>
-          <datalist id="vue-continents" data-testid="continent-suggestions"><option v-for="continent in allContinents" :key="continent" :value="continent" /></datalist>
-        </label>
-        <label class="col-md-6">Original language <input v-model="fields.originalLanguage" class="form-control" list="vue-languages" @input="manualEdit('originalLanguage')">
-          <datalist id="vue-languages" data-testid="language-suggestions"><option v-for="language in languages" :key="language" :value="language" /></datalist>
-        </label>
-        <label class="col-md-6">Pages <input v-model="fields.pages" @input="manualEdit('pages')" type="number" min="1" class="form-control"></label>
-        <label class="col-md-6">Category
+        <label class="col-6 col-md-3 form-label">Pages <input v-model="fields.pages" @input="manualEdit('pages')" type="number" min="1" step="1" class="form-control"></label>
+        <label class="col-6 col-md-3 form-label">Category
           <select v-model="fields.category" class="form-select">
             <option value="">Select Category</option>
             <option v-for="category in categories" :key="category">{{ category }}</option>
           </select>
         </label>
-        <div class="col-md-6">
+        <label class="col-6 col-md-3 form-label">Original language <input v-model="fields.originalLanguage" class="form-control" list="vue-languages" @input="manualEdit('originalLanguage')">
+          <datalist id="vue-languages" data-testid="language-suggestions"><option v-for="language in languages" :key="language" :value="language" /></datalist>
+        </label>
+        <div :class="[isKnownCountry || !fields.country.trim() ? 'col-12' : 'col-12 col-md-4']">
+          <label for="vue-country" class="form-label">Country</label>
+          <input id="vue-country" v-model="fields.country" class="form-control" list="vue-countries" required @input="updateCountry">
+          <datalist id="vue-countries" data-testid="country-suggestions"><option v-for="country in allCountries" :key="country" :value="country" /></datalist>
+          <span v-if="isKnownCountry" class="form-text text-success d-flex align-items-center gap-1 mt-1 small">
+            <span class="badge bg-success bg-opacity-10 text-success border border-success border-opacity-20 py-1 px-2 rounded-pill text-wrap text-start">
+              ✓ Auto-detected: {{ geo.continent }} • {{ geo.region }}
+            </span>
+          </span>
+        </div>
+        <template v-if="fields.country.trim() && !isKnownCountry">
+          <label class="col-12 col-md-4 form-label">Continent <span aria-hidden="true" style="color: var(--canon-accent)">*</span>
+            <input v-model="fields.continent" class="form-control" list="vue-continents" @input="manualEdit('continent')" required>
+            <datalist id="vue-continents" data-testid="continent-suggestions"><option v-for="continent in allContinents" :key="continent" :value="continent" /></datalist>
+          </label>
+          <label class="col-12 col-md-4 form-label">Region <input v-model="fields.region" class="form-control" list="vue-regions" @input="manualEdit('region')">
+            <datalist id="vue-regions" data-testid="region-suggestions"><option v-for="region in allRegions" :key="region" :value="region" /></datalist>
+          </label>
+        </template>
+        <label class="col-12 form-label">Description <textarea v-model="fields.description" @input="manualEdit('description')" class="form-control" rows="3" /></label>
+        <div class="col-12">
           <label for="vue-tag-input" class="form-label">Tags</label>
-          <div class="input-group input-group-sm">
+          <div class="input-group input-group-sm mb-2">
             <input id="vue-tag-input" v-model="tagInput" class="form-control"
                    list="vue-tags" placeholder="Add tag (e.g. classic, biography)..." @keydown.enter.prevent="addTag">
             <datalist id="vue-tags" data-testid="tag-suggestions"><option v-for="tag in tagOptions" :key="tag" :value="tag" /></datalist>
             <button type="button" class="btn btn-outline-secondary" @click="addTag">Add</button>
           </div>
-          <div class="d-flex flex-wrap gap-2 mt-2">
+          <div class="d-flex flex-wrap gap-2 mt-1">
             <span v-for="tag in tags" :key="tag" class="badge bg-secondary text-white d-flex align-items-center gap-2 py-1 px-2 rounded-pill">
               <span>#{{ tag }}</span>
               <button type="button" class="btn-close btn-close-white p-0" :aria-label="'Remove tag ' + tag"
@@ -323,52 +361,70 @@ async function submit() {
             </span>
           </div>
         </div>
-        <label class="col-12">Description <textarea v-model="fields.description" @input="manualEdit('description')" class="form-control" /></label>
-        <label class="col-md-6">Started on <input v-model="fields.startedOn" :max="fields.finishedOn || undefined" type="date" class="form-control"></label>
-        <label class="col-md-6">Finished on <input :value="fields.finishedOn" :min="fields.startedOn || undefined" type="date" @input="updateFinish" class="form-control"></label>
-        <label class="col-12"><input :checked="fields.read" type="checkbox" @change="updateRead"> Mark as read</label>
+        <div class="col-12">
+          <details class="editor-reading" data-testid="personal-reading-disclosure">
+            <summary>Personal reading <span>{{ fields.finishedOn || (fields.read ? 'Read' : fields.startedOn ? 'In progress' : '') }}</span></summary>
+            <div class="row g-2 pt-2">
+              <label class="col-sm-6 form-label">Started on <input v-model="fields.startedOn" :max="fields.finishedOn || undefined" type="date" class="form-control"></label>
+              <label class="col-sm-6 form-label">Finished on <input :value="fields.finishedOn" :min="fields.startedOn || undefined" type="date" @input="updateFinish" class="form-control"></label>
+              <div class="col-12">
+                <small class="text-muted">Dates are optional. A finish date marks the book as read.</small>
+                <div class="form-check form-switch mt-2">
+                  <input id="vue-read-switch" class="form-check-input" :checked="fields.read" type="checkbox" @change="updateRead">
+                  <label for="vue-read-switch" class="form-check-label fw-bold">Mark as Read</label>
+                </div>
+              </div>
+            </div>
+          </details>
+        </div>
       </fieldset>
-      <div v-if="mode === 'single'" class="editor-lookup mt-2">
-        <button type="button" class="btn btn-outline-secondary"
-                :disabled="loadingMetadata || saving || (!fields.title.trim() && !fields.author.trim())" @click="fetchMetadata">
-          {{ loadingMetadata ? 'Fetching…' : 'Fetch Metadata' }}
-        </button>
-        <button v-if="Object.keys(suggested).length" type="button" class="btn btn-outline-secondary" @click="undoMetadata">Undo suggestions</button>
-        <p v-if="metadataStatus" role="status">{{ metadataStatus }}</p>
-        <p v-for="field in ['country', 'region', 'continent', 'originalLanguage', 'pages', 'description'].filter(name => suggested[name])"
-           :key="field" class="small">{{ field }} · Suggested</p>
-      </div>
-      <p v-if="mode === 'single' && matches.length" role="status">Possible duplicate · {{ matches[0].other.title }}</p>
       <template v-if="mode === 'batch'">
-        <section v-if="reviewing" aria-labelledby="vue-batch-review">
-          <h3 id="vue-batch-review" ref="reviewHeading" tabindex="-1">Duplicate Books Detected</h3>
-          <table class="table">
-            <thead><tr><th scope="col">Line</th><th scope="col">Title</th><th scope="col">Author</th><th scope="col">Possible match</th></tr></thead>
-            <tbody>
-              <tr v-for="match in batch.duplicates" :key="match.lineNumber">
-                <td>{{ match.lineNumber }}</td><td>{{ match.book.title }}</td>
-                <td>{{ match.book.author }}</td><td>{{ match.other.title }} — {{ match.other.author }}</td>
-              </tr>
-            </tbody>
-          </table>
+        <section v-if="reviewing" class="animate-fade" aria-labelledby="vue-batch-review">
+          <div class="alert alert-warning border border-warning border-opacity-50 bg-warning bg-opacity-10 d-flex flex-column gap-2 mb-3 p-3 rounded text-start animate-fade">
+            <h6 id="vue-batch-review" ref="reviewHeading" tabindex="-1" class="fw-bold mb-1 d-flex align-items-center gap-2 text-warning-emphasis">
+              <span>⚠️ Duplicate Books Detected</span>
+            </h6>
+            <p class="small mb-2 text-muted">
+              We found {{ batch.duplicates.length }} possible duplicate book(s) (either already in the collection or duplicated within the batch):
+            </p>
+            <div class="table-responsive bg-body border rounded mb-2" style="max-height: 180px">
+              <table class="table table-sm table-hover mb-0 align-middle" style="font-size: .85rem">
+                <thead class="table-light">
+                  <tr><th scope="col">Line</th><th scope="col">Title</th><th scope="col" class="py-1">Author</th><th scope="col">Possible match</th></tr>
+                </thead>
+                <tbody>
+                  <tr v-for="match in batch.duplicates" :key="match.lineNumber">
+                    <td>{{ match.lineNumber }}</td><td class="fw-medium text-wrap">{{ match.book.title }}</td>
+                    <td class="py-1 text-muted text-wrap">{{ match.book.author }}</td><td>{{ match.other.title }} — {{ match.other.author }} {{ match.other.year }}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <p class="small mb-0 text-muted">
+              Please choose whether to add all books anyway (including duplicates) or add only the non-duplicate entries.
+            </p>
+          </div>
         </section>
         <fieldset v-else :disabled="library.syncStatus === 'saving'">
-          <label for="vue-batch-input">Works</label>
-          <p id="vue-batch-help">Paste one work per line. Pages, language and category are optional.</p>
-          <textarea id="vue-batch-input" ref="batchInput" v-model="text" rows="8" class="form-control"
+          <label for="vue-batch-input" class="form-label">Works</label>
+          <p id="vue-batch-help" class="small text-body-secondary mb-2">Paste one work per line. Pages, language and category are optional. If you include a category without a language, leave the language field empty.<br>
+            <code>The Crying of Lot 49 by Thomas Pynchon (USA, 1966), 152 p., English, Novel</code>
+          </p>
+          <textarea id="vue-batch-input" ref="batchInput" v-model="text" rows="8" class="form-control font-monospace" placeholder="Paste your books here..."
                     :aria-invalid="batch.status === 'invalid'" aria-describedby="vue-batch-help vue-batch-summary" />
-          <label>Category for all
-            <select v-model="batchCategory" class="form-select">
+          <div class="d-flex align-items-center flex-wrap gap-2 mt-3">
+            <label for="vue-batch-category" class="form-label mb-0">Category for all</label>
+            <select id="vue-batch-category" v-model="batchCategory" class="form-select w-auto">
               <option value="">Leave blank</option>
               <option v-for="category in categories" :key="category">{{ category }}</option>
             </select>
-          </label>
-          <p id="vue-batch-summary" role="status">
+          </div>
+          <div id="vue-batch-summary" class="small mt-3" role="status">
             {{ batch.entries.length }} {{ batch.entries.length === 1 ? 'valid entry' : 'valid entries' }}
-            <template v-if="batch.duplicates.length">
-              · Possible duplicates on {{ batch.duplicates.length === 1 ? 'line' : 'lines' }} {{ batch.duplicates.map(match => match.lineNumber).join(', ') }}.
-            </template>
-          </p>
+            <span v-if="batch.duplicates.length">
+              Possible duplicates on {{ batch.duplicates.length === 1 ? 'line ' : 'lines ' }}{{ batch.duplicates.map(match => match.lineNumber).join(', ') }}.
+            </span>
+          </div>
           <p v-if="batch.invalid.length" role="alert">Check the format and page count on {{ batch.invalid.length === 1 ? 'line' : 'lines' }} {{ batch.invalid.join(', ') }}.</p>
         </fieldset>
       </template>
@@ -377,17 +433,18 @@ async function submit() {
               class="btn btn-outline-secondary" @click="reloadDraft">Reload and recover draft</button>
       </div>
       <footer class="editor-footer">
-        <button type="button" class="btn btn-outline-secondary" :disabled="library.syncStatus === 'saving'" @click="close">Cancel</button>
+        <small v-if="mode === 'single'">Fields marked * are required</small>
+        <button v-if="mode !== 'batch' || !reviewing" type="button" class="btn btn-outline-secondary px-4" :disabled="library.syncStatus === 'saving'" @click="close">Cancel</button>
         <template v-if="mode === 'batch' && reviewing">
-          <button type="button" class="btn btn-outline-secondary" :disabled="library.syncStatus === 'saving'" @click="setMode('batch')">Go Back &amp; Edit</button>
-          <button v-if="batch.unique.length" type="button" class="btn btn-outline-primary" :disabled="blocked" @click="saveBatch(batch.unique)">
+          <button type="button" class="btn btn-outline-secondary px-4" :disabled="library.syncStatus === 'saving'" @click="setMode('batch')">Go Back &amp; Edit</button>
+          <button v-if="batch.unique.length" type="button" class="btn btn-outline-primary px-4" :disabled="blocked" @click="saveBatch(batch.unique)">
             Add Non-Duplicates Only ({{ batch.unique.length }})
           </button>
-          <button type="button" class="btn canon-add" :disabled="blocked" @click="saveBatch(batch.entries)">
+          <button type="button" class="btn canon-add px-4" :disabled="blocked" @click="saveBatch(batch.entries)">
             Add All Anyway ({{ batch.entries.length }})
           </button>
         </template>
-        <button v-else type="submit" class="btn canon-add" :disabled="blocked || (mode === 'batch' && batchBlocked)">
+        <button v-else type="submit" class="btn canon-add px-4" :disabled="blocked || (mode === 'batch' && batchBlocked)">
           {{ mode === 'batch' ? (batch.duplicates.length && !batchBlocked ? 'Review Batch' : 'Add Batch') : (book ? 'Save Changes' : 'Save work') }}
         </button>
       </footer>

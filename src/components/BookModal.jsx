@@ -517,7 +517,7 @@ export default function BookModal({ draft, saving, saveError, book, onSave, onCl
                   </div>
                 </div>
                 <div className="col-12">
-                  <details className="editor-reading">
+                  <details className="editor-reading" data-testid="personal-reading-disclosure">
                     <summary>Personal reading <span>{finishedOn || (read ? 'Read' : startedOn ? 'In progress' : '')}</span></summary>
                     <div className="row g-2 pt-2">
                       <div className="col-sm-6">
