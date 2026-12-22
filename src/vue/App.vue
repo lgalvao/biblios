@@ -230,6 +230,7 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="app-container container-fluid px-md-4 py-2 py-md-3 vue-biblios"
+       data-testid="vue-application"
        :class="{ 'atlas-page': activeTab === 'Atlas', 'browse-page': !['Atlas', 'Mappings'].includes(activeTab) }"
        :aria-busy="library.syncStatus === 'saving'" :inert="library.syncStatus === 'saving'">
     <p v-if="!library.loaded && library.syncStatus === 'loading'" role="status">Loading collection…</p>
