@@ -16,7 +16,7 @@ O trabalho fica restrito ao cliente e às ferramentas de desenvolvimento. Manter
 | Estado do acervo | Uma store Pinia para compartilhar a sessão, o estado de sincronização e os dados derivados entre as telas. |
 | Navegação | Manter as abas e a pilha de exploração em um composable criado pelo componente raiz. Adotar Vue Router se surgir a necessidade de URLs próprias, favoritos por tela ou integração com o histórico do navegador. |
 | Estado local | Usar `ref` e `computed` para campos, filtros, ordenação e painéis. Reservar `watch` para efeitos como gravar rascunhos e aplicar o tema. |
-| Interface | Reaproveitar Bootstrap, CSS, SVG e ícones equivalentes de `lucide-vue-next`. Preservar os diálogos nativos. |
+| Interface | Reaproveitar Bootstrap, CSS, SVG e ícones equivalentes de `@lucide/vue`. Preservar os diálogos nativos. |
 | Carregamento | Usar `defineAsyncComponent` nas telas e editores carregados sob demanda. Manter a geometria do Atlas fora do carregamento inicial da Collection. |
 | Ferramentas | Manter Vite, Vitest, jsdom, Testing Library e Playwright. Adicionar `@vitejs/plugin-vue`, `eslint-plugin-vue`, `@testing-library/vue` e `@vue/test-utils`. |
 
@@ -32,16 +32,16 @@ O trabalho fica restrito ao cliente e às ferramentas de desenvolvimento. Manter
 
 O Vue 3 com Pinia está disponível em `/vue.html`; React permanece em `/`. Node 26.7.0 e npm 12.2.3. Vite constrói as duas entradas e mantém seus pacotes separados.
 
-### Implementado
+### Inventário de recursos em revisão
 
-- [x] Collection com busca, filtros, ordenação, descrição expansível, leitura, exclusão e desfazer, edição, exportação, exploração e retorno preservando consulta, filtros, foco e rolagem.
-- [x] Cadastro individual e em lote, validação, detecção de duplicatas, rascunhos, recuperação de conflitos e consulta de metadados com opção de desfazer sugestões.
-- [x] Overview com categorias, cronologia, pesquisa, paginação, histórico de leitura e exportações de indicadores e estatísticas.
-- [x] Atlas com mapa, zoom, seleção de país, filtros, retorno à Collection e editor de regiões e aliases.
-- [x] Exportações CSV, Markdown e PDF e atualização seletiva por CSV, com IDs e revisão dos campos alterados.
-- [x] Comparação Playwright React/Vue para Collection, Overview, Atlas, editor de mapeamentos, exportações, desfazer do último item e larguras de tablet e celular.
+- Collection com busca, filtros, ordenação, descrição expansível, leitura, exclusão e desfazer, edição, exportação, exploração e retorno preservando consulta, filtros, foco e rolagem.
+- Cadastro individual e em lote, validação, detecção de duplicatas, rascunhos, recuperação de conflitos e consulta de metadados com opção de desfazer sugestões.
+- Overview com categorias, cronologia, pesquisa, paginação, histórico de leitura e exportações de indicadores e estatísticas.
+- Atlas com mapa, zoom, seleção de país, filtros, retorno à Collection e editor de regiões e aliases.
+- Exportações CSV, Markdown e PDF e atualização seletiva por CSV, com IDs e revisão dos campos alterados.
+- Comparação Playwright React/Vue para Collection, Overview, Atlas, editor de mapeamentos, exportações, desfazer do último item e larguras de tablet e celular.
 
-### Verificações mais recentes
+### Medição anterior à auditoria em 5c9db6d
 
 | Comando | Resultado |
 | --- | --- |
@@ -56,11 +56,35 @@ Os screenshots ficam em `test-results/` e incluem as telas React e Vue da Collec
 
 As capturas em 820 px mostram diferenças de largura e quebra de texto entre as colunas de ano, país, idioma e categoria. As bandeiras também diferem em alguns países: a tela React usa imagens e Vue usa emojis. Os testes confirmam alinhamento do contêiner, ausência de transbordamento horizontal da página e os fluxos funcionais; esses detalhes visuais ainda precisam da sua revisão.
 
-## Próximos passos
+## Auditoria de paridade em 5c9db6d
 
-1. [ ] Validar React em `/` e Vue em `/vue.html` com o mesmo catálogo, principalmente Collection em 820 px e 375 px. Indicar quais diferenças de tabela, bandeiras, foco ou espaçamento devem ser ajustadas.
-2. [ ] Corrigir as diferenças confirmadas e incluir um cenário Playwright para cada comportamento conferido. Repetir lint, build, cobertura e a suíte E2E completa. Manter a cobertura de linhas acima de 95%.
-3. [ ] Após a validação da interface, concluir a troca da entrada principal para Vue e remover React em uma etapa separada. Fazer instalação limpa e repetir todas as verificações antes de encerrar a migração.
+A migração continua aberta. A medição anterior reúne React, Vue e código compartilhado. A cobertura de linhas em src/vue foi 94,33%, com 88,99% em CollectionView.vue. Dos 35 cenários anteriores, 16 eram da referência React, 15 dos arquivos Vue (um deles recupera rascunho do React) e quatro de vue-parity. A suíte completa não foi reexecutada nesta auditoria.
+
+### P1 — Divergências reproduzidas com Playwright
+
+Execute `npm run test:e2e -- e2e/vue-review.pw.js`. Cada cenário usa 52 obras fictícias no SQLite temporário, 51 correspondentes à busca e uma do mesmo autor fora dela. As capturas registram a rolagem e o filtro a 1366×768. As duas comparações finais usam `test.fail`. O resultado “2 passed” significa que as duas divergências esperadas ocorreram. Remover cada marcação ao corrigir o respectivo comportamento.
+
+- [ ] **Filtro da linha amplia a seleção.** Ao clicar no autor, React manteve a consulta e Vue apagou a consulta e incluiu a obra externa. Em CollectionView.vue, filterFromRow chama explore. Aplicar apenas o filtro correspondente como em BookTable.jsx e reservar a exploração global aos detalhes. Comparar autor, país e idioma com categoria e busca ativas, inclusive no CSV. Corrigir as expectativas de retorno em CollectionView.spec.js, App.spec.js e vue-entry.pw.js, distinguindo o botão da linha daquele dos detalhes.
+- [ ] **A rolagem para em 50 obras.** React mostrou a 51ª ao chegar ao fim. Vue exibiu “Loading more…” e aguardou o botão manual. Restaurar a observação do fim da lista de BookTable.jsx, mantendo o botão como alternativa. Conferir 101 registros, troca de filtro, retorno da exploração e rolagem no celular, sem omissões ou duplicatas.
+
+### P1 — Riscos encontrados na leitura do código
+
+- [ ] **Falha ao gravar.** App.vue substitui a área principal pelo alerta de carga também em erro ou conflito de gravação. O editor de mapeamentos fica dentro dessa área e pode perder edições locais. Simular falha e revisão obsoleta em duas abas para mapeamentos, leitura e CSV. Distinguir erro de carga e de gravação, manter o contexto e impedir sobrescrita sem revisão. Comparar o catálogo e os aliases após recarregar.
+- [ ] **Tags e rascunhos.** BookModal.jsx separa tagInput das tags confirmadas e normaliza a entrada. WorkEditor.vue junta ambos com ponto e vírgula. Conferir se salvar um rascunho recuperado incorpora texto pendente, muda grafia ou perde tags. Comparar o payload e o registro recarregado nos dois sentidos, com duplicatas e caracteres especiais.
+
+### P2 — Diferenças no código e nas capturas anteriores
+
+- [ ] **Overview e navegação.** React usa overview-scroll e guarda scrollTop. Vue registra window.scrollY em App.vue e não tem o mesmo painel de rolagem. Reproduzir com índice longo, cabeçalho fixo, seleção e retorno. Comparar posição, foco, categoria e ordenação. Conferir também o recolhimento dos detalhes ao clicar novamente em Collection.
+- [ ] **Editor.** Vue só oferece datalist de países. Recuperar as listas de autor, idioma, continente, região e tags de BookModal.jsx. Comparar preenchimento por teclado, sugestões e desfazer sem apagar valores manuais.
+- [ ] **Avisos.** App.jsx encerra o aviso após 4,5 segundos. showNotification em App.vue não agenda encerramento. Comparar exclusões consecutivas, desfazer, foco e expiração, sem deixar um aviso encobrir controles.
+- [ ] **Tabela.** A 820 px o Vue quebra anos de quatro dígitos. Revisar largura das células, bandeiras e espaçamento a 375 e 820 px. Comparar altura das linhas e legibilidade com títulos longos nos dois temas. A largura externa do cartão sozinha não detecta essas diferenças.
+
+### Critérios para encerrar a revisão
+
+- [ ] Ampliar vue-parity.pw.js. titlesInCollection compara presença de três títulos, sem verificar ordem ou IDs. Comparar sequências com títulos repetidos, arquivos filtrados e totais. Incluir arraste, países relacionados e ordem do CSV do Atlas, importação Markdown em lote e texto do PDF em ambas as versões.
+- [ ] Capturar também cadastro, edição, lote, revisão de duplicatas e prévia CSV no mesmo estado. Hoje as capturas do editor de mapas são feitas antes e depois da inclusão de um alias. Igualar dados, tema e viewport antes da comparação. Exercitar teclado, toque e foco nos três tamanhos.
+- [ ] Repetir lint, build, cobertura e Playwright sem falhas esperadas. Relatar resultados por entrada e registrar diferenças aceitas explicitamente.
+- [ ] Manter React em / e Vue em /vue.html até validação expressa do usuário. Só então trocar a entrada, remover React em commit separado, reinstalar com npm ci e validar o preview com SQLite temporário.
 
 ## Política de testes, commits e reversão
 
