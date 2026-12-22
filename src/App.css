@@ -249,7 +249,7 @@
   align-items:center;
 }
 .canon-header, .canon-nav { justify-content:space-between; gap: 1rem; }
-.canon-header { padding: .7rem 0 1.2rem; border-bottom: 1px solid var(--canon-rule); }
+.canon-header { padding: 0 0 .6rem; border-bottom: 1px solid var(--canon-rule); }
 .canon-brand { gap: .8rem; color: var(--canon-accent); }
 .canon-brand h1 { color:var(--canon-ink); font: bold 2.3rem/1 Georgia, serif; letter-spacing:-.045em; margin:0; }
 .canon-brand p, .canon-metrics dt, .tools-heading {
@@ -264,10 +264,10 @@
   background:var(--canon-button); color:var(--canon-on-button); font-size:.86rem; font-weight:600;
 }
 .canon-add:hover { filter:brightness(.93); }
-.canon-nav { margin-bottom:1rem; border-bottom:1px solid var(--canon-rule); }
+.canon-nav { margin-bottom:.5rem; border-bottom:1px solid var(--canon-rule); }
 .canon-tabs { gap:clamp(1rem, 3vw, 3rem); }
 .canon-tabs button {
-  padding:.9rem .1rem; background:none; color:var(--bs-secondary-color);
+  padding:.55rem .1rem; background:none; color:var(--bs-secondary-color);
   border:0; border-bottom:3px solid transparent; font-weight:600; font-size:.95rem;
 }
 .canon-tabs button:is([aria-current],:hover) { color:var(--canon-accent); border-color:currentColor; }
@@ -560,9 +560,6 @@ body:has(.work-editor[open]) { overflow: hidden; }
 /* Size the map against the space left by the actual header, nav and filter rows. */
 @media (min-width: 768px) and (min-height: 480px) {
   .atlas-page { height: 100dvh; display: flex; flex-direction: column; }
-  .atlas-page .canon-header { padding: 0 0 .6rem; }
-  .atlas-page .canon-nav { margin-bottom: .5rem; }
-  .atlas-page .canon-tabs button { padding-block: .55rem; }
   .atlas-page main { flex: 1; min-height: 0; container-type: size; }
   .atlas-panel { height: 100cqh; }
   .atlas-stage { flex: 1; min-height: 0; }
@@ -809,11 +806,11 @@ body:has(.work-editor[open]) { overflow: hidden; }
 .collection-card .library-controls { flex: none; }
 .collection-card > .table-responsive { flex: 1; min-height: 10rem; overflow: auto; }
 @media (max-height: 520px) {
-  .browse-page .canon-header { padding-block: .2rem; }
-  .browse-page .canon-metrics, .browse-page .canon-brand p { display: none; }
-  .browse-page .canon-brand h1 { font-size: 1.5rem; }
-  .browse-page .canon-tabs button { padding-block: .4rem; }
-  .browse-page .canon-nav { margin-bottom: .35rem; }
+  .app-container .canon-header { padding-block: .2rem; }
+  .app-container .canon-metrics, .app-container .canon-brand p { display: none; }
+  .app-container .canon-brand h1 { font-size: 1.5rem; }
+  .app-container .canon-tabs button { padding-block: .4rem; }
+  .app-container .canon-nav { margin-bottom: .35rem; }
 }
 @media (max-width: 767px), (max-height: 600px) {
   .collection-card > .table-responsive { flex: none; overflow: visible; }
