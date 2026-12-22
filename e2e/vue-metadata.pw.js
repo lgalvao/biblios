@@ -28,3 +28,20 @@ test('Vue preserves typed values and manual edits when undoing metadata suggesti
   await Promise.all([discard, editor.getByRole('button', { name: 'Cancel' }).click()])
   await expect(editor).toBeHidden()
 })
+
+test('typing during a metadata lookup cancels the pending suggestion', async ({ page }) => {
+  const lookup = 'https://openlibrary.org/search.json?**'
+  const pending = Promise.withResolvers()
+  await page.route(lookup, route => pending.resolve(route))
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Add work', exact: true }).click()
+  const editor = page.getByRole('dialog')
+  await editor.getByLabel('Title', { exact: true }).fill('First title')
+  await editor.getByRole('button', { name: 'Fetch Metadata' }).click()
+  const route = await pending.promise
+  const cancelled = page.waitForEvent('requestfailed', request => request === route.request())
+  await editor.getByLabel('Pages').fill('170')
+  await cancelled
+  await expect(editor.getByLabel('Pages')).toHaveValue('170')
+  await expect(editor.getByRole('button', { name: 'Fetch Metadata' })).toBeEnabled()
+})
