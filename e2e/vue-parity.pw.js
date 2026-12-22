@@ -62,8 +62,8 @@ test('React and Vue match Collection, Overview and Atlas flows and provide revie
   const mapDragViews = {}
 
   for (const app of [
-    { name: 'React', route: '/', category: 'Category:' },
-    { name: 'Vue', route: '/vue.html', category: 'Global category' },
+    { name: 'React', route: '/', category: 'Category' },
+    { name: 'Vue', route: '/vue.html', category: 'Category' },
   ]) {
     await page.goto(app.route)
     const collectionSearch = page.getByLabel('Search collection')

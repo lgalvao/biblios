@@ -75,7 +75,7 @@ test('Vue Overview filters, paginates, exports and opens a scoped Collection', a
   await expect(period).toBeVisible()
   await period.click()
   const collection = page.getByRole('region', { name: 'Collection results' })
-  await expect(page.getByRole('combobox', { name: 'Global category' })).toHaveValue(category)
+  await expect(page.getByRole('combobox', { name: 'Category' })).toHaveValue(category)
   const collectionTable = collection.getByRole('table', { name: 'Works in collection' })
   await expect(collectionTable.getByRole('row')).toHaveCount(13)
   await expect(collectionTable).toContainText(titles[11])

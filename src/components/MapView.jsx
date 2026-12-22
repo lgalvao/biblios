@@ -75,13 +75,13 @@ export default function MapView({ books, allBooks = books, onOpenSelection, onEx
           </select>
           <select className="form-select form-select-sm" ref={countrySelect} aria-label="Atlas country" value={selectedCountry || ''}
               onChange={e => selectCountry(e.target.value)}>
-              <option value="">Choose a country</option>
+              <option value="">All countries</option>
               {selectedCountry && !stats && <option>{selectedCountry}</option>}
               {names.map(name => <option key={name}>{name}</option>)}
           </select>
           <div className="atlas-summary">
             <span className="small text-muted" aria-live="polite">
-              {names.length} {names.length === 1 ? 'country' : 'countries'} represented
+              {names.length} {names.length === 1 ? 'country' : 'countries'}
             </span>
             {(continent || region) && (selectedCountry
               ? <span aria-hidden="true" className="btn btn-sm canon-add invisible text-nowrap">View in Collection ({visible.length})</span>

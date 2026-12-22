@@ -229,11 +229,9 @@ function App() {
         </div>
         {activeTab === 'mappings' ? <strong>Settings · Atlas Editor</strong> : activeTab !== 'dashboard' && (
         <div className="d-flex align-items-center gap-2 px-2">
-          <label htmlFor="global-category-filter" className="small fw-bold text-muted text-uppercase mb-0 text-nowrap" style={{ fontSize: '0.75rem', letterSpacing: '0.05em' }}>
-            Category:
-          </label>
           <select 
             id="global-category-filter"
+            aria-label="Category"
             className="form-select form-select-sm bg-body border-0 shadow-sm" 
             style={{ minWidth: '160px', fontWeight: '500', height: '36px' }}
             value={selectedCategory} 

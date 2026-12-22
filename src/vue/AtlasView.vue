@@ -90,13 +90,13 @@ function exportCountry() {
       <label class="visually-hidden" for="atlas-country">Atlas country</label>
       <select id="atlas-country" ref="countrySelect" v-model="state.selectedCountry" class="form-select form-select-sm"
               aria-label="Atlas country" @change="selectCountry(state.selectedCountry)">
-        <option value="">Choose a country</option>
+        <option value="">All countries</option>
         <option v-if="state.selectedCountry && !atlas.stats">{{ state.selectedCountry }}</option>
         <option v-for="name in atlas.names" :key="name">{{ name }}</option>
       </select>
       <div class="atlas-summary">
         <span class="small text-muted" aria-live="polite">
-          {{ atlas.names.length }} {{ atlas.names.length === 1 ? 'country' : 'countries' }} represented
+          {{ atlas.names.length }} {{ atlas.names.length === 1 ? 'country' : 'countries' }}
         </span>
         <button v-if="(state.continent || state.region) && !state.selectedCountry" type="button"
                 class="btn btn-sm canon-add text-nowrap" :disabled="!atlas.visible.length" @click="viewCountry">

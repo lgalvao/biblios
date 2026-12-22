@@ -291,13 +291,12 @@ onBeforeUnmount(() => {
                   @click="activate(tab)">{{ tab }}</button>
         </div>
         <strong v-if="activeTab === 'Mappings'">Settings · Atlas Editor</strong>
-        <label v-else-if="activeTab !== 'Overview'" class="vue-global-category">
-          <span>Category:</span>
-          <select v-model="selectedCategory" class="form-select form-select-sm" aria-label="Global category">
+        <div v-else-if="activeTab !== 'Overview'" class="vue-global-category">
+          <select v-model="selectedCategory" class="form-select form-select-sm" aria-label="Category">
             <option value="all">All Categories</option>
             <option v-for="name in categoryOptions" :key="name">{{ name }}</option>
           </select>
-        </label>
+        </div>
       </nav>
       <div v-if="library.loaded && ['error', 'conflict'].includes(library.syncStatus) && !editorOpen && !preview"
            role="alert" class="alert alert-danger d-flex flex-wrap align-items-center justify-content-between gap-2 mt-3">

@@ -433,7 +433,7 @@ test('Vue keeps Collection controls and menus within the viewport in both themes
       }
       if (width === 375) {
         const filters = page.getByRole('button', { name: 'Filters', exact: true })
-        await expect(page.getByRole('combobox', { name: 'Global category' })).toBeVisible()
+        await expect(page.getByRole('combobox', { name: 'Category' })).toBeVisible()
         await filters.click()
         await expect(page.getByRole('combobox', { name: 'Country' })).toBeVisible()
         await filters.click()

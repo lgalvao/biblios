@@ -13,7 +13,6 @@
   font-weight: 600;
 }
 
-.vue-global-category span { font-size: .75rem; letter-spacing: .05em; text-transform: uppercase; }
 .vue-global-category select {
   min-width: 10rem;
   min-height: 36px;

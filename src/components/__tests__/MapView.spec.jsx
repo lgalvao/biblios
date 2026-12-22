@@ -17,7 +17,7 @@ describe('Atlas', () => {
   it('counts represented countries independently of reading status', () => {
     expect(collectionSummary(books)).toEqual({ Works: 3, Authors: 3, Countries: 2, Languages: 3 })
     render(<MapView books={books} />)
-    expect(screen.getByText('2 countries represented')).toBeInTheDocument()
+    expect(screen.getByText('2 countries')).toBeInTheDocument()
     fireEvent.click(screen.getByText('Select UK'))
     expect(screen.getByText('2 works · 2 authors · 2 languages')).toBeInTheDocument()
     expect(screen.queryByText(/books read/i)).not.toBeInTheDocument()
@@ -35,7 +35,7 @@ describe('Atlas', () => {
     choose('continent', 'South America')
     expect(screen.getByLabelText('Atlas region')).toHaveValue('')
     expect(screen.getByLabelText('Atlas country')).toHaveValue('')
-    expect(screen.getByText('1 country represented')).toBeInTheDocument()
+    expect(screen.getByText('1 country')).toBeInTheDocument()
   })
 })
 

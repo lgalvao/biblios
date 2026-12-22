@@ -161,6 +161,21 @@ Os testes unitários também confirmam a observação do fim da lista.
 
 As capturas de cadastro e mapeamentos foram inspecionadas lado a lado. O formulário Vue agora também mostra o ícone de busca de metadados e o marcador de campo obrigatório usados no React. A disposição dos campos coincide; pequenas diferenças de altura e espaçamento permanecem dentro das tolerâncias medidas pelo teste. React segue disponível em `/` para sua validação visual.
 
+### Consistência dos seletores em 22/12/2026
+
+- Category não exibe rótulo ao lado do select nas versões React e Vue; ambas mantêm o nome acessível `Category`.
+- O seletor de país do Atlas começa em `All countries`, e o resumo mostra apenas a contagem e `country`/`countries`.
+- `e2e/selector-copy.pw.js` verifica os dois aplicativos em 1366 px e 375 px, muda a categoria, seleciona e limpa um país e confere os textos do Atlas.
+
+| Comando | Resultado |
+| --- | --- |
+| `npm run test:e2e -- e2e/selector-copy.pw.js` | 1 cenário passou nas duas versões. |
+| `npm run test:coverage` | 371 testes passaram; cobertura de linhas 95,33% global e 95,13% em `src/vue`. |
+| `npm run lint` | Passou. |
+| `npm run build` | Passou com as entradas React e Vue. |
+
+A suíte E2E completa não foi repetida para esta alteração de texto e apresentação: o cenário focado percorre os controles afetados nas duas versões.
+
 ## Política de testes, commits e reversão
 
 - Criar e manter um teste Playwright em `e2e/` sempre que conferir uma funcionalidade. Usar o SQLite temporário da suíte para gravações.

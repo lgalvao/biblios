@@ -145,7 +145,7 @@ it('restores the original Collection view after following a related author', asy
   render(App, { global: { plugins: [createPinia()] } })
   const search = await screen.findByLabelText('Search collection')
   await fireEvent.update(search, 'First')
-  await fireEvent.update(screen.getByRole('combobox', { name: 'Global category' }), 'Stories')
+  await fireEvent.update(screen.getByRole('combobox', { name: 'Category' }), 'Stories')
   await fireEvent.click(screen.getByRole('button', { name: first.title, exact: true }))
   const details = screen.getByRole('region', { name: 'Details for ' + first.title })
   const authorLink = within(details).getByRole('button', { name: first.author, exact: true })
@@ -159,7 +159,7 @@ it('restores the original Collection view after following a related author', asy
     .getByRole('button', { name: first.author })
   await waitFor(() => expect(relatedAuthor).toHaveFocus())
   expect(search).toHaveValue('First')
-  expect(screen.getByRole('combobox', { name: 'Global category' })).toHaveValue('Stories')
+  expect(screen.getByRole('combobox', { name: 'Category' })).toHaveValue('Stories')
   expect(screen.queryByRole('button', { name: second.title, exact: true })).toBeNull()
 })
 
