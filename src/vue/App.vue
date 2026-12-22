@@ -18,6 +18,8 @@ const visited = ref(new Set(['Collection']))
 const selection = ref(null)
 const selectionOrigin = ref(null)
 const selectedCategory = ref('all')
+const overviewPane = ref(null)
+const collectionView = ref(null)
 const categoryOptions = computed(() => [...new Set(library.books.map(book => book.category).filter(Boolean))].sort())
 
 async function activate(tab) {
@@ -29,9 +31,11 @@ async function activate(tab) {
     activeTab.value = tab
     await nextTick()
     origin.trigger?.focus({ preventScroll: true })
-    if (window.scrollY !== origin.scroll) window.scrollTo({ top: origin.scroll, behavior: 'instant' })
+    if (origin.tab === 'Overview') overviewPane.value.scrollTop = origin.scroll
+    else if (window.scrollY !== origin.scroll) window.scrollTo({ top: origin.scroll, behavior: 'instant' })
     return
   }
+  if (tab === 'Collection') collectionView.value?.collapseDetails()
   visited.value.add(tab)
   activeTab.value = tab
 }
@@ -41,7 +45,7 @@ function openSelection(scope) {
     tab: activeTab.value,
     category: selectedCategory.value,
     trigger: document.activeElement,
-    scroll: window.scrollY,
+    scroll: activeTab.value === 'Overview' ? overviewPane.value?.scrollTop ?? 0 : window.scrollY,
   }
   if (scope.category) selectedCategory.value = scope.category
   selection.value = scope
@@ -315,13 +319,15 @@ onBeforeUnmount(() => controller?.abort())
           <div class="tab-panes">
             <section v-show="activeTab === 'Collection'" class="collection-pane" aria-labelledby="vue-collection-heading">
               <h2 id="vue-collection-heading" class="visually-hidden">Collection</h2>
-            <CollectionView :selection="selection" :category="selectedCategory" :focus-book-id="restoreFocusId"
+            <CollectionView ref="collectionView" :selection="selection" :category="selectedCategory" :focus-book-id="restoreFocusId"
                               :origin-name="selectionOrigin?.tab" @category-change="selectedCategory = $event"
                             @return-origin="returnToOrigin" @edit="openEditor" @delete="deleteWork"
                             @focus-restored="restoreFocusComplete" />
             </section>
-            <OverviewView v-if="visited.has('Overview')" v-show="activeTab === 'Overview'"
-                          :category="selectedCategory" @update:category="selectedCategory = $event" @select="openSelection" />
+            <div v-if="visited.has('Overview')" v-show="activeTab === 'Overview'" ref="overviewPane"
+                 class="overview-pane" data-testid="overview-scroll">
+              <OverviewView :category="selectedCategory" @update:category="selectedCategory = $event" @select="openSelection" />
+            </div>
             <AtlasView v-if="visited.has('Atlas')" v-show="activeTab === 'Atlas'"
                        :category="selectedCategory" @select="openSelection" />
             <MappingsEditor v-if="activeTab === 'Mappings'" :requires-review="mappingReviewRequired"

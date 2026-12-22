@@ -340,6 +340,10 @@ it('opens related works from Overview and Atlas through the Vue navigation', asy
   await fireEvent.click(screen.getByRole('button', { name: 'View in Collection (1)' }))
   expect(screen.getByRole('button', { name: 'French story', exact: true })).toBeVisible()
   expect(screen.queryByRole('button', { name: 'Brazil story', exact: true })).toBeNull()
+  await fireEvent.click(screen.getByRole('button', { name: 'French story', exact: true }))
+  expect(screen.getByRole('region', { name: 'Details for French story' })).toBeVisible()
+  await fireEvent.click(nav.getByRole('button', { name: 'Collection' }))
+  expect(screen.queryByRole('region', { name: 'Details for French story' })).toBeNull()
 })
 
 it('retries a failed catalog load and shows the empty collection state', async () => {

@@ -95,10 +95,19 @@ Os testes unitários também confirmam a observação do fim da lista.
 
 ### P2 — Diferenças no código e nas capturas anteriores
 
-- [ ] **Overview e navegação.** React usa overview-scroll e guarda scrollTop. Vue registra window.scrollY em App.vue e não tem o mesmo painel de rolagem. Reproduzir com índice longo, cabeçalho fixo, seleção e retorno. Comparar posição, foco, categoria e ordenação. Conferir também o recolhimento dos detalhes ao clicar novamente em Collection.
+- [x] **Overview e navegação.** Vue agora mantém a Overview em seu próprio painel rolável e salva `scrollTop` ao abrir uma seleção. A navegação preserva foco, busca, categoria, ordem do índice e posição; a seleção também devolve o foco ao botão de retorno e zera a rolagem da tabela Collection. Clicar em Collection recolhe os detalhes expandidos. `e2e/vue-overview-parity.pw.js` compara esses fluxos com React e salva capturas antes e depois do retorno.
 - [ ] **Editor.** Vue só oferece datalist de países. Recuperar as listas de autor, idioma, continente, região e tags de BookModal.jsx. Comparar preenchimento por teclado, sugestões e desfazer sem apagar valores manuais.
 - [ ] **Avisos.** App.jsx encerra o aviso após 4,5 segundos. showNotification em App.vue não agenda encerramento. Comparar exclusões consecutivas, desfazer, foco e expiração, sem deixar um aviso encobrir controles.
 - [ ] **Tabela.** A 820 px o Vue quebra anos de quatro dígitos. Revisar largura das células, bandeiras e espaçamento a 375 e 820 px. Comparar altura das linhas e legibilidade com títulos longos nos dois temas. A largura externa do cartão sozinha não detecta essas diferenças.
+
+### Verificação da Overview em 22/12/2026
+
+| Comando | Resultado |
+| --- | --- |
+| `npm run lint` | Passou. |
+| `npm run build` | Passou com as entradas React e Vue. |
+| `npm run test:coverage` | 368 testes passaram; cobertura global de linhas 95,30%. |
+| `npm run test:e2e` | 41 cenários passaram, incluindo a comparação Overview React/Vue e recuperação de gravações. |
 
 ### Critérios para encerrar a revisão
 

@@ -107,7 +107,7 @@ onBeforeUnmount(() => {
   loadObserver?.disconnect()
 })
 
-watch(() => props.selection, selection => {
+watch(() => props.selection, async selection => {
   if (!selection) {
     importedScope.value = null
     query.value = ''
@@ -132,6 +132,10 @@ watch(() => props.selection, selection => {
   filters.filterContinent = selection.continent || 'all'
   filters.filterRegion = selection.region || 'all'
   visibleCount.value = 50
+  await nextTick()
+  backButton.value?.focus({ preventScroll: true })
+  if (collection.value) collection.value.scrollTop = 0
+  if (tableScroll.value) tableScroll.value.scrollTop = 0
 })
 const explorationFilters = {
   author: 'selectedAuthor', country: 'selectedCountry', language: 'selectedLanguage', century: 'filterCentury',
@@ -172,6 +176,13 @@ function toggleDetails(id) {
   expandedId.value = expandedId.value === id ? null : id
   descriptionExpanded.value = false
 }
+
+function collapseDetails() {
+  expandedId.value = null
+  descriptionExpanded.value = false
+}
+
+defineExpose({ collapseDetails })
 
 function scrollToPosition({ card, table, page }) {
   collection.value.scrollTop = card
