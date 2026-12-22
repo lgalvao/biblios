@@ -344,6 +344,7 @@ function App() {
       {/* Toast Notifications */}
       {toast && (
         <div 
+          data-testid="toast-notification"
           className={`toast-notification alert alert-${toast.type === 'danger' ? 'danger' : 'primary'} shadow border-0 d-flex align-items-center justify-content-between p-3 rounded-3`}
         >
           <div className="d-flex align-items-center gap-2">

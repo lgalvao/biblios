@@ -67,6 +67,7 @@ const preview = ref(null)
 const csvError = ref(false)
 const notification = ref('')
 const notificationType = ref('primary')
+let notificationTimeout
 const lastDeletedWork = ref(null)
 const restoreFocusId = ref(null)
 const undoButton = ref(null)
@@ -74,8 +75,13 @@ const mappingReviewRequired = ref(false)
 const mappingReviewVersion = ref(0)
 
 function showNotification(message, type = 'primary') {
+  clearTimeout(notificationTimeout)
   notification.value = message
   notificationType.value = type
+  notificationTimeout = setTimeout(() => {
+    notification.value = ''
+    notificationTimeout = null
+  }, 4500)
 }
 
 function openMappings() {
@@ -216,7 +222,10 @@ async function load() {
 }
 
 onMounted(load)
-onBeforeUnmount(() => controller?.abort())
+onBeforeUnmount(() => {
+  controller?.abort()
+  clearTimeout(notificationTimeout)
+})
 </script>
 
 <template>
@@ -300,7 +309,7 @@ onBeforeUnmount(() => controller?.abort())
         </button>
       </div>
       <input ref="csvFile" type="file" hidden accept=".csv" aria-label="Choose CSV updates" @change="reviewCsv">
-      <div v-if="notification" class="toast-notification alert shadow border-0 d-flex align-items-center justify-content-between p-3 rounded-3"
+      <div v-if="notification" data-testid="toast-notification" class="toast-notification alert shadow border-0 d-flex align-items-center justify-content-between p-3 rounded-3"
            :class="'alert-' + notificationType">
         <span role="status" class="small fw-bold text-uppercase">{{ notification }}</span>
         <button v-if="notificationType === 'danger' && lastDeletedWork" ref="undoButton" type="button"
