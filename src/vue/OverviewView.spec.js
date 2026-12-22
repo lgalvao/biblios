@@ -5,8 +5,11 @@ import { useLibraryStore } from './libraryStore.js'
 import { downloadCsv } from '../utils/downloadText.js'
 
 vi.mock('./libraryStore.js', () => ({ useLibraryStore: vi.fn() }))
-vi.mock('./CollectionExports.vue', () => ({ default: { template: '<div>Collection exports</div>' } }))
-vi.mock('../utils/downloadText.js', () => ({ downloadCsv: vi.fn() }))
+vi.mock('../utils/downloadText.js', () => ({ downloadCsv: vi.fn(), downloadText: vi.fn() }))
+vi.mock('../utils/statsGenerator.js', () => ({
+  exportStatsPDF: vi.fn(),
+  generateStatsMarkdown: vi.fn(() => '# Statistics'),
+}))
 
 const category = 'Stories'
 const books = [
@@ -40,8 +43,11 @@ afterEach(() => {
 
 it('filters the Overview by category and opens that category in Collection', async () => {
   const onSelect = vi.fn()
-  render(OverviewView, { props: { onSelect } })
+  const onCategoryChange = vi.fn()
+  const view = render(OverviewView, { props: { onSelect, 'onUpdate:category': onCategoryChange } })
   await fireEvent.click(screen.getByRole('button', { name: /^Stories/ }))
+  expect(onCategoryChange).toHaveBeenCalledWith('Stories')
+  await view.rerender({ category: 'Stories', onSelect, 'onUpdate:category': onCategoryChange })
 
   expect(screen.getByRole('heading', { name: 'Stories' })).toBeVisible()
   expect(screen.getByText('12 works')).toBeVisible()
@@ -69,7 +75,8 @@ it('searches, sorts, paginates, clears and exports the current indicator rows', 
   expect(within(index).getByText('No matching authors.')).toBeVisible()
   await fireEvent.click(within(index).getByRole('button', { name: 'Clear search' }))
   expect(within(index).getByText('1–10 of 13')).toBeVisible()
-  await fireEvent.click(within(index).getByRole('button', { name: 'Indicator CSV' }))
+  await fireEvent.click(within(index).getByLabelText('Export'))
+  await fireEvent.click(within(index).getByRole('button', { name: 'Download indicator CSV' }))
   expect(downloadCsv).toHaveBeenCalledWith(expect.stringContaining('Author 12,1'), 'biblios_authors.csv')
 })
 
@@ -86,10 +93,25 @@ it('switches chronology scale and opens a matching period selection', async () =
 })
 
 it('shows reading totals and completed years for the selected category', async () => {
-  render(OverviewView)
-  await fireEvent.click(screen.getByRole('button', { name: /^Stories/ }))
+  render(OverviewView, { props: { category: 'Stories' } })
   await fireEvent.click(screen.getByText('My reading history', { exact: true }))
   expect(screen.getByText('2 works read (17%) · 240 / 1,440 pages')).toBeVisible()
   expect(screen.getByText('1 in progress · 0 completed without a finish date')).toBeVisible()
   expect(screen.getByText('2025', { exact: true })).toBeVisible()
+})
+
+it('expands the earlier centuries in a long chronology', async () => {
+  const timeline = Array.from({ length: 10 }, (_, index) => ({
+    id: index + 1, title: 'Century work ' + index, author: 'Century Author ' + index,
+    year: String((index + 1) * 100), category: 'Stories', country: 'Brazil',
+    region: 'South America', continent: 'South America', originalLanguage: 'Portuguese',
+  }))
+  useLibraryStore.mockReturnValue({ books: timeline })
+  render(OverviewView)
+  const earlier = screen.getByRole('button', { name: 'Show 3 earlier centuries · 3 works' })
+  expect(earlier).toHaveAttribute('aria-expanded', 'false')
+  expect(screen.queryByRole('button', { name: 'View 1st Century in Collection (1)' })).toBeNull()
+  await fireEvent.click(earlier)
+  expect(screen.getByRole('button', { name: 'Show latest 7 centuries' })).toHaveAttribute('aria-expanded', 'true')
+  expect(screen.getByRole('button', { name: 'View 1st Century in Collection (1)' })).toBeVisible()
 })

@@ -10,5 +10,5 @@ export const useLibraryStore = defineStore('library', () => {
   const summary = computed(() => collectionSummary(books.value))
   const syncStatus = computed(() => state.value.syncStatus)
 
-  return { books, summary, syncStatus, load: session.load, save: session.save }
+  return { books, summary, syncStatus, load: session.load, save: session.save, saveMappings: session.saveMappings }
 })

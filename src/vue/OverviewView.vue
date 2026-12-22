@@ -1,14 +1,16 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
+import { ChevronDown, ChevronUp } from '@lucide/vue'
 import { collectionSummary } from '../utils/collection.js'
 import { escapeCSVField } from '../utils/catalogCsv.js'
 import { downloadCsv } from '../utils/downloadText.js'
 import { overviewGroups, rankedGroups } from '../utils/overview.js'
 import { readingHistory } from '../utils/reading.js'
 import { useLibraryStore } from './libraryStore.js'
-import CollectionExports from './CollectionExports.vue'
+import OverviewExports from './OverviewExports.vue'
 
-const emit = defineEmits(['select'])
+const props = defineProps({ category: { type: String, default: 'all' } })
+const emit = defineEmits(['select', 'update:category'])
 const library = useLibraryStore()
 const dimensions = {
   author: 'Authors', country: 'Countries', language: 'Languages', century: 'Centuries',
@@ -16,7 +18,7 @@ const dimensions = {
 }
 const metricNames = { Works: 'work', Authors: 'author', Countries: 'country', Languages: 'language' }
 const pageSize = 10
-const category = ref('all')
+const category = computed({ get: () => props.category, set: value => emit('update:category', value) })
 const fieldChoice = ref('author')
 const search = ref('')
 const page = ref(0)
@@ -55,8 +57,6 @@ const readingStats = computed(() => {
     highestCount: Math.max(1, ...history.value.years.map(([, count]) => count)),
   }
 })
-const scopeDetails = computed(() => category.value === 'all' ? [] : ['Category: ' + category.value])
-
 watch([field, category], () => {
   search.value = ''
   page.value = 0
@@ -156,17 +156,24 @@ function exportIndicators() {
             <input v-model="search" type="search" :aria-label="`Search ${dimension.toLowerCase()}`"
                    :placeholder="`Search ${dimension.toLowerCase()}…`">
           </label>
-          <button type="button" class="btn btn-sm btn-outline-secondary" :disabled="!rows.length"
-                  @click="exportIndicators">Indicator CSV</button>
-          <CollectionExports :books="books" :scope="scope" :scope-details="scopeDetails" />
+          <OverviewExports :rows="rows" :dimension="dimension" :books="books" :scope="scope"
+                           @indicator="exportIndicators" />
         </div>
         <table :aria-label="`Works by ${dimension.toLowerCase()}`">
           <thead><tr>
             <th scope="col" :aria-sort="sort.column === 'label' ? (sort.direction === 'asc' ? 'ascending' : 'descending') : undefined">
-              <button type="button" class="column-sort" @click="changeSort('label')">{{ dimension }}</button>
+              <button type="button" class="column-sort" @click="changeSort('label')">
+                {{ dimension }}
+                <ChevronDown v-if="sort.column === 'label' && sort.direction === 'desc'" :size="12" aria-hidden="true" />
+                <ChevronUp v-else :size="12" aria-hidden="true" />
+              </button>
             </th>
             <th scope="col" :aria-sort="sort.column === 'count' ? (sort.direction === 'asc' ? 'ascending' : 'descending') : undefined">
-              <button type="button" class="column-sort" @click="changeSort('count')">Works</button>
+              <button type="button" class="column-sort" @click="changeSort('count')">
+                Works
+                <ChevronDown v-if="sort.column === 'count' && sort.direction === 'desc'" :size="12" aria-hidden="true" />
+                <ChevronUp v-else :size="12" aria-hidden="true" />
+              </button>
             </th>
           </tr></thead>
           <tbody>

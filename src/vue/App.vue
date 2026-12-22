@@ -1,11 +1,13 @@
 <script setup>
-import { defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { clearDraft, readDraft } from '../utils/workDraft.js'
 import { exportCatalog, previewUpdates } from '../utils/catalogCsv.js'
 import { downloadCsv } from '../utils/downloadText.js'
+import { BookOpen, Download, Map, Moon, Plus, Settings, Sun, Upload } from '@lucide/vue'
 import CsvReview from './CsvReview.vue'
 import WorkEditor from './WorkEditor.vue'
 import CollectionView from './CollectionView.vue'
+import MappingsEditor from './MappingsEditor.vue'
 import { useLibraryStore } from './libraryStore.js'
 
 const OverviewView = defineAsyncComponent(() => import('./OverviewView.vue'))
@@ -14,15 +16,40 @@ const tabs = ['Collection', 'Overview', 'Atlas']
 const activeTab = ref('Collection')
 const visited = ref(new Set(['Collection']))
 const selection = ref(null)
+const selectionOrigin = ref(null)
+const selectedCategory = ref('all')
+const categoryOptions = computed(() => [...new Set(library.books.map(book => book.category).filter(Boolean))].sort())
 
-function activate(tab) {
+async function activate(tab) {
+  const origin = selectionOrigin.value
+  if (origin?.tab === tab) {
+    selectionOrigin.value = null
+    selection.value = null
+    selectedCategory.value = origin.category
+    activeTab.value = tab
+    await nextTick()
+    origin.trigger?.focus({ preventScroll: true })
+    if (window.scrollY !== origin.scroll) window.scrollTo({ top: origin.scroll, behavior: 'instant' })
+    return
+  }
   visited.value.add(tab)
   activeTab.value = tab
 }
 
 function openSelection(scope) {
+  selectionOrigin.value = {
+    tab: activeTab.value,
+    category: selectedCategory.value,
+    trigger: document.activeElement,
+    scroll: window.scrollY,
+  }
+  if (scope.category) selectedCategory.value = scope.category
   selection.value = scope
   activate('Collection')
+}
+
+function returnToOrigin() {
+  if (selectionOrigin.value) activate(selectionOrigin.value.tab)
 }
 
 const library = useLibraryStore()
@@ -35,6 +62,46 @@ const csvFile = ref(null)
 const preview = ref(null)
 const csvError = ref(false)
 const notification = ref('')
+const notificationType = ref('primary')
+const lastDeletedWork = ref(null)
+const restoreFocusId = ref(null)
+const undoButton = ref(null)
+
+function showNotification(message, type = 'primary') {
+  notification.value = message
+  notificationType.value = type
+}
+
+function openMappings() {
+  closeSettings()
+  activeTab.value = 'Mappings'
+}
+
+function mappingSaved(success) {
+  showNotification(success
+    ? 'Region mappings saved and synced successfully!'
+    : 'Failed to save region mappings to disk.')
+}
+
+async function deleteWork(book) {
+  if (!await library.save('delete', [{ id: book.id }])) return
+  lastDeletedWork.value = book
+  showNotification(`Deleted "${book.title}".`, 'danger')
+  await nextTick()
+  undoButton.value?.focus({ preventScroll: true })
+}
+
+async function undoDelete() {
+  const book = lastDeletedWork.value
+  if (!book || !await library.save('restore', [book])) return
+  lastDeletedWork.value = null
+  restoreFocusId.value = book.id
+  showNotification(`Restored "${book.title}".`)
+}
+
+function restoreFocusComplete() {
+  restoreFocusId.value = null
+}
 
 function closeSettings() {
   settings.value.open = false
@@ -80,7 +147,7 @@ function closePreview() {
 
 async function applyCsv(works) {
   if (await library.save('csvEdit', works)) {
-    notification.value = 'Updated ' + works.length + ' works.'
+    showNotification('Updated ' + works.length + ' works.')
     closePreview()
   } else csvError.value = true
 }
@@ -126,7 +193,9 @@ onBeforeUnmount(() => controller?.abort())
 </script>
 
 <template>
-  <div class="app-container container-fluid px-md-4 py-2 py-md-3 vue-biblios">
+  <div class="app-container container-fluid px-md-4 py-2 py-md-3 vue-biblios"
+       :class="{ 'atlas-page': activeTab === 'Atlas', 'browse-page': !['Atlas', 'Mappings'].includes(activeTab) }"
+       :aria-busy="library.syncStatus === 'saving'" :inert="library.syncStatus === 'saving'">
     <p v-if="library.syncStatus === 'loading'" role="status">Loading collection…</p>
     <div v-else-if="['error', 'conflict'].includes(library.syncStatus)" role="alert" class="alert alert-danger">
       {{ library.syncStatus === 'conflict' ? 'The collection changed in another tab.' : 'Could not load the collection.' }}
@@ -134,22 +203,46 @@ onBeforeUnmount(() => controller?.abort())
     </div>
     <template v-else>
       <header class="canon-header">
-        <div class="canon-brand"><div><h1>Biblios</h1><p>World Literary Canon</p></div></div>
+        <div class="canon-brand">
+          <BookOpen :size="32" :stroke-width="1.4" aria-hidden="true" />
+          <div><h1>Biblios</h1><p>World Literary Canon</p></div>
+        </div>
         <dl class="canon-metrics" aria-label="Full collection">
+          <div v-if="selectedCategory !== 'all'" class="metric-scope">
+            <dt>Full canon</dt><dd class="visually-hidden">All categories</dd>
+          </div>
           <div v-for="(value, label) in library.summary" :key="label">
             <dt>{{ label }}</dt>
             <dd>{{ value.toLocaleString('en-US') }}</dd>
           </div>
         </dl>
         <div class="d-flex align-items-center gap-2">
-          <button type="button" class="btn canon-add text-nowrap" @click="openEditor()">Add work</button>
-          <details ref="settings" class="catalog-tools" @keydown.esc.prevent="closeSettings">
-            <summary ref="settingsSummary">Settings</summary>
+          <button type="button" class="btn canon-add text-nowrap" @click="openEditor()"><Plus :size="16" aria-hidden="true" />Add work</button>
+          <details ref="settings" class="catalog-tools" @keydown.esc.prevent="closeSettings"
+                   @blur="event => { if (!event.currentTarget.contains(event.relatedTarget)) settings.open = false }">
+            <summary ref="settingsSummary" aria-label="Settings" title="Settings"><Settings :size="19" aria-hidden="true" /></summary>
             <div class="tools-panel shadow">
-              <button type="button" @click="exportFullCatalog">Export full catalog CSV</button>
-              <button type="button" @click="chooseCsv">Update works from CSV</button>
-              <p class="small px-2">Keep ID and the fields to update. Use [CLEAR] to clear optional fields.</p>
-              <button type="button" @click="toggleTheme">Use {{ theme === 'dark' ? 'light' : 'dark' }} theme</button>
+              <div class="tools-heading">Collection tools</div>
+              <button type="button" @click="openMappings"><Map :size="16" aria-hidden="true" />Atlas Editor</button>
+              <button type="button" aria-describedby="vue-catalog-csv-scope" @click="exportFullCatalog">
+                <Download :size="16" aria-hidden="true" />Export full catalog CSV
+              </button>
+              <div id="vue-catalog-csv-scope" class="small text-body-secondary px-2 pb-2">
+                Includes IDs. Keep ID and the fields to update.
+              </div>
+              <button type="button" @click="chooseCsv"><Upload :size="16" aria-hidden="true" />Update works from CSV</button>
+              <div class="small text-body-secondary px-2 pb-2">Blank cells are skipped. Use [CLEAR] to clear optional fields.</div>
+              <button type="button" @click="toggleTheme">
+                <Sun v-if="theme === 'dark'" :size="16" aria-hidden="true" />
+                <Moon v-else :size="16" aria-hidden="true" />
+                Use {{ theme === 'dark' ? 'light' : 'dark' }} theme
+              </button>
+              <div class="tools-heading border-top mt-2">Local maintenance</div>
+              <div class="px-2 pb-2 small text-body-secondary">
+                Run in the project folder
+                <div class="mt-2">SQLite backup with Atlas settings <code>npm run db:backup</code></div>
+                <div>Integrity check <code>npm run db:audit</code></div>
+              </div>
             </div>
           </details>
         </div>
@@ -159,16 +252,48 @@ onBeforeUnmount(() => controller?.abort())
           <button v-for="tab in tabs" :key="tab" type="button" :aria-current="activeTab === tab ? 'page' : undefined"
                   @click="activate(tab)">{{ tab }}</button>
         </div>
+        <strong v-if="activeTab === 'Mappings'">Settings · Atlas Editor</strong>
+        <label v-else-if="activeTab !== 'Overview'" class="vue-global-category">
+          <span>Category:</span>
+          <select v-model="selectedCategory" class="form-select form-select-sm" aria-label="Global category">
+            <option value="all">All Categories</option>
+            <option v-for="name in categoryOptions" :key="name">{{ name }}</option>
+          </select>
+        </label>
       </nav>
       <input ref="csvFile" type="file" hidden accept=".csv" aria-label="Choose CSV updates" @change="reviewCsv">
-      <p v-if="notification" role="status">{{ notification }}</p>
+      <div v-if="notification" class="toast-notification alert shadow border-0 d-flex align-items-center justify-content-between p-3 rounded-3"
+           :class="'alert-' + notificationType">
+        <span role="status" class="small fw-bold text-uppercase">{{ notification }}</span>
+        <button v-if="notificationType === 'danger' && lastDeletedWork" ref="undoButton" type="button"
+                class="btn btn-sm btn-link text-decoration-none fw-bold p-0 ms-3 text-uppercase"
+                :disabled="library.syncStatus !== 'synced'" @click="undoDelete">Undo</button>
+      </div>
       <main>
-        <section v-show="activeTab === 'Collection'" aria-labelledby="vue-collection-heading">
-          <h2 id="vue-collection-heading" class="visually-hidden">Collection</h2>
-          <CollectionView :selection="selection" @edit="openEditor" />
-        </section>
-        <OverviewView v-if="visited.has('Overview')" v-show="activeTab === 'Overview'" @select="openSelection" />
-        <AtlasView v-if="visited.has('Atlas')" v-show="activeTab === 'Atlas'" @select="openSelection" />
+        <div v-if="!library.books.length && activeTab !== 'Mappings'" class="card shadow-sm p-5 text-center border-0">
+          <div class="mb-3 text-muted opacity-25"><BookOpen :size="64" aria-hidden="true" /></div>
+          <h2 class="h4 fw-bold">Collection is empty</h2>
+          <p class="text-muted mx-auto mb-4" style="max-width: 400px">
+            Use Add work to enter a single work or a batch.
+          </p>
+        </div>
+        <template v-else>
+          <div class="tab-panes">
+            <section v-show="activeTab === 'Collection'" class="collection-pane" aria-labelledby="vue-collection-heading">
+              <h2 id="vue-collection-heading" class="visually-hidden">Collection</h2>
+            <CollectionView :selection="selection" :category="selectedCategory" :focus-book-id="restoreFocusId"
+                              :origin-name="selectionOrigin?.tab" @category-change="selectedCategory = $event"
+                            @return-origin="returnToOrigin" @edit="openEditor" @delete="deleteWork"
+                            @focus-restored="restoreFocusComplete" />
+            </section>
+            <OverviewView v-if="visited.has('Overview')" v-show="activeTab === 'Overview'"
+                          :category="selectedCategory" @update:category="selectedCategory = $event" @select="openSelection" />
+            <AtlasView v-if="visited.has('Atlas')" v-show="activeTab === 'Atlas'"
+                       :category="selectedCategory" @select="openSelection" />
+            <MappingsEditor v-if="activeTab === 'Mappings'" @sync-success="mappingSaved(true)"
+                            @sync-error="mappingSaved(false)" />
+          </div>
+        </template>
       </main>
     </template>
     <CsvReview v-if="preview" :preview="preview" :busy="library.syncStatus === 'saving'"

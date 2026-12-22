@@ -22,11 +22,11 @@ it('applies the saved theme and shows a searchable collection from SQLite', asyn
   render(App, { global: { plugins: [createPinia()] } })
   expect(await screen.findByText('São Paulo')).toBeVisible()
   expect(document.documentElement.dataset.bsTheme).toBe('light')
-  const search = screen.getByRole('searchbox', { name: 'Search collection' })
+  const search = screen.getByLabelText('Search collection')
   await fireEvent.update(search, 'sao')
   expect(screen.getByText('São Paulo')).toBeVisible()
   await fireEvent.update(search, 'missing')
-  expect(screen.getByText('No matching works')).toBeVisible()
+  expect(screen.getByText('No results for “missing”')).toBeVisible()
 })
 
 it('sorts works and clears the finish date only after confirmation', async () => {
@@ -72,7 +72,7 @@ it('shows the remaining works when requested and resets the limit with a new sea
   render(App, { global: { plugins: [createPinia()] } })
   await fireEvent.click(await screen.findByRole('button', { name: 'Show more' }))
   expect(screen.getByText('Work 50')).toBeVisible()
-  await fireEvent.update(screen.getByRole('searchbox'), 'Work')
+  await fireEvent.update(screen.getByLabelText('Search collection'), 'Work')
   expect(screen.queryByText('Work 50')).toBeNull()
 })
 
@@ -118,19 +118,22 @@ it('restores the original Collection view after following a related author', asy
     }),
   }))
   render(App, { global: { plugins: [createPinia()] } })
-  const search = await screen.findByRole('searchbox', { name: 'Search collection' })
+  const search = await screen.findByLabelText('Search collection')
   await fireEvent.update(search, 'First')
-  await fireEvent.update(screen.getByRole('combobox', { name: 'Category' }), 'Stories')
+  await fireEvent.update(screen.getByRole('combobox', { name: 'Global category' }), 'Stories')
   await fireEvent.click(screen.getByRole('button', { name: first.title, exact: true }))
-  await fireEvent.click(screen.getByRole('button', { name: first.author, exact: true }))
+  const authorLink = screen.getAllByRole('button', { name: first.author, exact: true })[0]
+  await fireEvent.click(authorLink)
   const back = screen.getByRole('button', { name: 'Back to previous results' })
   await waitFor(() => expect(back).toHaveFocus())
   expect(screen.getByRole('button', { name: second.title, exact: true })).toBeVisible()
 
   await fireEvent.click(back)
-  await waitFor(() => expect(screen.getByRole('button', { name: first.author, exact: true })).toHaveFocus())
+  const relatedAuthor = within(screen.getByRole('region', { name: 'Details for ' + first.title }))
+    .getByRole('button', { name: first.author })
+  await waitFor(() => expect(relatedAuthor).toHaveFocus())
   expect(search).toHaveValue('First')
-  expect(screen.getByRole('combobox', { name: 'Category' })).toHaveValue('Stories')
+  expect(screen.getByRole('combobox', { name: 'Global category' })).toHaveValue('Stories')
   expect(screen.queryByRole('button', { name: second.title, exact: true })).toBeNull()
 })
 
@@ -310,7 +313,8 @@ it('opens related works from Overview and Atlas through the Vue navigation', asy
   await fireEvent.update(screen.getByRole('searchbox', { name: 'Search countries' }), 'Brazil')
   await fireEvent.click(screen.getByRole('button', { name: 'View country Brazil in Collection (1)' }))
   expect(screen.getByRole('button', { name: 'Brazil story', exact: true })).toBeVisible()
-  await fireEvent.click(screen.getByRole('button', { name: 'Clear selection' }))
+  await fireEvent.click(screen.getByRole('button', { name: 'Back to Overview' }))
+  await fireEvent.click(nav.getByRole('button', { name: 'Collection' }))
   expect(screen.getByRole('button', { name: 'French story', exact: true })).toBeVisible()
 
   await fireEvent.click(nav.getByRole('button', { name: 'Atlas' }))
@@ -321,4 +325,34 @@ it('opens related works from Overview and Atlas through the Vue navigation', asy
   await fireEvent.click(screen.getByRole('button', { name: 'View in Collection (1)' }))
   expect(screen.getByRole('button', { name: 'French story', exact: true })).toBeVisible()
   expect(screen.queryByRole('button', { name: 'Brazil story', exact: true })).toBeNull()
+})
+
+it('retries a failed catalog load and shows the empty collection state', async () => {
+  const request = vi.fn().mockRejectedValueOnce(new Error('Local database unavailable')).mockResolvedValueOnce({
+    ok: true,
+    json: async () => ({ books: [], revision: 'initial', mappings: { geoscheme: {}, aliases: {} } }),
+  })
+  vi.stubGlobal('fetch', request)
+  render(App, { global: { plugins: [createPinia()] } })
+  expect(await screen.findByRole('alert')).toHaveTextContent('Could not load the collection.')
+  await fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+  expect(await screen.findByText('Collection is empty')).toBeVisible()
+  expect(request).toHaveBeenCalledTimes(2)
+})
+
+it('opens the Atlas Mapping Editor and reports a successful save', async () => {
+  const mappings = {
+    geoscheme: { EU: [{ 'Northern Europe': ['Norway'] }] }, aliases: { no: 'Norway' },
+  }
+  const request = vi.fn()
+    .mockResolvedValueOnce({ ok: true, json: async () => ({ books: [], revision: 'initial', mappings }) })
+    .mockResolvedValueOnce({ ok: true, json: async () => mappings })
+    .mockResolvedValueOnce({ ok: true, json: async () => ({ revision: 'saved' }) })
+  vi.stubGlobal('fetch', request)
+  render(App, { global: { plugins: [createPinia()] } })
+  await fireEvent.click(await screen.findByLabelText('Settings'))
+  await fireEvent.click(screen.getByRole('button', { name: 'Atlas Editor' }))
+  await fireEvent.click(await screen.findByRole('button', { name: 'Save Mappings' }))
+  expect(await screen.findByRole('status')).toHaveTextContent('Region mappings saved and synced successfully!')
+  expect(JSON.parse(request.mock.calls[2][1].body)).toMatchObject({ action: 'edit', mappings })
 })

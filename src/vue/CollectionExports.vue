@@ -1,5 +1,6 @@
 <script setup>
 import { ref } from 'vue'
+import { Download } from '@lucide/vue'
 import { downloadText, downloadWorksCsv } from '../utils/downloadText.js'
 import { formatMDExport } from '../utils/dataUtils.js'
 import { exportStatsPDF, generateStatsMarkdown } from '../utils/statsGenerator.js'
@@ -57,8 +58,11 @@ async function run(format) {
 </script>
 
 <template>
-  <details v-if="books.length" ref="menu" class="catalog-tools vue-collection-export" @keydown.esc.prevent="close">
-    <summary ref="summary">Export</summary>
+  <details v-if="books.length" ref="menu" class="catalog-tools vue-collection-export" @keydown.esc.prevent="close"
+           @blur="event => { if (!event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false }">
+    <summary ref="summary" class="btn btn-sm btn-outline-secondary d-flex align-items-center gap-1" title="Export">
+      <Download :size="14" aria-hidden="true" />Export
+    </summary>
     <div class="tools-panel shadow">
       <button type="button" aria-describedby="vue-works-csv-fields" @click="run('csv')">CSV</button>
       <small id="vue-works-csv-fields" class="px-2">7 columns · title, author, year, country, original language, pages and category.</small>

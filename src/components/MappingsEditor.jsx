@@ -480,6 +480,7 @@ export default function MappingsEditor({ onSyncSuccess, onSyncError, onUpdateBoo
                     return (
                       <div
                         key={rName}
+                        data-testid={`mapping-region-${rName}`}
                         onClick={() => setActiveRegion(rName)}
                         className={`list-group-item list-group-item-action d-flex align-items-center justify-content-between p-2 cursor-pointer ${isSelected ? 'active text-white bg-primary' : ''}`}
                       >

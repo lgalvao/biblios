@@ -4,6 +4,36 @@
   font-size: 1rem;
 }
 
+.vue-global-category {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  color: var(--bs-secondary-color);
+  font-size: .76rem;
+  font-weight: 600;
+}
+
+.vue-global-category span { font-size: .75rem; letter-spacing: .05em; text-transform: uppercase; }
+.vue-global-category select {
+  min-width: 10rem;
+  min-height: 36px;
+  font-weight: 500;
+  border: 0;
+  box-shadow: var(--bs-box-shadow-sm);
+}
+
+.vue-atlas .map-view-wrapper { width: 100%; }
+.vue-atlas .interactive-svg-map { touch-action: pan-y; }
+.vue-atlas .map-country[role="button"]:focus-visible { outline: 2px solid var(--canon-accent); }
+.vue-atlas .related-countries { padding-block: .1rem .5rem; }
+.vue-atlas .related-countries button { margin-left: .25rem; padding: .2rem .35rem; }
+.vue-atlas .atlas-country-flag { margin-right: .5rem; }
+
+@media (max-width: 600px) {
+  .vue-global-category { justify-content: space-between; width: 100%; }
+  .vue-global-category select { flex: 1; }
+}
+
 .vue-library-controls {
   padding: .85rem 1rem;
   border-bottom: 1px solid var(--canon-rule);
@@ -58,7 +88,7 @@
   background: var(--bs-tertiary-bg);
 }
 
-.vue-biblios :is(button, input, select, summary):focus-visible {
+.vue-biblios :is(button, summary):focus-visible {
   outline: 2px solid var(--canon-accent);
   outline-offset: 2px;
 }
@@ -67,7 +97,10 @@
   .vue-library-controls { padding: .65rem; }
   .vue-library-controls .library-search { flex-wrap: wrap; }
   .vue-library-controls .library-tools { justify-content: space-between; margin-left: 0; }
-  .vue-collection-export .tools-panel { right: auto; left: 0; width: min(19rem, calc(100vw - 2.8rem)); }
+  .vue-collection-export .tools-panel {
+    right: 50%; left: auto; transform: translateX(50%);
+    width: min(19rem, calc(100vw - 2.8rem));
+  }
   .vue-row-action { min-height: 44px; }
 }
 

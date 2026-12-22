@@ -42,7 +42,7 @@ it('passes the current collection scope to each download and reports clipboard o
     await fireEvent.click(screen.getByText('Export', { exact: true }))
     await fireEvent.click(screen.getByRole('button', { name, exact: true }))
   }
-  await fireEvent.update(screen.getByRole('searchbox', { name: 'Search collection' }), 'Example')
+  await fireEvent.update(screen.getByLabelText('Search collection'), 'Example')
   await action('CSV')
   expect(downloadWorksCsv).toHaveBeenCalledWith([book], 'library_filtered.csv')
   await action('Download Markdown list')
@@ -62,12 +62,12 @@ it('passes the current collection scope to each download and reports clipboard o
 
 it('reviews and applies only populated CSV fields and exports the full catalog', async () => {
   const request = await setup()
-  await fireEvent.click(screen.getByText('Settings', { exact: true }))
+  await fireEvent.click(screen.getByLabelText('Settings'))
   await fireEvent.click(screen.getByRole('button', { name: 'Use light theme' }))
   expect(document.documentElement.dataset.bsTheme).toBe('light')
   await fireEvent.click(screen.getByRole('button', { name: 'Export full catalog CSV' }))
   expect(downloadCsv).toHaveBeenCalledWith(expect.stringContaining(book.title), 'biblios_catalog.csv')
-  await fireEvent.click(screen.getByText('Settings', { exact: true }))
+  await fireEvent.click(screen.getByLabelText('Settings'))
   await fireEvent.click(screen.getByRole('button', { name: 'Update works from CSV' }))
   const input = screen.getByLabelText('Choose CSV updates')
   const upload = text => fireEvent.change(input, { target: { files: [{ name: 'updates.csv', text }] } })
