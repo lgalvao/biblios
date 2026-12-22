@@ -206,3 +206,10 @@ A suíte E2E completa não foi repetida para esta alteração de texto e apresen
 | `npm run test:e2e:preview` | 1 cenário passou no build de produção e servidor de preview com SQLite temporário. |
 
 O teste de preview reconstrói a aplicação, cria um banco descartável e exercita `/` via interface e API. `e2e/preview-server.mjs` e `playwright.preview.config.mjs` mantêm essa checagem disponível para futuras alterações.
+
+## Atualização de dependências em 22/12/2026
+
+- Atualizei `@lucide/vue` para 1.95.0 e `globals` para 17.15.1.
+- Fixei versões seguras de `editorconfig` 4.x e `glob` 15.x para a árvore do `js-beautify` usada por `@vue/test-utils`; as versões corrigidas usam `minimatch` 11.x.
+- `npm ci` instalou o lockfile atualizado; `npm audit` encontrou 0 vulnerabilidades e `npm outdated` não listou dependências pendentes dentro das faixas atuais.
+- Lint, cobertura (260 testes, 95,41% de linhas global), Playwright (51 cenários) e preview de produção (1 cenário) passaram.
