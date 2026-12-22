@@ -38,7 +38,7 @@ test('exports a paginated statistics report with the selected scope and counts',
   const pages = await pdfPages(await readFile(path))
   expect(pages.length).toBeGreaterThan(1)
   expect(pages[0]).toContain('50 Total works')
-  expect(pages[0]).toContain('Search (title or author): PDF Study')
+  expect(pages[0]).toContain('Search (standard): PDF Study')
   expect(pages[0]).toContain('Share of total')
   expect(pages.slice(1).join(' ')).toContain('Works by Country (continued)')
   const text = pages.join(' ')

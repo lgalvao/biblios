@@ -354,7 +354,7 @@ test('Vue exports filtered works and statistics, and reviews a selective CSV upd
   const before = await (await request.get('/api/books')).json()
   const book = before.books.find(work => work.title === title)
   await page.goto('/')
-  await page.getByLabel('Search collection').fill('Vue Export Zefiro')
+  await page.getByLabel('Search collection').fill('Vue Export Zefiro Portuguese')
   const button = name => page.getByRole('button', { name, exact: true })
   async function download(menu, action) {
     const trigger = menu === 'Settings' ? page.getByLabel('Settings') : page.getByText(menu, { exact: true })
@@ -374,7 +374,7 @@ test('Vue exports filtered works and statistics, and reviews a selective CSV upd
   expect((await download('Export', 'Statistics as Markdown')).toString()).toContain('Total Works**: 1')
   const pdf = (await pdfPages(await download('Export', 'Statistics as PDF'))).join(' ')
   expect(pdf).toContain('1 Total works')
-  expect(pdf).toContain('Search (title or author): Vue Export Zefiro')
+  expect(pdf).toContain('Search (standard): Vue Export Zefiro Portuguese')
   expect((await download('Settings', 'Export full catalog CSV')).toString()).toContain('Vue Export Outside')
 
   const file = page.getByLabel('Choose CSV updates')
@@ -394,7 +394,7 @@ test('Vue exports filtered works and statistics, and reviews a selective CSV upd
   await review.getByRole('button', { name: 'Apply updates' }).click()
   await expect(review).toBeHidden()
   await page.reload()
-  await page.getByLabel('Search collection').fill('Vue Export Zefiro')
+  await page.getByLabel('Search collection').fill('Vue Export Zefiro Portuguese')
   await expect(button(title)).toBeVisible()
   const after = await (await request.get('/api/books')).json()
   expect(after.books.find(work => work.id === book.id)).toMatchObject({

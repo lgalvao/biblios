@@ -77,7 +77,7 @@ test('Vue supports Atlas selection, ordered exports, PDF text and Markdown impor
   const pdf = await download(page, page.getByRole('button', { name: 'Statistics as PDF' }))
   const pdfText = (await pdfPages(await readFile(pdf.path))).join('\n')
   expect(pdfText).toContain('2 Total works')
-  expect(pdfText).toContain('Search (title or author): Atlas CSV')
+  expect(pdfText).toContain('Search (standard): Atlas CSV')
   expect(atlasCsvText).toContain('Atlas CSV Zulu,Atlas CSV Author,2020,Canada,English,200,Stories')
   expect(markdownText).toContain('Atlas CSV Alpha by Atlas CSV Author (Canada, 2010), 120 p., English, Stories')
 })

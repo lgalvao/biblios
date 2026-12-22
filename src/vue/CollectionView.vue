@@ -65,7 +65,7 @@ const index = computed(() => indexCollection(library.books, extended.value))
 const matchingWorks = computed(() => searchCollection(index.value, query.value))
 const results = computed(() => sortBooks(filterCollection(matchingWorks.value, { ...filters, ...importedScope.value }), sort.column, sort.direction))
 const exportDetails = computed(() => [
-  query.value.trim() && `Search (${extended.value ? 'all fields' : 'title or author'}): ${query.value.trim()}`,
+  query.value.trim() && `Search (${extended.value ? 'extended' : 'standard'}): ${query.value.trim()}`,
   ...Object.entries({
     Category: filters.selectedCategory, Author: filters.selectedAuthor, Country: filters.selectedCountry,
     Language: filters.selectedLanguage, Reading: filters.filterRead, Continent: filters.filterContinent,
