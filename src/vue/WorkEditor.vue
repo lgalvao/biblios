@@ -226,7 +226,9 @@ async function setMode(nextMode) {
 async function save(action, works) {
   persistDraft()
   if (await library.save(action, works)) emit('close')
-  else error.value = 'The work could not be saved. Your entries are still here.'
+  else if (library.syncStatus === 'conflict') {
+    error.value = 'The collection changed in another tab. Your entries are still here. Reload and review them before saving.'
+  } else error.value = 'The work could not be saved. Your entries are still here.'
 }
 
 async function saveBatch(works) {

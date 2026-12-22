@@ -436,7 +436,7 @@ it('recomputes a CSV preview against the latest catalog after a revision conflic
   await fireEvent.change(screen.getByLabelText('Choose CSV updates'), { target: { files: [csv] } })
   const review = await screen.findByRole('dialog', { name: 'Review CSV updates' })
   await fireEvent.click(within(review).getByRole('button', { name: 'Apply updates' }))
-  expect(await within(review).findByRole('alert')).toHaveTextContent('Could not apply this CSV')
+  expect(await within(review).findByRole('alert')).toHaveTextContent('changed in another tab')
 
   await fireEvent.click(within(review).getByRole('button', { name: 'Reload collection' }))
   await waitFor(() => expect(within(review).getByText('Current: 140')).toBeVisible())

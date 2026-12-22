@@ -276,6 +276,7 @@ test('Vue reconciles a conflicted edit and requires explicit review before savin
   expect(update.ok()).toBe(true)
 
   await editor.getByRole('button', { name: 'Save Changes' }).click()
+  await expect(editor.getByRole('alert')).toContainText('changed in another tab')
   await editor.getByRole('button', { name: 'Reload and recover draft' }).click()
   const conflicts = editor.getByRole('region', { name: 'Conflicting edits' })
   await expect(conflicts).toContainText('year · Saved: 1902 · Draft: 1901')

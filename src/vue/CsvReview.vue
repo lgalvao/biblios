@@ -5,6 +5,7 @@ defineProps({
   preview: { type: Object, required: true },
   busy: Boolean,
   saveError: Boolean,
+  conflict: Boolean,
 })
 const emit = defineEmits(['close', 'apply', 'reload'])
 const panel = ref(null)
@@ -27,7 +28,8 @@ function display(value) {
       <p class="small">Filled cells can overwrite recent edits. Blank cells are skipped. A SQLite backup will be created before saving.</p>
       <div v-if="preview.errors.length || saveError" class="alert alert-danger" role="alert">
         <div v-for="(error, index) in preview.errors" :key="index">{{ error }}</div>
-        <div v-if="saveError">Could not apply this CSV. Reload the collection and review the changes again.</div>
+        <div v-if="saveError && conflict">The collection changed in another tab. Reload the collection and review the CSV against the latest values.</div>
+        <div v-else-if="saveError">Could not apply this CSV. Reload the collection and review the changes again.</div>
         <button v-if="saveError" type="button" class="btn btn-outline-danger btn-sm mt-2" :disabled="busy" @click="emit('reload')">
           {{ busy ? 'Reloading…' : 'Reload collection' }}
         </button>

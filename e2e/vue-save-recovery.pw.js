@@ -115,7 +115,7 @@ test('Vue preserves a CSV review after a failed update and allows retry with fre
   expect(externalWrite.ok()).toBe(true)
 
   await review.getByRole('button', { name: 'Apply updates' }).click()
-  await expect(review.getByRole('alert')).toContainText('Could not apply this CSV')
+  await expect(review.getByRole('alert')).toContainText('changed in another tab')
   await expect(review.getByRole('button', { name: 'Apply updates' })).toBeDisabled()
   await review.getByRole('button', { name: 'Reload collection' }).click()
   await expect(review.getByRole('alert')).toBeHidden()

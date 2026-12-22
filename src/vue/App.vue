@@ -349,7 +349,7 @@ onBeforeUnmount(() => {
       </main>
     </template>
     <CsvReview v-if="preview" :preview="preview" :busy="library.syncStatus === 'saving' || isReloading"
-               :save-error="csvError" @close="closePreview" @apply="applyCsv" @reload="load" />
+               :save-error="csvError" :conflict="library.syncStatus === 'conflict'" @close="closePreview" @apply="applyCsv" @reload="load" />
     <WorkEditor v-if="editorOpen" :book="editing" :draft="draft" @close="closeEditor" />
   </div>
 </template>
