@@ -53,10 +53,11 @@ test('Vue Overview filters, paginates, exports and opens a scoped Collection', a
   await expect(index.getByText('No matching authors.')).toBeVisible()
   await index.getByRole('button', { name: 'Clear search' }).click()
   await expect(index.getByText('1–10 of 12')).toBeVisible()
+  await index.getByLabel('Export').click()
 
   const [csv] = await Promise.all([
     page.waitForEvent('download'),
-    index.getByRole('button', { name: 'Indicator CSV' }).click(),
+    index.getByRole('button', { name: 'Download indicator CSV' }).click(),
   ])
   const csvText = (await readFile(await csv.path())).toString()
   expect(csvText).toContain('Authors,Works')
@@ -74,7 +75,7 @@ test('Vue Overview filters, paginates, exports and opens a scoped Collection', a
   await expect(period).toBeVisible()
   await period.click()
   const collection = page.getByRole('region', { name: 'Collection results' })
-  await expect(collection.getByRole('combobox', { name: 'Category' })).toHaveValue(category)
+  await expect(page.getByRole('combobox', { name: 'Global category' })).toHaveValue(category)
   const collectionTable = collection.getByRole('table', { name: 'Works in collection' })
   await expect(collectionTable.getByRole('row')).toHaveCount(13)
   await expect(collectionTable).toContainText(titles[11])
