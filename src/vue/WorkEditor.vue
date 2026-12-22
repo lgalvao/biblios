@@ -6,7 +6,7 @@ import { catalogKey } from '../utils/catalogKeys.js'
 import { prepareBatch } from '../utils/batchReview.js'
 import { findWorkMatches, prepareWork } from '../utils/workForm.js'
 import { confirmDuplicates } from '../utils/duplicates.js'
-import { allCountries, getGeoInfo } from '../utils/geography.js'
+import { allCountries, allContinents, allRegions, getGeoInfo } from '../utils/geography.js'
 import { useLibraryStore } from './libraryStore.js'
 
 const { book, draft } = defineProps({
@@ -47,6 +47,12 @@ const fields = reactive({
 const tags = ref([...(initial.tags ?? [])])
 const tagInput = ref(draft?.tagInput ?? '')
 const tagValues = computed(() => tags.value)
+const authors = computed(() => [...new Set(library.books.map(work => work.author).filter(Boolean))]
+  .sort((a, b) => a.localeCompare(b)))
+const languages = computed(() => [...new Set(library.books.map(work => work.originalLanguage).filter(Boolean))]
+  .sort((a, b) => a.localeCompare(b)))
+const tagOptions = computed(() => [...new Set(library.books.flatMap(work => work.tags || []))]
+  .filter(tag => tag && !tags.value.includes(tag)).sort((a, b) => a.localeCompare(b)))
 
 function persistDraft() {
   if (!dirty.value) return
@@ -274,16 +280,26 @@ async function submit() {
                :key="field" class="col-md-6">{{ label }}
           <input :value="fields[field]" :aria-label="label" class="form-control" required :autofocus="field === 'title'"
                  :aria-describedby="suggested[field] ? 'vue-suggestion-' + field : undefined"
+                 :list="field === 'author' ? 'vue-authors' : undefined"
                  @input="updateIdentity(field, $event.target.value)">
           <small v-if="suggested[field]" :id="'vue-suggestion-' + field">Suggested</small>
         </label>
+        <datalist id="vue-authors" data-testid="author-suggestions">
+          <option v-for="author in authors" :key="author" :value="author" />
+        </datalist>
         <label class="col-md-6">Country
           <input v-model="fields.country" class="form-control" list="vue-countries" required @input="updateCountry">
-          <datalist id="vue-countries"><option v-for="country in allCountries" :key="country" :value="country" /></datalist>
+          <datalist id="vue-countries" data-testid="country-suggestions"><option v-for="country in allCountries" :key="country" :value="country" /></datalist>
         </label>
-        <label class="col-md-6">Region <input v-model="fields.region" class="form-control" @input="manualEdit('region')"></label>
-        <label class="col-md-6">Continent <input v-model="fields.continent" class="form-control" @input="manualEdit('continent')" required></label>
-        <label class="col-md-6">Original language <input v-model="fields.originalLanguage" class="form-control" @input="manualEdit('originalLanguage')"></label>
+        <label class="col-md-6">Region <input v-model="fields.region" class="form-control" list="vue-regions" @input="manualEdit('region')">
+          <datalist id="vue-regions" data-testid="region-suggestions"><option v-for="region in allRegions" :key="region" :value="region" /></datalist>
+        </label>
+        <label class="col-md-6">Continent <input v-model="fields.continent" class="form-control" list="vue-continents" @input="manualEdit('continent')" required>
+          <datalist id="vue-continents" data-testid="continent-suggestions"><option v-for="continent in allContinents" :key="continent" :value="continent" /></datalist>
+        </label>
+        <label class="col-md-6">Original language <input v-model="fields.originalLanguage" class="form-control" list="vue-languages" @input="manualEdit('originalLanguage')">
+          <datalist id="vue-languages" data-testid="language-suggestions"><option v-for="language in languages" :key="language" :value="language" /></datalist>
+        </label>
         <label class="col-md-6">Pages <input v-model="fields.pages" @input="manualEdit('pages')" type="number" min="1" class="form-control"></label>
         <label class="col-md-6">Category
           <select v-model="fields.category" class="form-select">
@@ -295,7 +311,8 @@ async function submit() {
           <label for="vue-tag-input" class="form-label">Tags</label>
           <div class="input-group input-group-sm">
             <input id="vue-tag-input" v-model="tagInput" class="form-control"
-                   placeholder="Add tag (e.g. classic, biography)..." @keydown.enter.prevent="addTag">
+                   list="vue-tags" placeholder="Add tag (e.g. classic, biography)..." @keydown.enter.prevent="addTag">
+            <datalist id="vue-tags" data-testid="tag-suggestions"><option v-for="tag in tagOptions" :key="tag" :value="tag" /></datalist>
             <button type="button" class="btn btn-outline-secondary" @click="addTag">Add</button>
           </div>
           <div class="d-flex flex-wrap gap-2 mt-2">

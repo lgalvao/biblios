@@ -108,6 +108,30 @@ it('shows details and can restore the last deleted work even from an empty colle
   expect(JSON.parse(request.mock.calls[2][1].body)).toMatchObject({ action: 'restore', books: [book], revision: 'deleted' })
 })
 
+it('suggests authors, geography, languages and tags from the loaded catalog', async () => {
+  const books = [
+    { id: 1, title: 'Suggestion Alpha', author: 'Author Alpha', country: 'Brazil',
+      region: 'South America', continent: 'South America', originalLanguage: 'Portuguese', tags: ['fiction', 'history'] },
+    { id: 2, title: 'Suggestion Beta', author: 'Author Beta', country: 'France',
+      region: 'Western Europe', continent: 'Europe', originalLanguage: 'French', tags: ['memoir'] },
+  ]
+  const mappings = { geoscheme: { SA: [{ 'South America': ['Brazil'] }], EU: [{ 'Western Europe': ['France'] }] }, aliases: {} }
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+    ok: true, json: async () => ({ books, revision: 'initial', mappings }),
+  }))
+  render(App, { global: { plugins: [createPinia()] } })
+  await fireEvent.click(await screen.findByRole('button', { name: 'Add work' }))
+  const editor = within(await screen.findByRole('dialog', { name: 'Add work' }))
+  const options = testId => screen.getByTestId(testId).querySelectorAll('option')
+  expect([...options('author-suggestions')].map(option => option.value)).toEqual(['Author Alpha', 'Author Beta'])
+  expect([...options('language-suggestions')].map(option => option.value)).toEqual(['French', 'Portuguese'])
+  expect([...options('country-suggestions')].map(option => option.value)).toEqual(['Brazil', 'France'])
+  expect([...options('continent-suggestions')].map(option => option.value)).toContain('Europe')
+  expect([...options('region-suggestions')].map(option => option.value)).toContain('Western Europe')
+  expect([...options('tag-suggestions')].map(option => option.value)).toEqual(['fiction', 'history', 'memoir'])
+  expect(editor.getByLabelText('Author')).toHaveAttribute('list', 'vue-authors')
+})
+
 it('restores the original Collection view after following a related author', async () => {
   const first = { id: 1, title: 'First story', author: 'Related Writer', year: '1900', category: 'Stories' }
   const second = { ...first, id: 2, title: 'Second novel', category: 'Novel' }

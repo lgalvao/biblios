@@ -386,7 +386,7 @@ export default function BookModal({ draft, saving, saveError, book, onSave, onCl
                   <label htmlFor="book-author" className="form-label">Author</label>
                   <MetadataMarker field="author" edits={metadataEdits} />
                   <input id="book-author" aria-describedby={metadataDescription('author')} type="text" className="form-control" value={author} onChange={e => handleAuthorChange(e.target.value)} list="author-options" required />
-                  <datalist id="author-options">
+                  <datalist id="author-options" data-testid="author-suggestions">
                     {authors.map(a => <option key={a} value={a} />)}
                   </datalist>
                 </div>
@@ -431,7 +431,7 @@ export default function BookModal({ draft, saving, saveError, book, onSave, onCl
                   <label htmlFor="book-language" className="form-label">Original language</label>
                   <MetadataMarker field="language" edits={metadataEdits} />
                   <input id="book-language" aria-describedby={metadataDescription('language')} type="text" className="form-control" value={originalLanguage} onChange={e => updateManualField('language', setOriginalLanguage, e.target.value)} list="language-options" />
-                  <datalist id="language-options">
+                  <datalist id="language-options" data-testid="language-suggestions">
                     {languages.map(l => <option key={l} value={l} />)}
                   </datalist>
                 </div>
@@ -439,7 +439,7 @@ export default function BookModal({ draft, saving, saveError, book, onSave, onCl
                   <label htmlFor="book-country" className="form-label">Country</label>
                   <MetadataMarker field="country" edits={metadataEdits} />
                   <input id="book-country" aria-describedby={metadataDescription('country')} type="text" className="form-control" value={country} onChange={e => handleCountryChange(e.target.value)} list="country-options" required />
-                  <datalist id="country-options">
+                  <datalist id="country-options" data-testid="country-suggestions">
                     {allCountries.map(c => <option key={c} value={c} />)}
                   </datalist>
                   {isKnownCountry && (
@@ -456,7 +456,7 @@ export default function BookModal({ draft, saving, saveError, book, onSave, onCl
                       <label htmlFor="book-continent" className="form-label">Continent</label>
                           <MetadataMarker field="continent" edits={metadataEdits} />
                       <input id="book-continent" aria-describedby={metadataDescription('continent')} type="text" className="form-control" value={continent} onChange={e => updateManualField('continent', setContinent, e.target.value)} list="continent-options" required />
-                      <datalist id="continent-options">
+                      <datalist id="continent-options" data-testid="continent-suggestions">
                         {allContinents.map(c => <option key={c} value={c} />)}
                       </datalist>
                     </div>
@@ -464,7 +464,7 @@ export default function BookModal({ draft, saving, saveError, book, onSave, onCl
                       <label htmlFor="book-region" className="form-label">Region</label>
                           <MetadataMarker field="region" edits={metadataEdits} />
                       <input id="book-region" aria-describedby={metadataDescription('region')} type="text" className="form-control" value={region} onChange={e => updateManualField('region', setRegion, e.target.value)} list="region-options" />
-                      <datalist id="region-options">
+                      <datalist id="region-options" data-testid="region-suggestions">
                         {allRegions.map(r => <option key={r} value={r} />)}
                       </datalist>
                     </div>
@@ -494,7 +494,7 @@ export default function BookModal({ draft, saving, saveError, book, onSave, onCl
                     >
                       Add
                     </button>
-                    <datalist id="tag-options">
+                    <datalist id="tag-options" data-testid="tag-suggestions">
                       {tagsSuggestions.map(t => <option key={t} value={t} />)}
                     </datalist>
                   </div>
