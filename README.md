@@ -109,7 +109,9 @@ na lista localiza nomes na dimensão ativa. O CSV em **Export** inclui todas as
 linhas encontradas, na ordem escolhida, inclusive as de outras páginas.
 Os relatórios PDF e Markdown cobrem o recorte da categoria inteira, com uma
 seção de autores com duas ou mais obras. Para exportar estatísticas de uma
-busca de obras específica, use **Export** na Collection.
+busca de obras específica, use **Export** na Collection. Ao abrir uma seleção
+do Atlas ou da Overview na Collection, o PDF também identifica os filtros
+de origem que continuam ativos.
 
 No **Atlas**, escolha continente, região ou país. O painel do país inicia em ordem alfabética de título. Clique em Title, Author ou Year para ordenar e repita o clique para inverter. A tabela mostra título,
 autor e ano e aceita uma busca contínua por título ou autor. Feche com Esc ou

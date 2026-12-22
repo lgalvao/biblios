@@ -2,19 +2,18 @@
 
 ## Auditoria de manutenção em 22/12/2026
 
-A migração para Vue 3 foi concluída. O [histórico](plano-migracao.md) registra as comparações com React. Os testes atuais exercitam Vue. A revisão abaixo foi estática, com verificação focada da exportação em PDF.
+A migração para Vue 3 foi concluída. O [histórico](plano-migracao.md) registra as comparações com React. Os testes atuais exercitam Vue.
 
-### Coerência dos dados e dos relatórios
+### Melhorias concluídas
 
-- [ ] **Prioridade alta — recortes de origem.** Em `src/vue/CollectionView.vue`, `results` incorpora `importedScope`, mas `exportDetails` omite a busca do Atlas e o grupo da Overview. O PDF pode exibir o total correto sem explicar o recorte. Derivar chips e descrição do relatório da mesma seleção. Testar o PDF após abrir uma busca do Atlas e um grupo da Overview na Collection.
-- [ ] **Prioridade alta — conflitos.** A sessão distingue HTTP 409 de falhas de gravação. `WorkEditor.vue` e `CsvReview.vue` exibem mensagens genéricas. Explicar quando outra aba gravou antes e preservar a revisão do rascunho ou CSV. Conferir separadamente conflito entre abas e falha temporária.
-- [ ] **Persistência.** `server/backups.js` rejeita a substituição integral pela API, enquanto `server/library.js` ainda implementa `replace` com testes próprios. Identificar consumidores de manutenção antes de retirar ou isolar esse caminho. Manter o teste de rejeição pela API.
+- [x] O PDF da Collection usa os mesmos filtros de origem exibidos na tela. Playwright confere a seleção de país e busca do Atlas e o autor da Overview.
+- [x] Os diálogos de edição e CSV distinguem conflito de revisão de falha de gravação e orientam a recarga.
+- [x] Removida a substituição integral do catálogo. A API rejeita `replace`. O teste de transação verifica a reversão de uma edição parcial quando uma obra do lote não existe.
+- [x] `useWorkMetadata.js` concentra sugestões, cancelamento e desfazer. Playwright verifica a interrupção da consulta ao digitar.
+- [x] `copyMarkdown.js` compartilha a cópia e a restauração de foco entre Collection e Overview.
+- [x] `e2e/server.mjs` inicializa e limpa o SQLite temporário em desenvolvimento e preview, com uma pasta por execução.
 
-### Clareza e coesão
-
-- [ ] **Editor.** `WorkEditor.vue` coordena formulário, metadados, rascunhos e lote. Extrair primeiro a consulta e o cancelamento de metadados. Verificar que uma resposta atrasada não apaga uma edição manual e que desfazer preserva os valores digitados.
-- [ ] **Exportações.** `CollectionExports.vue` e `OverviewExports.vue` duplicam a cópia de Markdown e o tratamento da área de transferência. Compartilhar a operação e manter em cada tela a escolha do recorte. Cobrir sucesso, indisponibilidade e rejeição da cópia.
-- [ ] **Testes.** Os servidores Playwright em `e2e/server.mjs` e `e2e/preview-server.mjs` repetem a criação e a limpeza do SQLite temporário. Compartilhar esse ciclo e manter portas e diretórios independentes para execuções simultâneas.
+Lint e build passaram. Os 257 testes unitários atingiram 95,34% de cobertura de linhas. Passaram dez cenários Playwright focados e o cenário de preview.
 
 ### Correções desta revisão
 
