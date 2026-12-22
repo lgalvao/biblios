@@ -65,7 +65,7 @@ A migração continua aberta. A medição anterior reúne React, Vue e código c
 Em 22/12/2026, corrigi os dois casos em `CollectionView.vue`. `e2e/vue-review.pw.js` compara os fluxos React e Vue com o SQLite temporário, usa seletores acessíveis e registra capturas em 1366×768. Os cenários não usam mais `test.fail`.
 
 - [x] **Filtro da linha ampliava a seleção.** Autor, país, idioma e categoria agora só atualizam o filtro correspondente. A consulta e a categoria atual permanecem ativas; a exploração global continua disponível nos detalhes. O Playwright confirma que uma obra fora da consulta continua oculta. `CollectionView.spec.js` cobre o filtro da linha e separa esse caso da exploração em detalhes.
-- [x] **A rolagem parava em 50 obras.** Em celular, o overflow horizontal da tabela Vue também criava um contêiner vertical que interceptava a rolagem antes de ela chegar ao cartão da Collection. A regra móvel agora deixa esse contêiner visível, como no React. `e2e/vue-review.pw.js` usa rolagem real e confirma o carregamento da 51ª obra em desktop e no celular, além de confirmar que “Show more” desaparece depois do carregamento automático.
+- [x] **A rolagem parava em 50 obras.** Em celular, o overflow horizontal da tabela Vue também criava um contêiner vertical que interceptava a rolagem antes de ela chegar ao cartão da Collection. A regra móvel agora deixa esse contêiner visível, como no React. `e2e/vue-review.pw.js` usa rolagem real para confirmar o carregamento automático em desktop e celular.
 
 ### Verificação das correções P1 em 22/12/2026
 
@@ -175,6 +175,18 @@ As capturas de cadastro e mapeamentos foram inspecionadas lado a lado. O formul�
 | `npm run build` | Passou com as entradas React e Vue. |
 
 A suíte E2E completa não foi repetida para esta alteração de texto e apresentação: o cenário focado percorre os controles afetados nas duas versões.
+
+### Correção do botão “Show more” em 22/12/2026
+
+- O botão persistia sempre que havia mais resultados além dos 50 inicialmente carregados. Removi-o para manter o carregamento automático por rolagem, igual ao React.
+- `e2e/vue-review.pw.js` agora usa 152 obras de teste e confirma carregamentos sucessivos, ausência do botão em React/Vue no desktop e rolagem automática no Vue a 375 px.
+
+| Comando | Resultado |
+| --- | --- |
+| `npm run test:e2e -- e2e/vue-review.pw.js` | 3 cenários passaram, cobrindo várias páginas em desktop e celular e filtros de linha. |
+| `npm run test:coverage` | 371 testes passaram; cobertura de linhas 95,33% global e 95,13% em `src/vue`. |
+| `npm run lint` | Passou. |
+| `npm run build` | Passou com as entradas React e Vue. |
 
 ## Política de testes, commits e reversão
 

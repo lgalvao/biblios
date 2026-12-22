@@ -422,8 +422,5 @@ async function toggleRead(event, book) {
         </tbody>
       </table>
     </div>
-    <button v-if="visibleCount < results.length" type="button" class="btn btn-outline-secondary align-self-center m-3" @click="visibleCount += 50">
-      Show more
-    </button>
   </section>
 </template>

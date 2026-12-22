@@ -61,7 +61,13 @@ it('sorts works and clears the finish date only after confirmation', async () =>
   }
 })
 
-it('shows the remaining works when requested and resets the limit with a new search', async () => {
+it('loads the next page automatically when the end sentinel intersects and resets with a new search', async () => {
+  let intersect
+  vi.stubGlobal('IntersectionObserver', class {
+    constructor(callback) { intersect = callback }
+    observe = vi.fn()
+    disconnect = vi.fn()
+  })
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
     ok: true,
     json: async () => ({
@@ -70,8 +76,11 @@ it('shows the remaining works when requested and resets the limit with a new sea
     }),
   }))
   render(App, { global: { plugins: [createPinia()] } })
-  await fireEvent.click(await screen.findByRole('button', { name: 'Show more' }))
-  expect(screen.getByText('Work 50')).toBeVisible()
+  await screen.findByRole('button', { name: 'Work 49', exact: true })
+  expect(screen.queryByRole('button', { name: 'Show more' })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Work 50', exact: true })).toBeNull()
+  intersect([{ isIntersecting: true }])
+  expect(await screen.findByRole('button', { name: 'Work 50', exact: true })).toBeVisible()
   await fireEvent.update(screen.getByLabelText('Search collection'), 'Work')
   expect(screen.queryByText('Work 50')).toBeNull()
 })
