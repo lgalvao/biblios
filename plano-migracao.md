@@ -141,7 +141,7 @@ Os testes unitários também confirmam a observação do fim da lista.
 
 - [x] **Paridade funcional ampliada.** `vue-parity.pw.js` compara sequências ordenadas, IDs e autores dos resultados, inclusive títulos duplicados, consulta e total. A comparação exercita arraste do Atlas, seleção de país relacionado e retorno à Collection. `vue-atlas-export-parity.pw.js` compara CSV do Atlas (conteúdo, ordenação e nome), exportação Markdown reimportada pela interface com revisão de duplicatas e texto extraído do PDF entre React e Vue.
 - [x] **Formulários, capturas e acessibilidade.** `vue-form-parity.pw.js` salva capturas pareadas de cadastro, edição, lote, revisão de duplicatas e prévia CSV com dados, tema claro e viewport iguais. Confere valores, texto de revisão e geometria dos campos. Exercita toque, teclado, foco e alvos de toque em celular (375 px), tablet (820 px) e desktop (1366 px), nos temas claro e escuro. As capturas de mapeamentos após a inclusão e busca de alias também usam o mesmo catálogo e estado.
-- [x] Repetir lint, build, cobertura e Playwright sem falhas esperadas. A cobertura de linhas é 95,30% global e 95,14% em `src/vue`; os 47 cenários E2E passam nas duas entradas. A diferença medida de até 10 px na coluna de título aos 820 px mantém as mesmas quebras e altura de linha.
+- [x] Repetir lint, build, cobertura e Playwright sem falhas esperadas. A cobertura de linhas é 95,30% global e 95,13% em `src/vue`; os 47 cenários E2E passam nas duas entradas. A diferença medida de até 10 px na coluna de título aos 820 px mantém as mesmas quebras e altura de linha.
 - [ ] Rever as diferenças de UX que ainda aguardam sua validação, incluindo o foco de Undo em Vue após exclusão. Os resultados automatizados não substituem a comparação visual final.
 - [ ] Manter React em / e Vue em /vue.html até validação expressa do usuário. Só então trocar a entrada, remover React em commit separado, reinstalar com npm ci e validar o preview com SQLite temporário.
 
@@ -153,7 +153,7 @@ Os testes unitários também confirmam a observação do fim da lista.
 | `npm run test:e2e -- e2e/vue-form-parity.pw.js` | 2 cenários passaram após a inclusão da comparação do marcador obrigatório. |
 | `npm run lint` | Passou. |
 | `npm run build` | Passou com as entradas React e Vue. |
-| `npm run test:coverage` | 371 testes passaram; cobertura de linhas 95,30% global e 95,14% em `src/vue`. |
+| `npm run test:coverage` | 371 testes passaram; cobertura de linhas 95,30% global e 95,13% em `src/vue`. |
 | `npm run test:e2e` | 47 cenários passaram, sem falhas esperadas. |
 
 As capturas de cadastro e mapeamentos foram inspecionadas lado a lado. O formulário Vue agora também mostra o ícone de busca de metadados e o marcador de campo obrigatório usados no React. A disposição dos campos coincide; pequenas diferenças de altura e espaçamento permanecem dentro das tolerâncias medidas pelo teste. React segue disponível em `/` para sua validação visual.
