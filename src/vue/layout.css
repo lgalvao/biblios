@@ -59,16 +59,13 @@
   overflow-x: auto;
 }
 
-.vue-collection .collection-table {
-  min-width: 43rem;
-}
-
 .vue-collection .collection-table td {
   vertical-align: middle;
 }
 
-.vue-collection .vue-column-title {
-  min-width: 12rem;
+.vue-collection .vue-column-year {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 
 .vue-row-actions {
@@ -109,8 +106,6 @@
 }
 
 @media (max-width: 575px) {
-  .vue-collection .collection-table { min-width: 0; }
-  .vue-collection .vue-column-title { min-width: 0; }
   .vue-collection :is(.vue-column-author, .vue-column-year, .vue-column-country, .vue-column-originalLanguage, .vue-column-pages) {
     display: none;
   }

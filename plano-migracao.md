@@ -98,7 +98,17 @@ Os testes unitários também confirmam a observação do fim da lista.
 - [x] **Overview e navegação.** Vue agora mantém a Overview em seu próprio painel rolável e salva `scrollTop` ao abrir uma seleção. A navegação preserva foco, busca, categoria, ordem do índice e posição; a seleção também devolve o foco ao botão de retorno e zera a rolagem da tabela Collection. Clicar em Collection recolhe os detalhes expandidos. `e2e/vue-overview-parity.pw.js` compara esses fluxos com React e salva capturas antes e depois do retorno.
 - [x] **Editor.** Vue oferece sugestões de autores, idiomas e tags calculadas a partir do catálogo e de continentes e regiões do Atlas; mantém a lista de países. O Playwright compara as opções disponíveis em React e Vue e preenche o autor pelo teclado. Outro cenário compara sugestões de metadados e confirma que desfazer não apaga o título nem as páginas digitadas manualmente.
 - [x] **Avisos.** Vue agora encerra os avisos após 4,5 segundos, reinicia o prazo quando chega outro e limpa o timer ao desmontar. O Playwright usa relógio controlado para comparar exclusões consecutivas, desfazer e expiração. Diferença de foco registrada: Vue foca Undo e depois a obra restaurada; React deixa o foco no documento. Mantive o fluxo de foco do Vue como apoio ao teclado; falta sua validação final dessa diferença.
-- [ ] **Tabela.** A 820 px o Vue quebra anos de quatro dígitos. Revisar largura das células, bandeiras e espaçamento a 375 e 820 px. Comparar altura das linhas e legibilidade com títulos longos nos dois temas. A largura externa do cartão sozinha não detecta essas diferenças.
+- [x] **Tabela.** Em 820 px, Vue agora mantém o ano em uma linha, reserva nos cabeçalhos o mesmo espaço dos ícones de ordenação do React e usa imagens de bandeira de 20×15 px com fallback por emoji. As classes das colunas estão aplicadas ao cabeçalho e às células. Em 375 px, a tabela preserva os metadados na linha móvel sem transbordar a página. `e2e/vue-table-parity.pw.js` compara React/Vue, títulos longos, alturas e larguras das células, ano, bandeira e campos móveis a 820 e 375 px nos dois temas. A maior diferença medida entre células no tablet é 10 px na coluna de título; a quebra do título e a altura da linha permanecem iguais.
+
+### Verificação da tabela em 22/12/2026
+
+| Comando | Resultado |
+| --- | --- |
+| `npm run lint` | Passou. |
+| `npm run build` | Passou com as entradas React e Vue. |
+| `npm run test:coverage` | 371 testes passaram; cobertura global de linhas 95,31%. A entrada Vue ficou em 95,06%. |
+| `npm run test:e2e -- e2e/vue-table-parity.pw.js` | 1 cenário passou nos oito estados de viewport e tema; capturas salvas em `test-results/`. |
+| `npm run test:e2e` | 44 cenários passaram, incluindo fluxos exclusivos e comparações React/Vue. |
 
 ### Verificação do editor em 22/12/2026
 
@@ -131,7 +141,8 @@ Os testes unitários também confirmam a observação do fim da lista.
 
 - [ ] Ampliar vue-parity.pw.js. titlesInCollection compara presença de três títulos, sem verificar ordem ou IDs. Comparar sequências com títulos repetidos, arquivos filtrados e totais. Incluir arraste, países relacionados e ordem do CSV do Atlas, importação Markdown em lote e texto do PDF em ambas as versões.
 - [ ] Capturar também cadastro, edição, lote, revisão de duplicatas e prévia CSV no mesmo estado. Hoje as capturas do editor de mapas são feitas antes e depois da inclusão de um alias. Igualar dados, tema e viewport antes da comparação. Exercitar teclado, toque e foco nos três tamanhos.
-- [ ] Repetir lint, build, cobertura e Playwright sem falhas esperadas. Relatar resultados por entrada e registrar diferenças aceitas explicitamente.
+- [x] Repetir lint, build, cobertura e Playwright sem falhas esperadas. A cobertura global é 95,31% e `src/vue` fica em 95,06%; a suíte E2E passa com 44 cenários cobrindo as duas entradas. A diferença medida de até 10 px na coluna de título aos 820 px mantém as mesmas quebras e altura de linha.
+- [ ] Rever as diferenças de UX que ainda aguardam sua validação, incluindo o foco de Undo em Vue após exclusão. Os resultados automatizados não substituem a comparação visual final.
 - [ ] Manter React em / e Vue em /vue.html até validação expressa do usuário. Só então trocar a entrada, remover React em commit separado, reinstalar com npm ci e validar o preview com SQLite temporário.
 
 ## Política de testes, commits e reversão

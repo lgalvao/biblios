@@ -15,6 +15,7 @@ function RowFilter({ field, value, onFilter }) {
   const label = `Filter current results by ${field}: ${value}`;
   return (
     <button type="button" className={`${field}-link row-filter`}
+      data-testid={field === 'country' ? 'country-filter' : undefined}
       title={label} aria-label={label}
       onClick={event => {
         event.stopPropagation();
@@ -647,7 +648,7 @@ export default function BookTable({
 
       {/* Table */}
       <div ref={scrollArea} data-testid="collection-table-scroll" className="table-responsive">
-        <table className="collection-table table table-hover align-middle mb-0" style={{ fontSize: '0.85rem' }}>
+        <table className="collection-table table table-hover align-middle mb-0" aria-label="Works in collection" style={{ fontSize: '0.85rem' }}>
           <thead className="table-light sticky-top" style={{ zIndex: 10 }}>
             <tr>
               <th scope="col" className="ps-3" aria-label="Read" />
@@ -684,6 +685,7 @@ export default function BookTable({
             {visibleBooks.map(b => (
               <React.Fragment key={b.id}>
                 <tr 
+                  data-testid="collection-work-row"
                   className={expandedBookId === b.id ? 'table-active' : ''}
                   style={{ cursor: 'pointer' }}
                   onClick={() => {
@@ -724,7 +726,7 @@ export default function BookTable({
                         ))}
                       </div>
                     )}
-                    <div className="mobile-work-meta d-md-none" onClick={event => event.stopPropagation()}>
+                    <div className="mobile-work-meta d-md-none" data-testid="mobile-work-meta" onClick={event => event.stopPropagation()}>
                       <div className="mobile-work-facts">
                         {b.author && <RowFilter field="author" value={b.author} onFilter={onAuthorFilterChange} />}
                         {b.year && <span>{b.year}</span>}

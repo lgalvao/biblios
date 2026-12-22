@@ -3,7 +3,8 @@ import { computed, nextTick, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { ChevronDown, ChevronUp, CircleHelp, Pencil, Search, Trash2, X } from '@lucide/vue'
 import { centuryLabel, collectionOptions, indexCollection, searchCollection } from '../utils/collectionSearch.js'
 import { filterCollection } from '../utils/collectionFilters.js'
-import { getCountryFlag, sortBooks } from '../utils/dataUtils.js'
+import { sortBooks } from '../utils/dataUtils.js'
+import CountryFlag from './CountryFlag.vue'
 import CollectionExports from './CollectionExports.vue'
 import WorkDetails from './WorkDetails.vue'
 import { useLibraryStore } from './libraryStore.js'
@@ -363,43 +364,45 @@ async function toggleRead(event, book) {
         <thead class="table-light sticky-top" style="z-index: 10">
           <tr>
             <th scope="col" class="ps-3" aria-label="Read" />
-            <th v-for="[field, title] in columns" :key="field" scope="col" :class="field === 'author' || field === 'year' || field === 'country' || field === 'originalLanguage' || field === 'category' || field === 'pages' ? 'd-none d-md-table-cell' : ''"
+            <th v-for="[field, title] in columns" :key="field" scope="col" :class="[field === 'author' || field === 'year' || field === 'country' || field === 'originalLanguage' || field === 'category' || field === 'pages' ? 'd-none d-md-table-cell' : '', `vue-column-${field}`]"
                 :aria-sort="sort.column === field ? (sort.direction === 'asc' ? 'ascending' : 'descending') : undefined">
-              <button type="button" class="column-sort" @click="changeSort(field)">{{ title }}<ChevronUp v-if="sort.column === field && sort.direction === 'asc'" :size="13" /><ChevronDown v-else-if="sort.column === field" :size="13" /></button>
+              <button type="button" class="column-sort" @click="changeSort(field)">{{ title }}<ChevronUp v-if="sort.column === field && sort.direction === 'asc'" :size="12" aria-hidden="true" /><ChevronDown v-else-if="sort.column === field" :size="12" aria-hidden="true" /><ChevronUp v-else :size="12" aria-hidden="true" /></button>
             </th>
             <th scope="col" class="text-end pe-3">Actions</th>
           </tr>
         </thead>
         <tbody>
           <template v-for="book in results.slice(0, visibleCount)" :key="book.id">
-          <tr :class="{ 'table-active': expandedId === book.id }" style="cursor: pointer" @click="toggleDetails(book.id)">
+          <tr data-testid="collection-work-row" :class="{ 'table-active': expandedId === book.id }" style="cursor: pointer" @click="toggleDetails(book.id)">
             <td class="ps-3" style="cursor: default" @click.stop>
               <input class="form-check-input" type="checkbox" :checked="book.read" :disabled="library.syncStatus !== 'synced'"
                      :aria-label="'Mark ' + book.title + ' as read'" @change="toggleRead($event, book)">
             </td>
-            <td>
+            <td class="vue-column-title">
+              <div class="d-block">
               <button :ref="element => element ? titleButtons.set(book.id, element) : titleButtons.delete(book.id)"
                       type="button" class="book-details-toggle" :aria-expanded="expandedId === book.id"
                       @click.stop="toggleDetails(book.id)"><span>{{ book.title }}</span><ChevronUp v-if="expandedId === book.id" :size="13" /><ChevronDown v-else :size="13" /></button>
               <span v-if="book.startedOn && !book.read" class="badge text-bg-info ms-2">In progress</span>
+              </div>
               <div v-if="book.tags?.length" class="d-flex flex-wrap align-items-center gap-1 mt-1" @click.stop>
                 <button v-for="tag in book.tags" :key="tag" type="button" class="badge bg-secondary-subtle text-secondary-emphasis border rounded-pill py-0 px-2"
                         :title="'Search for ' + tag" @click="query = tag">{{ tag }}</button>
               </div>
-              <div class="mobile-work-meta d-md-none" @click.stop>
+              <div class="mobile-work-meta d-md-none" data-testid="mobile-work-meta" @click.stop>
                 <div class="mobile-work-facts">
-                  <button v-if="book.author" type="button" class="author-link row-filter" :data-explore="'author'" @click="filterFromRow('author', book.author)">{{ book.author }}</button>
+                  <button v-if="book.author" type="button" class="author-link row-filter" :data-explore="'author'" :aria-label="'Filter current results by author: ' + book.author" @click="filterFromRow('author', book.author)"><span>{{ book.author }}</span></button>
                   <span v-if="book.year">{{ book.year }}</span><span v-if="book.pages > 0">{{ book.pages }} pages</span><span v-if="book.category">{{ book.category }}</span>
                 </div>
-                <button v-if="book.country" type="button" class="country-link row-filter" :data-explore="'country'" @click="filterFromRow('country', book.country)">{{ getCountryFlag(book.country) }} {{ book.country }}</button>
+                <button v-if="book.country" type="button" data-testid="country-filter" class="country-link row-filter" :data-explore="'country'" :aria-label="'Filter current results by country: ' + book.country" @click="filterFromRow('country', book.country)"><CountryFlag :country-name="book.country" /><span>{{ book.country }}</span></button>
               </div>
             </td>
-            <td class="d-none d-md-table-cell text-muted"><button v-if="book.author" type="button" class="author-link row-filter" :data-explore="'author'" :aria-label="'Filter current results by author: ' + book.author" @click.stop="filterFromRow('author', book.author)">{{ book.author }}</button></td>
-            <td class="d-none d-md-table-cell">{{ book.year }}</td>
-            <td class="d-none d-md-table-cell"><button v-if="book.country" type="button" class="country-link row-filter" :data-explore="'country'" :aria-label="'Filter current results by country: ' + book.country" @click.stop="filterFromRow('country', book.country)">{{ getCountryFlag(book.country) }} {{ book.country }}</button></td>
-            <td class="d-none d-md-table-cell text-muted"><button v-if="book.originalLanguage" type="button" class="language-link row-filter" :data-explore="'language'" :aria-label="'Filter current results by language: ' + book.originalLanguage" @click.stop="filterFromRow('language', book.originalLanguage)">{{ book.originalLanguage }}</button></td>
-            <td class="d-none d-md-table-cell text-muted"><button v-if="book.category" type="button" class="category-link row-filter" :aria-label="'Filter current results by category: ' + book.category" @click.stop="filterFromRow('category', book.category)">{{ book.category }}</button></td>
-            <td class="d-none d-md-table-cell">{{ book.pages }}</td>
+            <td class="vue-column-author d-none d-md-table-cell text-muted"><button v-if="book.author" type="button" class="author-link row-filter" :data-explore="'author'" :aria-label="'Filter current results by author: ' + book.author" @click.stop="filterFromRow('author', book.author)"><span>{{ book.author }}</span></button></td>
+            <td class="vue-column-year d-none d-md-table-cell">{{ book.year }}</td>
+            <td class="vue-column-country d-none d-md-table-cell"><button v-if="book.country" type="button" data-testid="country-filter" class="country-link row-filter" :data-explore="'country'" :aria-label="'Filter current results by country: ' + book.country" @click.stop="filterFromRow('country', book.country)"><CountryFlag :country-name="book.country" /><span>{{ book.country }}</span></button></td>
+            <td class="vue-column-originalLanguage d-none d-md-table-cell text-muted"><button v-if="book.originalLanguage" type="button" class="language-link row-filter" :data-explore="'language'" :aria-label="'Filter current results by language: ' + book.originalLanguage" @click.stop="filterFromRow('language', book.originalLanguage)"><span>{{ book.originalLanguage }}</span></button></td>
+            <td class="vue-column-category d-none d-md-table-cell text-muted"><button v-if="book.category" type="button" class="category-link row-filter" :aria-label="'Filter current results by category: ' + book.category" @click.stop="filterFromRow('category', book.category)"><span>{{ book.category }}</span></button></td>
+            <td class="vue-column-pages d-none d-md-table-cell">{{ book.pages }}</td>
             <td class="text-end pe-3" @click.stop>
               <div class="work-row-actions">
               <button type="button" class="work-row-action work-row-edit" :aria-label="'Edit ' + book.title" title="Edit" @click="emit('edit', book)"><Pencil :size="16" aria-hidden="true" /></button>

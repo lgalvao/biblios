@@ -75,7 +75,7 @@ it('keeps the current search when applying an author filter from a row', async (
   render(CollectionView)
   const search = screen.getByRole('textbox', { name: 'Search collection' })
   await fireEvent.update(search, 'Alpha')
-  const author = screen.getByRole('button', { name: 'Filter current results by author: Alice Writer' })
+  const author = within(screen.getByTestId('mobile-work-meta')).getByRole('button', { name: 'Filter current results by author: Alice Writer' })
   await fireEvent.click(author)
   expect(search).toHaveValue('Alpha')
   expect(screen.getByRole('button', { name: 'Alpha Story', exact: true })).toBeVisible()

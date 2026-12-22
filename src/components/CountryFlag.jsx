@@ -11,13 +11,14 @@ export default function CountryFlag({ countryName, className = "" }) {
   const code = getCountryCode(countryName);
   
   if (!code) {
-    return <span className={className} title={`No code for ${countryName}`}>{getCountryFlag(countryName)}</span>;
+    return <span data-testid="country-flag" className={className} title={`No code for ${countryName}`}>{getCountryFlag(countryName)}</span>;
   }
 
   const url = `https://flagcdn.com/w40/${code.toLowerCase()}.png`;
 
   return (
     <img 
+      data-testid="country-flag"
       src={url} 
       alt={`${countryName} flag`}
       title={`${countryName} (${code})`}
