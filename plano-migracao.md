@@ -205,7 +205,7 @@ A suíte E2E completa não foi repetida para esta alteração de texto e apresen
 | `npm run test:e2e` | 51 cenários passaram com SQLite temporário. |
 | `npm run test:e2e:preview` | 1 cenário passou no build de produção e servidor de preview com SQLite temporário. |
 
-O teste de preview reconstrói a aplicação, cria um banco descartável e exercita `/` via interface e API. `e2e/preview-server.mjs` e `playwright.preview.config.mjs` mantêm essa checagem disponível para futuras alterações.
+O teste de preview reconstrói a aplicação, cria um banco descartável e exercita `/` via interface e API. `e2e/server.mjs --preview` e `playwright.preview.config.mjs` mantêm essa checagem disponível para futuras alterações.
 
 ## Atualização de dependências em 22/12/2026
 

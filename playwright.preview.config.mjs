@@ -8,7 +8,7 @@ export default defineConfig({
   workers: 1,
   use: { baseURL },
   webServer: {
-    command: 'npm run build && node e2e/preview-server.mjs',
+    command: 'npm run build && node e2e/server.mjs --preview',
     url: baseURL,
     timeout: 120_000,
     gracefulShutdown: { signal: 'SIGTERM', timeout: 5000 },
