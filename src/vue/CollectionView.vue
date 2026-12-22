@@ -64,7 +64,12 @@ const authorMatches = computed(() => options.value.authors.filter(author =>
 const index = computed(() => indexCollection(library.books, extended.value))
 const matchingWorks = computed(() => searchCollection(index.value, query.value))
 const results = computed(() => sortBooks(filterCollection(matchingWorks.value, { ...filters, ...importedScope.value }), sort.column, sort.direction))
+const originChips = computed(() => [
+  importedScope.value?.atlasQuery && ['Title or author', importedScope.value.atlasQuery, () => { importedScope.value.atlasQuery = '' }],
+  importedScope.value?.group && [importedScope.value.group.field[0].toUpperCase() + importedScope.value.group.field.slice(1), importedScope.value.group.label, () => { importedScope.value.group = null }],
+].filter(Boolean))
 const exportDetails = computed(() => [
+  ...originChips.value.map(([label, value]) => label + ': ' + value),
   query.value.trim() && `Search (${extended.value ? 'extended' : 'standard'}): ${query.value.trim()}`,
   ...Object.entries({
     Category: filters.selectedCategory, Author: filters.selectedAuthor, Country: filters.selectedCountry,
@@ -75,8 +80,7 @@ const exportDetails = computed(() => [
   filters.filterPagesDir !== 'all' && 'Pages: ' + [filters.filterPagesDir, filters.filterPagesVal, filters.filterPagesValMax].filter(Boolean).join(' '),
 ].filter(Boolean))
 const chips = computed(() => [
-  importedScope.value?.atlasQuery && ['Title or author', importedScope.value.atlasQuery, () => { importedScope.value.atlasQuery = '' }],
-  importedScope.value?.group && [importedScope.value.group.field[0].toUpperCase() + importedScope.value.group.field.slice(1), importedScope.value.group.label, () => { importedScope.value.group = null }],
+  ...originChips.value,
   props.originName && filters.selectedCategory !== 'all' && ['Category', filters.selectedCategory, () => { filters.selectedCategory = 'all'; emit('category-change', 'all'); if (importedScope.value) importedScope.value.category = 'all' }],
   filters.selectedCountry && ['Country', filters.selectedCountry, () => { filters.selectedCountry = '' }],
   filters.selectedAuthor && ['Author', filters.selectedAuthor, () => { filters.selectedAuthor = '' }],

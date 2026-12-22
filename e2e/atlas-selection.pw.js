@@ -1,3 +1,5 @@
+import { readFile } from 'node:fs/promises'
+import { pdfPages } from './pdf-text.mjs'
 import { expect, test } from '@playwright/test'
 
 test('Atlas shares the same geographic and text selection with Collection', async ({ page }) => {
@@ -27,6 +29,14 @@ test('Atlas shares the same geographic and text selection with Collection', asyn
   await expect(page.getByRole('button', { name: 'Atlas Transfer River 1', exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Atlas Transfer River 2', exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Atlas Transfer Lake 3', exact: true })).toBeHidden()
+  await page.getByTestId('collection-scroll').getByLabel('Export', { exact: true }).click()
+  const [file] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: 'Statistics as PDF' }).click(),
+  ])
+  const [summary] = await pdfPages(await readFile(await file.path()))
+  expect(summary).toContain('Country: UK')
+  expect(summary).toContain('Title or author: Atlas Transfer River')
   await page.getByRole('button', { name: /Back to Atlas/ }).click()
   await expect(panel.getByRole('searchbox')).toHaveValue('Atlas Transfer River')
   await expect(panel.getByRole('row').nth(1)).toContainText('Atlas Transfer River 2')

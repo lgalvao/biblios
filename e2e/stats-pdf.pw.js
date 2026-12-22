@@ -57,6 +57,13 @@ test('exports a paginated statistics report with the selected scope and counts',
     await trigger.click()
     await expect(page.getByTestId('collection-scroll')).toBeVisible()
     expect(await table.evaluate(element => element.scrollTop)).toBe(0)
+    await page.getByTestId('collection-scroll').getByLabel('Export', { exact: true }).click()
+    const [report] = await Promise.all([
+      page.waitForEvent('download'),
+      page.getByRole('button', { name: 'Statistics as PDF' }).click(),
+    ])
+    const [summary] = await pdfPages(await readFile(await report.path()))
+    expect(summary).toContain('Author: ' + author)
     await page.getByRole('button', { name: /Back to Overview/ }).click()
     await expect(page.getByTestId('overview-scroll')).toBeVisible()
     await expect(trigger).toBeFocused()
