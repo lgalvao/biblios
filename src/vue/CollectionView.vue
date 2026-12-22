@@ -31,7 +31,9 @@ const collection = ref(null)
 const tableScroll = ref(null)
 const advanced = ref(null)
 const deletionId = ref(null)
+const loadSentinel = ref(null)
 let deleteTimer
+let loadObserver
 const titleButtons = new Map()
 const authorQuery = ref('')
 const sort = reactive({ column: 'title', direction: 'asc' })
@@ -89,8 +91,21 @@ const chips = computed(() => [
 ].filter(Boolean))
 const hasFilters = computed(() => chips.value.length > 0 || filters.selectedCategory !== 'all')
 watch([query, extended, filters, sort], () => { visibleCount.value = 50 })
+watch([() => results.value.length, visibleCount, loadSentinel], () => {
+  loadObserver?.disconnect()
+  if (!loadSentinel.value || visibleCount.value >= results.value.length) return
+  loadObserver = new IntersectionObserver(entries => {
+    if (entries[0]?.isIntersecting && visibleCount.value < results.value.length) {
+      visibleCount.value = Math.min(visibleCount.value + 50, results.value.length)
+    }
+  })
+  loadObserver.observe(loadSentinel.value)
+}, { flush: 'post', immediate: true })
 watch(() => props.category, category => { filters.selectedCategory = category })
-onBeforeUnmount(() => clearTimeout(deleteTimer))
+onBeforeUnmount(() => {
+  clearTimeout(deleteTimer)
+  loadObserver?.disconnect()
+})
 
 watch(() => props.selection, selection => {
   if (!selection) {
@@ -150,7 +165,7 @@ function filterFromRow(field, value) {
     return
   }
   const filterName = explorationFilters[field]
-  if (filterName) explore(field, value)
+  if (filterName) filters[filterName] = value
 }
 
 function toggleDetails(id) {
@@ -389,7 +404,7 @@ async function toggleRead(event, book) {
             <td colspan="9" class="p-0 border-0"><WorkDetails v-model:expanded="descriptionExpanded" :book="book" @explore="explore" /></td>
           </tr>
           </template>
-          <tr v-if="visibleCount < results.length" aria-hidden="true"><td colspan="9" class="text-center p-2 text-body-secondary small border-0">Loading more…</td></tr>
+          <tr v-if="visibleCount < results.length" ref="loadSentinel" aria-hidden="true"><td colspan="9" class="text-center p-2 text-body-secondary small border-0">Loading more…</td></tr>
         </tbody>
       </table>
     </div>

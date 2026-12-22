@@ -112,7 +112,7 @@ test('Vue restores search, sort, expanded description, focus and scroll after ex
       ...base, title: 'Vue Explore Volume ' + String(index + 1).padStart(2, '0'),
       author: 'Vue Explorer', year: '1990', category: 'Stories', description,
     })),
-    { ...base, title: 'Another work by the same author', author: 'Vue Explorer', year: '2000', category: 'Novel' },
+    { ...base, title: 'Another work by the same author', author: 'Vue Explorer', year: '2000', category: 'Stories' },
   ])
   await page.goto('/vue.html')
   const search = page.getByLabel('Search collection')
@@ -150,9 +150,10 @@ test('Vue restores search, sort, expanded description, focus and scroll after ex
   const rowAuthor = page.getByRole('button', { name: 'Filter current results by author: Vue Explorer' }).first()
   await rowAuthor.click()
   const rowBack = page.getByRole('button', { name: 'Back to previous results' })
-  await expect(rowBack).toBeFocused()
-  await rowBack.click()
-  await expect(search).toBeFocused()
+  await expect(rowBack).toBeHidden()
+  await expect(search).toHaveValue('Vue Explore Volume')
+  await expect(page.getByRole('combobox', { name: 'Category' })).toHaveValue('Stories')
+  await expect(page.getByRole('button', { name: 'Another work by the same author', exact: true })).toBeHidden()
 })
 
 test('Vue creates and edits a work with the same ID', async ({ page, request }) => {

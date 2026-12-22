@@ -34,5 +34,6 @@ test('individual entry saves normalized fields after explicit duplicate confirma
   const accept = page.waitForEvent('dialog').then(dialog => dialog.accept())
   await Promise.all([accept, save.click()])
   await expect(editor).toBeHidden()
+  await page.getByLabel('Search collection').fill(title)
   await expect(page.getByRole('button', { name: title, exact: true })).toHaveCount(2)
 })

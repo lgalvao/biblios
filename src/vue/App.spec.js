@@ -122,7 +122,8 @@ it('restores the original Collection view after following a related author', asy
   await fireEvent.update(search, 'First')
   await fireEvent.update(screen.getByRole('combobox', { name: 'Global category' }), 'Stories')
   await fireEvent.click(screen.getByRole('button', { name: first.title, exact: true }))
-  const authorLink = screen.getAllByRole('button', { name: first.author, exact: true })[0]
+  const details = screen.getByRole('region', { name: 'Details for ' + first.title })
+  const authorLink = within(details).getByRole('button', { name: first.author, exact: true })
   await fireEvent.click(authorLink)
   const back = screen.getByRole('button', { name: 'Back to previous results' })
   await waitFor(() => expect(back).toHaveFocus())

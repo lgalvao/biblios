@@ -62,10 +62,21 @@ A migração continua aberta. A medição anterior reúne React, Vue e código c
 
 ### P1 — Divergências reproduzidas com Playwright
 
-Execute `npm run test:e2e -- e2e/vue-review.pw.js`. Cada cenário usa 52 obras fictícias no SQLite temporário, 51 correspondentes à busca e uma do mesmo autor fora dela. As capturas registram a rolagem e o filtro a 1366×768. As duas comparações finais usam `test.fail`. O resultado “2 passed” significa que as duas divergências esperadas ocorreram. Remover cada marcação ao corrigir o respectivo comportamento.
+Em 22/12/2026, corrigi os dois casos em `CollectionView.vue`. `e2e/vue-review.pw.js` compara os fluxos React e Vue com o SQLite temporário, usa seletores acessíveis e registra capturas em 1366×768. Os cenários não usam mais `test.fail`.
 
-- [ ] **Filtro da linha amplia a seleção.** Ao clicar no autor, React manteve a consulta e Vue apagou a consulta e incluiu a obra externa. Em CollectionView.vue, filterFromRow chama explore. Aplicar apenas o filtro correspondente como em BookTable.jsx e reservar a exploração global aos detalhes. Comparar autor, país e idioma com categoria e busca ativas, inclusive no CSV. Corrigir as expectativas de retorno em CollectionView.spec.js, App.spec.js e vue-entry.pw.js, distinguindo o botão da linha daquele dos detalhes.
-- [ ] **A rolagem para em 50 obras.** React mostrou a 51ª ao chegar ao fim. Vue exibiu “Loading more…” e aguardou o botão manual. Restaurar a observação do fim da lista de BookTable.jsx, mantendo o botão como alternativa. Conferir 101 registros, troca de filtro, retorno da exploração e rolagem no celular, sem omissões ou duplicatas.
+- [x] **Filtro da linha ampliava a seleção.** Autor, país, idioma e categoria agora só atualizam o filtro correspondente. A consulta e a categoria atual permanecem ativas; a exploração global continua disponível nos detalhes. O Playwright confirma que uma obra fora da consulta continua oculta. `CollectionView.spec.js` cobre o filtro da linha e separa esse caso da exploração em detalhes.
+- [x] **A rolagem parava em 50 obras.** Vue agora observa o fim da lista e carrega o próximo grupo de até 50 obras. O botão “Show more” continua disponível como alternativa. O Playwright confirma a 51ª obra após rolar o contêiner em React e Vue.
+
+### Verificação das correções P1 em 22/12/2026
+
+| Comando | Resultado |
+| --- | --- |
+| `npm run lint` | Passou. |
+| `npm run build` | Passou com as entradas React e Vue. |
+| `npm run test:coverage` | 363 testes passaram; cobertura global de linhas 95,11%. |
+| `npm run test:e2e -- e2e/vue-entry.pw.js e2e/vue-review.pw.js e2e/work-form.pw.js` | 15 cenários passaram. |
+
+Os testes unitários também confirmam a observação do fim da lista. A suíte Playwright completa ainda precisa ser repetida após estas correções.
 
 ### P1 — Riscos encontrados na leitura do código
 
