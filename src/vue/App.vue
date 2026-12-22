@@ -149,8 +149,9 @@ async function reviewCsv(event) {
     const csvText = await file.text()
     const result = previewUpdates(csvText, library.books)
     if (preview.value === current) preview.value = { name: file.name, csvText, ...result }
-  } catch {
-    if (preview.value === current) preview.value = { ...pending, loading: false, errors: ['Could not read this CSV.'] }
+  } catch (error) {
+    const message = error instanceof Error && error.message ? error.message : 'Could not read this CSV.'
+    if (preview.value === current) preview.value = { ...pending, loading: false, errors: [message] }
   }
 }
 

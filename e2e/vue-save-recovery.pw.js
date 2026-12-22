@@ -27,7 +27,7 @@ async function failNextWrite(page) {
 test('Vue keeps the Collection view after a failed read update and reloads saved data', async ({ page, request }) => {
   const title = 'Vue Read Recovery'
   await seedWorks(request, [{ ...base, title, year: '1900', category: 'Stories' }])
-  await page.goto('/vue.html')
+  await page.goto('/')
   const search = page.getByLabel('Search collection')
   await search.fill(title)
   await failNextWrite(page)
@@ -48,7 +48,7 @@ test('Vue keeps the Collection view after a failed read update and reloads saved
 
 test('Vue keeps mapping edits after a revision conflict and asks for review before retry', async ({ page, request }) => {
   await seedWorks(request, [{ ...base, title: 'Vue Mapping Recovery', year: '1900', category: 'Stories' }])
-  await page.goto('/vue.html')
+  await page.goto('/')
   await page.getByLabel('Settings').click()
   await page.getByRole('button', { name: 'Atlas Editor' }).click()
   const editor = page.getByRole('region', { name: 'Atlas Mapping Editor' })
@@ -99,7 +99,7 @@ test('Vue preserves a CSV review after a failed update and allows retry with fre
   await seedWorks(request, [{ ...base, title, year: '1900', category: 'Stories' }])
   const { books } = await (await request.get('/api/books')).json()
   const id = books.find(book => book.title === title).id
-  await page.goto('/vue.html')
+  await page.goto('/')
   await page.getByLabel('Settings').click()
   await page.getByRole('button', { name: 'Update works from CSV' }).click()
   await page.getByLabel('Choose CSV updates').setInputFiles({

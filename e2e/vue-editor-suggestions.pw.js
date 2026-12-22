@@ -21,47 +21,38 @@ async function optionValues(list) {
   return list.locator('option').evaluateAll(options => options.map(option => option.value))
 }
 
-test('React and Vue provide matching editor suggestions and keyboard selection', async ({ page, request }) => {
+test('Vue provides editor suggestions and supports keyboard selection', async ({ page, request }) => {
   await seedSuggestionWorks(request)
 
-  const recordedSuggestions = []
-  for (const app of [
-    { name: 'React', route: '/' },
-    { name: 'Vue', route: '/vue.html' },
-  ]) {
-    await page.goto(app.route)
-    await page.getByRole('button', { name: 'Add work', exact: true }).click()
-    const editor = page.getByRole('dialog', { name: 'Add work' })
-    await expect(editor).toBeVisible()
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Add work', exact: true }).click()
+  const editor = page.getByRole('dialog', { name: 'Add work' })
+  await expect(editor).toBeVisible()
 
-    const suggestions = {
-      author: await optionValues(editor.getByTestId('author-suggestions')),
-      language: await optionValues(editor.getByTestId('language-suggestions')),
-      country: await optionValues(editor.getByTestId('country-suggestions')),
-      tags: await optionValues(editor.getByTestId('tag-suggestions')),
-    }
-    expect(suggestions.author).toEqual(expect.arrayContaining(['Author Alpha', 'Author Beta']))
-    expect(suggestions.language).toEqual(expect.arrayContaining(['French', 'Portuguese']))
-    expect(suggestions.country).toContain('Brazil')
-    expect(suggestions.tags).toEqual(expect.arrayContaining(['fiction', 'history', 'memoir']))
-    recordedSuggestions.push(suggestions)
-
-    const author = editor.getByLabel('Author')
-    await author.pressSequentially('Author Alpha')
-    await author.press('Tab')
-    await expect(author).toHaveValue('Author Alpha')
-    await expect(editor.getByLabel('Country')).toHaveValue('Brazil')
-    await expect(editor.getByLabel('Original language')).toHaveValue('Portuguese')
-
-    await editor.getByLabel('Country').fill('Newland')
-    expect(await optionValues(editor.getByTestId('continent-suggestions'))).toContain('Europe')
-    expect(await optionValues(editor.getByTestId('region-suggestions'))).toContain('Western Europe')
-
-    const cancel = editor.getByRole('button', { name: 'Cancel' })
-    page.once('dialog', dialog => dialog.accept())
-    await cancel.click()
-    await expect(editor).toBeHidden()
+  const suggestions = {
+    author: await optionValues(editor.getByTestId('author-suggestions')),
+    language: await optionValues(editor.getByTestId('language-suggestions')),
+    country: await optionValues(editor.getByTestId('country-suggestions')),
+    tags: await optionValues(editor.getByTestId('tag-suggestions')),
   }
+  expect(suggestions.author).toEqual(expect.arrayContaining(['Author Alpha', 'Author Beta']))
+  expect(suggestions.language).toEqual(expect.arrayContaining(['French', 'Portuguese']))
+  expect(suggestions.country).toContain('Brazil')
+  expect(suggestions.tags).toEqual(expect.arrayContaining(['fiction', 'history', 'memoir']))
 
-  expect(recordedSuggestions[1]).toEqual(recordedSuggestions[0])
+  const author = editor.getByLabel('Author')
+  await author.pressSequentially('Author Alpha')
+  await author.press('Tab')
+  await expect(author).toHaveValue('Author Alpha')
+  await expect(editor.getByLabel('Country')).toHaveValue('Brazil')
+  await expect(editor.getByLabel('Original language')).toHaveValue('Portuguese')
+
+  await editor.getByLabel('Country').fill('Newland')
+  expect(await optionValues(editor.getByTestId('continent-suggestions'))).toContain('Europe')
+  expect(await optionValues(editor.getByTestId('region-suggestions'))).toContain('Western Europe')
+
+  const cancel = editor.getByRole('button', { name: 'Cancel' })
+  page.once('dialog', dialog => dialog.accept())
+  await cancel.click()
+  await expect(editor).toBeHidden()
 })

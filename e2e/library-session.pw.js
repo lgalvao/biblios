@@ -5,9 +5,9 @@ test('recovers from a failed catalog load and uses the saved revision for the ne
   await page.route('**/api/books', failLoad)
   await page.goto('/')
   const error = page.getByRole('alert')
-  await expect(error).toContainText('Could not confirm the database operation')
+  await expect(error).toContainText('Could not load the collection.')
   await page.unroute('**/api/books', failLoad)
-  await error.getByRole('button', { name: 'Reload', exact: true }).click()
+  await error.getByRole('button', { name: 'Retry', exact: true }).click()
   await expect(error).toBeHidden()
 
   await page.getByRole('button', { name: 'Add work', exact: true }).click()

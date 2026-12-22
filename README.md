@@ -2,7 +2,7 @@
 
 [Plano de melhorias e retomada](./plano-melhorias.md)
 
-Catálogo de literatura mundial em React e SQLite. **Collection** permite explorar e
+Catálogo de literatura mundial em Vue 3 e SQLite. **Collection** permite explorar e
 editar obras. **Overview** apresenta a composição do acervo e inclui o histórico
 pessoal em um painel recolhido. **Atlas** organiza as obras por continente, região
 e país. A engrenagem abre **Settings**, com o editor do Atlas e as ferramentas do catálogo.
@@ -26,7 +26,7 @@ Use Node 24.12 ou posterior com o módulo nativo
   `npm run build` seguido de `npm run preview`. A API local é necessária.
 - Para usar outra base, defina `BIBLIOS_DB` com um caminho absoluto antes de
   executar os comandos, preferencialmente fora do diretório servido pelo Vite.
-- Rode `npm test -- --run`, `npm run lint` e `npm run build` para verificar o projeto.
+- Rode `npm run test:coverage`, `npm run lint` e `npm run build` para verificar o projeto.
 - Para os testes de interface, instale o Chromium com `npx playwright install chromium` e rode `npm run test:e2e`. A suíte usa um banco SQLite temporário.
 
 ## Dados e recuperação

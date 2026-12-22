@@ -2,9 +2,9 @@
 
 ## Objetivo e estratégia
 
-Concluir a interface Vue 3 mantendo o uso local, os dados e os fluxos do Biblios. O React permanece disponível em `/` até o usuário validar a experiência Vue. A entrada Vue fica em `/vue.html` durante a revisão; só depois da validação ocorre a troca final.
+Concluir a interface Vue 3 mantendo o uso local, os dados e os fluxos do Biblios. Após a validação visual do usuário, a aplicação Vue passou a ser a única entrada em `/` e o código React foi removido.
 
-A migração é feita em uma branch dedicada e mantém as duas entradas independentes. O React serve como referência para comparar telas e comportamentos. Não remover a entrada, os componentes ou as dependências React antes da validação do usuário.
+Durante a migração, React serviu como referência para comparar telas e comportamentos. A troca final foi feita depois da validação visual expressa do usuário.
 
 O trabalho fica restrito ao cliente e às ferramentas de desenvolvimento. Manter os endpoints, o esquema SQLite, a geração de backups, os contratos de revisão e os formatos de importação e exportação. Deixar mudanças de produto e curadoria para o plano de melhorias.
 
@@ -28,9 +28,9 @@ O trabalho fica restrito ao cliente e às ferramentas de desenvolvimento. Manter
 - Preservar as chaves existentes de tema em `localStorage` e de rascunho em `sessionStorage`. Restaurar o rascunho depois da carga do acervo, respeitando os conflitos detectados por `recoverFields`.
 - Manter referências a elementos do DOM e posições de rolagem junto à interface. Restaurar foco e rolagem após `nextTick` e a montagem do conteúdo assíncrono.
 
-## Progresso na branch `migracao/vue3`
+## Histórico da migração
 
-O Vue 3 com Pinia está disponível em `/vue.html`; React permanece em `/`. Node 26.7.0 e npm 12.2.3. Vite constrói as duas entradas e mantém seus pacotes separados.
+O Vue 3 com Pinia é a única aplicação em `/`. `index.html` carrega `src/vue/main.js`; o build produz apenas a entrada Vue.
 
 ### Inventário de recursos em revisão
 
@@ -52,9 +52,9 @@ O Vue 3 com Pinia está disponível em `/vue.html`; React permanece em `/`. Node
 
 Os screenshots ficam em `test-results/` e incluem as telas React e Vue da Collection em 375 px e 820 px, além dos fluxos de Overview, Atlas, mapeamentos e exclusão. Os arquivos são artefatos locais ignorados pelo Git.
 
-### Pontos para validação visual do usuário
+### Validação visual final em 22/12/2026
 
-As capturas em 820 px mostram diferenças de largura e quebra de texto entre as colunas de ano, país, idioma e categoria. As bandeiras também diferem em alguns países: a tela React usa imagens e Vue usa emojis. Os testes confirmam alinhamento do contêiner, ausência de transbordamento horizontal da página e os fluxos funcionais; esses detalhes visuais ainda precisam da sua revisão.
+O usuário validou a versão Vue. Os testes de tablet e celular confirmam cabeçalho estável, tabela legível, controles dentro da tela e carregamento automático por rolagem.
 
 ## Auditoria de paridade em 5c9db6d
 
@@ -97,7 +97,7 @@ Os testes unitários também confirmam a observação do fim da lista.
 
 - [x] **Overview e navegação.** Vue agora mantém a Overview em seu próprio painel rolável e salva `scrollTop` ao abrir uma seleção. A navegação preserva foco, busca, categoria, ordem do índice e posição; a seleção também devolve o foco ao botão de retorno e zera a rolagem da tabela Collection. Clicar em Collection recolhe os detalhes expandidos. `e2e/vue-overview-parity.pw.js` compara esses fluxos com React e salva capturas antes e depois do retorno.
 - [x] **Editor.** Vue oferece sugestões de autores, idiomas e tags calculadas a partir do catálogo e de continentes e regiões do Atlas; mantém a lista de países. O Playwright compara as opções disponíveis em React e Vue e preenche o autor pelo teclado. Outro cenário compara sugestões de metadados e confirma que desfazer não apaga o título nem as páginas digitadas manualmente.
-- [x] **Avisos.** Vue agora encerra os avisos após 4,5 segundos, reinicia o prazo quando chega outro e limpa o timer ao desmontar. O Playwright usa relógio controlado para comparar exclusões consecutivas, desfazer e expiração. Diferença de foco registrada: Vue foca Undo e depois a obra restaurada; React deixa o foco no documento. Mantive o fluxo de foco do Vue como apoio ao teclado; falta sua validação final dessa diferença.
+- [x] **Avisos.** Vue agora encerra os avisos após 4,5 segundos, reinicia o prazo quando chega outro e limpa o timer ao desmontar. O Playwright usa relógio controlado para comparar exclusões consecutivas, desfazer e expiração. Diferença de foco registrada: Vue foca Undo e depois a obra restaurada; React deixa o foco no documento. O usuário validou o fluxo de foco da versão Vue.
 - [x] **Tabela.** Em 820 px, Vue agora mantém o ano em uma linha, reserva nos cabeçalhos o mesmo espaço dos ícones de ordenação do React e usa imagens de bandeira de 20×15 px com fallback por emoji. As classes das colunas estão aplicadas ao cabeçalho e às células. Em 375 px, a tabela preserva os metadados na linha móvel sem transbordar a página. `e2e/vue-table-parity.pw.js` compara React/Vue, títulos longos, alturas e larguras das células, ano, bandeira e campos móveis a 820 e 375 px nos dois temas. A maior diferença medida entre células no tablet é 10 px na coluna de título; a quebra do título e a altura da linha permanecem iguais.
 
 ### Verificação da tabela em 22/12/2026
@@ -142,9 +142,9 @@ Os testes unitários também confirmam a observação do fim da lista.
 - [x] **Paridade funcional ampliada.** `vue-parity.pw.js` compara sequências ordenadas, IDs e autores dos resultados, inclusive títulos duplicados, consulta e total. A comparação exercita arraste do Atlas, seleção de país relacionado e retorno à Collection. `vue-atlas-export-parity.pw.js` compara CSV do Atlas (conteúdo, ordenação e nome), exportação Markdown reimportada pela interface com revisão de duplicatas e texto extraído do PDF entre React e Vue.
 - [x] **Formulários, capturas e acessibilidade.** `vue-form-parity.pw.js` salva capturas pareadas de cadastro, edição, lote, revisão de duplicatas e prévia CSV com dados, tema claro e viewport iguais. Confere valores, texto de revisão e geometria dos campos. Exercita toque, teclado, foco e alvos de toque em celular (375 px), tablet (820 px) e desktop (1366 px), nos temas claro e escuro. As capturas de mapeamentos após a inclusão e busca de alias também usam o mesmo catálogo e estado.
 - [x] **Cabeçalho compacto e estável.** Os espaçamentos compactos agora são globais; o cabeçalho e a navegação mantêm a mesma altura ao passar de Collection para Atlas. `vue-header-parity.pw.js` compara as duas entradas em 1366 px e 820 px.
-- [x] Repetir lint, build, cobertura e Playwright sem falhas esperadas. A cobertura de linhas é 95,33% global e 95,13% em `src/vue`; os 49 cenários E2E passam nas duas entradas. A diferença medida de até 10 px na coluna de título aos 820 px mantém as mesmas quebras e altura de linha.
-- [ ] Rever as diferenças de UX que ainda aguardam sua validação, incluindo o foco de Undo em Vue após exclusão. Os resultados automatizados não substituem a comparação visual final.
-- [ ] Manter React em / e Vue em /vue.html até validação expressa do usuário. Só então trocar a entrada, remover React em commit separado, reinstalar com npm ci e validar o preview com SQLite temporário.
+- [x] Repetir lint, build, cobertura e Playwright sem falhas esperadas. A cobertura de linhas ficou em 95,41% global e 95,13% em `src/vue`; os 51 cenários E2E passaram na versão Vue.
+- [x] Concluir a validação visual do usuário, incluindo os fluxos de Collection, Overview, Atlas e formulários.
+- [x] Após essa validação, tornar Vue a entrada principal, remover React em commit separado, reinstalar com `npm ci` e validar o preview de produção com SQLite temporário.
 
 ### Verificação da paridade ampliada em 22/12/2026
 
@@ -159,7 +159,7 @@ Os testes unitários também confirmam a observação do fim da lista.
 | `npm run test:coverage` | 371 testes passaram; cobertura de linhas 95,33% global e 95,13% em `src/vue`. |
 | `npm run test:e2e` | 49 cenários passaram, sem falhas esperadas. |
 
-As capturas de cadastro e mapeamentos foram inspecionadas lado a lado. O formulário Vue agora também mostra o ícone de busca de metadados e o marcador de campo obrigatório usados no React. A disposição dos campos coincide; pequenas diferenças de altura e espaçamento permanecem dentro das tolerâncias medidas pelo teste. React segue disponível em `/` para sua validação visual.
+As capturas de cadastro e mapeamentos foram inspecionadas lado a lado. O formulário Vue também mostra o ícone de busca de metadados e o marcador de campo obrigatório usados na referência React. O usuário validou a experiência Vue antes da remoção do React.
 
 ### Consistência dos seletores em 22/12/2026
 
@@ -192,5 +192,17 @@ A suíte E2E completa não foi repetida para esta alteração de texto e apresen
 
 - Criar e manter um teste Playwright em `e2e/` sempre que conferir uma funcionalidade. Usar o SQLite temporário da suíte para gravações.
 - Manter a cobertura global de linhas acima de 95% e fazer commits pequenos por alteração coerente e verificada.
-- Manter `/` como referência React até a validação visual do usuário. Durante esse período, reproduzir regressões em ambas as entradas e comparar capturas e resultados dos fluxos.
-- Se uma futura troca de entrada falhar, reverter somente os commits de troca e remoção. Preservar o contrato de dados e repetir os testes com o banco temporário.
+- As comparações React/Vue feitas durante a revisão permanecem registradas nos testes históricos. A aplicação final usa somente Vue em `/`.
+- Se uma futura troca de entrada falhar, reverter o commit da troca e o commit separado de remoção do React. Preservar o contrato de dados e repetir os testes com o banco temporário.
+
+## Fechamento da migração em 22/12/2026
+
+| Verificação | Resultado |
+| --- | --- |
+| `npm ci` | Instalou as dependências limpas após a remoção dos pacotes React. |
+| `npm run lint` | Passou. |
+| `npm run test:coverage` | 260 testes passaram; cobertura de linhas 95,41% global e 95,13% em `src/vue`. |
+| `npm run test:e2e` | 51 cenários passaram com SQLite temporário. |
+| `npm run test:e2e:preview` | 1 cenário passou no build de produção e servidor de preview com SQLite temporário. |
+
+O teste de preview reconstrói a aplicação, cria um banco descartável e exercita `/` via interface e API. `e2e/preview-server.mjs` e `playwright.preview.config.mjs` mantêm essa checagem disponível para futuras alterações.

@@ -16,7 +16,7 @@ O PDF de estatísticas agora detalha o recorte, resume o total na primeira pági
 
 ## 2. Preparação para migrar a interface para Vue 3
 
-A sessão de persistência do acervo foi extraída para JavaScript sem dependência de React. Os testes de IDs, revisões, conflitos e concorrência exercitam essa sessão diretamente. O React monta a sessão e apresenta seu estado. Os filtros da Collection e a preparação do cadastro em lote também são testados diretamente em JavaScript. A preparação devolve as obras válidas, as linhas inválidas e as opções da revisão de duplicatas. O cadastro individual normaliza os campos e verifica possíveis duplicatas em JavaScript, e o Atlas calcula a seleção e a ordem das obras fora do componente.
+A sessão de persistência do acervo foi extraída para JavaScript sem dependência da interface. Os testes de IDs, revisões, conflitos e concorrência exercitam essa sessão diretamente. O Vue monta a sessão e apresenta seu estado. Os filtros da Collection e a preparação do cadastro em lote também são testados diretamente em JavaScript. A preparação devolve as obras válidas, as linhas inválidas e as opções da revisão de duplicatas. O cadastro individual normaliza os campos e verifica possíveis duplicatas em JavaScript, e o Atlas calcula a seleção e a ordem das obras fora do componente.
 
 A suíte usa papéis e nomes acessíveis para os controles revisados e identificadores estáveis para os contêineres de rolagem.
 

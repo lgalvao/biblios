@@ -31,7 +31,7 @@ test('Vue Overview filters, paginates, exports and opens a scoped Collection', a
     { ...base, title: 'Vue Overview Outside', author: 'Overview Outside Author', year: '2000', category: 'Vue Overview Novel' },
   ])
 
-  await page.goto('/vue.html')
+  await page.goto('/')
   await page.getByRole('button', { name: 'Overview', exact: true }).click()
   await page.getByRole('button', { name: new RegExp('^' + category) }).click()
 
@@ -90,7 +90,7 @@ test('Vue Overview keeps its controls within desktop, tablet and phone viewports
   for (const theme of ['light', 'dark']) {
     for (const [width, height] of [[1366, 768], [820, 680], [375, 812]]) {
       await page.setViewportSize({ width, height })
-      await page.goto('/vue.html')
+      await page.goto('/')
       await page.evaluate(themeName => localStorage.setItem('books_library_theme', themeName), theme)
       await page.reload()
       await page.getByRole('button', { name: 'Overview', exact: true }).click()

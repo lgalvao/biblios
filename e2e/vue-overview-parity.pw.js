@@ -14,13 +14,12 @@ async function seedOverviewWorks(request) {
   expect(response.ok()).toBe(true)
 }
 
-test('React and Vue preserve Overview position and collapse Collection details from the tab', async ({ page, request }, testInfo) => {
+test('Vue preserves Overview position and collapses Collection details from the tab', async ({ page, request }, testInfo) => {
   await seedOverviewWorks(request)
   await page.setViewportSize({ width: 1366, height: 650 })
 
   for (const app of [
-    { name: 'React', route: '/' },
-    { name: 'Vue', route: '/vue.html' },
+    { name: 'Vue', route: '/' },
   ]) {
     await page.goto(app.route)
     const collectionTable = page.getByTestId('collection-table-scroll')

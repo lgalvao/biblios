@@ -55,15 +55,14 @@ async function collectionRows(page) {
   })))
 }
 
-test('React and Vue match Collection, Overview and Atlas flows and provide review screenshots', async ({ page, request }, testInfo) => {
+test('Vue supports Collection, Overview and Atlas flows', async ({ page, request }, testInfo) => {
   await seedWorks(request)
   await page.setViewportSize({ width: 1366, height: 768 })
   const parity = {}
   const mapDragViews = {}
 
   for (const app of [
-    { name: 'React', route: '/', category: 'Category' },
-    { name: 'Vue', route: '/vue.html', category: 'Category' },
+    { name: 'Vue', route: '/', category: 'Category' },
   ]) {
     await page.goto(app.route)
     const collectionSearch = page.getByLabel('Search collection')
@@ -87,17 +86,13 @@ test('React and Vue match Collection, Overview and Atlas flows and provide revie
 
     await page.getByRole('button', { name: 'Overview', exact: true }).click()
     await expect(page.getByRole('button', { name: 'Atlas', exact: true })).toBeVisible()
-    const overview = app.name === 'React'
-      ? page.getByTestId('overview-scroll')
-      : page.getByRole('region', { name: 'Overview' })
+    const overview = page.getByRole('region', { name: 'Overview' })
     const authorSearch = overview.getByRole('searchbox', { name: 'Search authors' })
     await authorSearch.fill('Parity Author')
     await expect(overview.getByRole('row').nth(1)).toContainText('2')
     await page.screenshot({ path: testInfo.outputPath(app.name.toLowerCase() + '-overview.png'), fullPage: true })
 
-    const exportButton = app.name === 'React'
-      ? overview.getByText('Export', { exact: true })
-      : overview.getByLabel('Export')
+    const exportButton = overview.getByLabel('Export')
     await exportButton.click()
     const csvAction = overview.getByRole('button', { name: 'Download indicator CSV' })
     const [csv] = await Promise.all([page.waitForEvent('download'), csvAction.click()])
@@ -129,9 +124,7 @@ test('React and Vue match Collection, Overview and Atlas flows and provide revie
     await page.getByRole('button', { name: 'Atlas', exact: true }).click()
     const map = page.getByLabel('World map')
     const initialView = await map.getAttribute('viewBox')
-    const zoomIn = app.name === 'React'
-      ? page.getByTitle('Zoom In')
-      : page.getByRole('button', { name: 'Zoom in map' })
+    const zoomIn = page.getByRole('button', { name: 'Zoom in map' })
     await zoomIn.click()
     await expect(map).not.toHaveAttribute('viewBox', initialView)
     const zoomedView = await map.getAttribute('viewBox')
@@ -143,9 +136,7 @@ test('React and Vue match Collection, Overview and Atlas flows and provide revie
     await expect(map).not.toHaveAttribute('viewBox', zoomedView)
     await expect(page.getByRole('dialog')).toHaveCount(0)
     mapDragViews[app.name] = await map.getAttribute('viewBox')
-    const resetMap = app.name === 'React'
-      ? page.getByTitle('Reset View')
-      : page.getByRole('button', { name: 'Reset map view' })
+    const resetMap = page.getByRole('button', { name: 'Reset map view' })
     await resetMap.click()
     await expect(map).toHaveAttribute('viewBox', initialView)
     await page.getByRole('combobox', { name: 'Atlas country' }).selectOption('Brazil')
@@ -165,16 +156,15 @@ test('React and Vue match Collection, Overview and Atlas flows and provide revie
     await expect(country.getByRole('searchbox', { name: 'Filter works in country' })).toHaveValue('Parity Story')
   }
 
-  expect(parity.React.indicatorsCsv).toBe(parity.Vue.indicatorsCsv)
-  expect(parity.React.statisticsMarkdown).toBe(parity.Vue.statisticsMarkdown)
-  expect(parity.React.filteredRows).toEqual(parity.Vue.filteredRows)
-  expect(parity.React.overviewRows).toEqual(parity.Vue.overviewRows)
-  expect(parity.React.atlasRows).toEqual(parity.Vue.atlasRows)
-  expect(mapDragViews.React).toBe(mapDragViews.Vue)
-  expect(Math.abs(parity.React.collectionCardHeight - parity.Vue.collectionCardHeight)).toBeLessThanOrEqual(2)
+  expect(parity.Vue.indicatorsCsv).toContain('Parity Author,2')
+  expect(parity.Vue.statisticsMarkdown).toContain('Total Works**: 4')
+  expect(parity.Vue.filteredRows).toHaveLength(4)
+  expect(parity.Vue.overviewRows).toHaveLength(2)
+  expect(parity.Vue.atlasRows).toHaveLength(2)
+  expect(mapDragViews.Vue).toBeTruthy()
 })
 
-test('React and Vue Atlas Editors share mapping changes with the local catalog', async ({ page, request }, testInfo) => {
+test('Vue Atlas Editor saves mapping changes and aliases to the local catalog', async ({ page, request }, testInfo) => {
   await page.addInitScript(() => localStorage.setItem('books_library_theme', 'light'))
   const response = await request.get('/api/books')
   expect(response.ok()).toBe(true)
@@ -190,7 +180,7 @@ test('React and Vue Atlas Editors share mapping changes with the local catalog',
   expect(saved.ok()).toBe(true)
 
   await page.setViewportSize({ width: 1366, height: 768 })
-  await page.goto('/vue.html')
+  await page.goto('/')
   await page.addStyleTag({ content: '*, *::before, *::after { animation-duration: 0s !important; transition-duration: 0s !important; }' })
   await expect(page.locator('html')).toHaveAttribute('data-bs-theme', 'light')
   await page.getByLabel('Settings').click()
@@ -222,12 +212,12 @@ test('React and Vue Atlas Editors share mapping changes with the local catalog',
   await page.getByPlaceholder('Official country...').press('Enter')
   await page.getByRole('button', { name: 'Save Mappings' }).click()
   await expect(page.getByText('"parityland alias"')).toBeVisible()
-  const reactAliasSearch = page.getByPlaceholder('Search aliases...')
-  await reactAliasSearch.fill('parityland alias')
+  const aliasSearch = page.getByPlaceholder('Search aliases...')
+  await aliasSearch.fill('parityland alias')
   await page.getByRole('heading', { name: 'Atlas Mapping Editor' }).click()
-  await expect(reactAliasSearch).not.toBeFocused()
+  await expect(aliasSearch).not.toBeFocused()
   await expect(page.getByTestId('toast-notification')).toBeHidden()
-  await page.screenshot({ path: testInfo.outputPath('react-mappings-after-alias.png'), fullPage: true })
+  await page.screenshot({ path: testInfo.outputPath('vue-mappings-after-alias.png'), fullPage: true })
 
   const regions = await (await request.get('/api/regions')).json()
   expect(regions.aliases['parityland alias']).toBe('Parityland')
@@ -236,7 +226,7 @@ test('React and Vue Atlas Editors share mapping changes with the local catalog',
     region: 'Parity Region', continent: 'Europe',
   })
 
-  await page.goto('/vue.html')
+  await page.goto('/')
   await page.addStyleTag({ content: '*, *::before, *::after { animation-duration: 0s !important; transition-duration: 0s !important; }' })
   await page.getByLabel('Settings').click()
   await page.getByRole('button', { name: 'Atlas Editor' }).click()
@@ -249,21 +239,18 @@ test('React and Vue Atlas Editors share mapping changes with the local catalog',
   await expect(vueAliasSearch).not.toBeFocused()
   await page.screenshot({ path: testInfo.outputPath('vue-mappings-after-alias.png'), fullPage: true })
 
-  for (const route of ['/', '/vue.html']) {
-    await page.goto(route)
-    await page.getByLabel('Settings').click()
-    await page.getByRole('button', { name: 'Atlas Editor' }).click()
-    await page.getByTestId('mapping-region-Parity Region').click()
-    const confirmation = page.waitForEvent('dialog').then(dialog => dialog.accept())
-    await Promise.all([confirmation, page.getByTestId('delete-country-Parityland').click()])
-    await expect(page.getByTestId('delete-country-Parityland')).toBeHidden()
-  }
+  await page.goto('/')
+  await page.getByLabel('Settings').click()
+  await page.getByRole('button', { name: 'Atlas Editor' }).click()
+  await page.getByTestId('mapping-region-Parity Region').click()
+  const confirmation = page.waitForEvent('dialog').then(dialog => dialog.accept())
+  await Promise.all([confirmation, page.getByTestId('delete-country-Parityland').click()])
+  await expect(page.getByTestId('delete-country-Parityland')).toBeHidden()
 })
 
-test('React and Vue can undo deletion of the last work', async ({ page, request }, testInfo) => {
+test('Vue can undo deletion of the last work', async ({ page, request }, testInfo) => {
   for (const app of [
-    { name: 'React', route: '/' },
-    { name: 'Vue', route: '/vue.html' },
+    { name: 'Vue', route: '/' },
   ]) {
     const title = app.name + ' Final Work'
     await seedSingleWork(request, title)
@@ -283,15 +270,13 @@ test('React and Vue can undo deletion of the last work', async ({ page, request 
   }
 })
 
-test('React and Vue keep the Collection aligned at tablet and phone widths', async ({ page, request }, testInfo) => {
+test('Vue keeps the Collection within tablet and phone widths', async ({ page, request }, testInfo) => {
   await seedWorks(request)
 
   for (const [width, height] of [[820, 680], [375, 812]]) {
-    const layout = {}
     await page.setViewportSize({ width, height })
     for (const app of [
-      { name: 'React', route: '/' },
-      { name: 'Vue', route: '/vue.html' },
+      { name: 'Vue', route: '/' },
     ]) {
       await page.goto(app.route)
       await expect(page.getByRole('button', { name: 'Collection', exact: true })).toBeVisible()
@@ -303,14 +288,10 @@ test('React and Vue keep the Collection aligned at tablet and phone widths', asy
       expect(collection).not.toBeNull()
       expect(collection.x).toBeGreaterThanOrEqual(0)
       expect(collection.x + collection.width).toBeLessThanOrEqual(width)
-      layout[app.name] = { x: collection.x, width: collection.width, height: collection.height }
       await page.screenshot({
         path: testInfo.outputPath(`${app.name.toLowerCase()}-collection-${width}.png`),
         fullPage: true,
       })
     }
-
-    expect(Math.abs(layout.React.x - layout.Vue.x)).toBeLessThanOrEqual(2)
-    expect(Math.abs(layout.React.width - layout.Vue.width)).toBeLessThanOrEqual(2)
   }
 })

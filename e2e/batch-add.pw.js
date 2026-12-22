@@ -46,16 +46,17 @@ for (const [width, height] of [[1366, 768], [820, 680], [375, 812]]) {
       expect(contrast).toBeGreaterThanOrEqual(4.5)
       const title = `Batch example for ${width} in ${theme} mode`
       const work = `${title} by Example Author (Brazil, 1900), Portuguese`
-      const review = dialog.getByRole('button', { name: 'Review Batch' })
+      const addBatch = dialog.getByRole('button', { name: 'Add Batch', exact: true })
 
       await input.fill(`${work}\n\nBroken\n${work}`)
       await expect(dialog.getByRole('alert')).toContainText('line 3')
       await expect(dialog.getByRole('status')).toContainText('Possible duplicates on line 4.')
-      await expect(review).toBeDisabled()
+      await expect(addBatch).toBeDisabled()
 
       const corrected = `${work}\n${work}`
       await input.fill(corrected)
       await expect(dialog.getByRole('alert')).toHaveCount(0)
+      const review = dialog.getByRole('button', { name: 'Review Batch', exact: true })
       await review.focus()
       await page.keyboard.press('Enter')
       await expect(dialog.getByRole('heading', { name: /Duplicate Books Detected/ })).toBeFocused()

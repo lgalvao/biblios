@@ -19,7 +19,7 @@ async function seedWorks(request, books) {
 test('Vue recovers from a catalog load failure and shows books from the shared API', async ({ page, request }) => {
   await seedWorks(request, [{ ...base, title: 'Vue Entry Example', year: '1900', category: 'Stories' }])
   await page.route('**/api/books', route => route.fulfill({ status: 503 }), { times: 1 })
-  await page.goto('/vue.html')
+  await page.goto('/')
   await expect(page.getByRole('alert')).toContainText('Could not load the collection.')
   await page.getByRole('button', { name: 'Retry' }).click()
   await expect(page.getByRole('heading', { name: 'Collection' })).toBeVisible()
@@ -34,7 +34,7 @@ test('Vue combines filters, sorts results and persists reading status', async ({
     { ...base, title: 'Vue Filter Gamma', year: '1950', category: 'Novel' },
   ])
 
-  await page.goto('/vue.html')
+  await page.goto('/')
   await page.getByLabel('Search collection').fill('Vue Filter')
   await page.getByRole('combobox', { name: 'Category' }).selectOption('Stories')
   await page.getByRole('button', { name: 'Filters', exact: true }).click()
@@ -65,7 +65,7 @@ test('Vue opens work details and restores the same work after deletion', async (
   const before = await (await request.get('/api/books')).json()
   const original = before.books.find(book => book.title === title)
 
-  await page.goto('/vue.html')
+  await page.goto('/')
   await page.getByLabel('Search collection').fill(title)
   await page.getByRole('button', { name: 'Filters', exact: true }).click()
   await page.getByText('More filters', { exact: true }).click()
@@ -114,7 +114,7 @@ test('Vue restores search, sort, expanded description, focus and scroll after ex
     })),
     { ...base, title: 'Another work by the same author', author: 'Vue Explorer', year: '2000', category: 'Stories' },
   ])
-  await page.goto('/vue.html')
+  await page.goto('/')
   const search = page.getByLabel('Search collection')
   await search.fill('Vue Explore Volume')
   await page.getByRole('combobox', { name: 'Category' }).selectOption('Stories')
@@ -158,7 +158,7 @@ test('Vue restores search, sort, expanded description, focus and scroll after ex
 
 test('Vue creates and edits a work with the same ID', async ({ page, request }) => {
   await page.setViewportSize({ width: 375, height: 812 })
-  await page.goto('/vue.html')
+  await page.goto('/')
   const add = page.getByRole('button', { name: 'Add work', exact: true })
   await add.click()
   const editor = page.getByRole('dialog', { name: 'Add work' })
@@ -201,7 +201,7 @@ test('Vue creates and edits a work with the same ID', async ({ page, request }) 
 test('Vue reviews invalid lines and duplicate choices in batch entry', async ({ page, request }) => {
   const title = 'Vue Batch Review Example'
   const work = title + ' by Example Author (Brazil, 1900), 120 p., Portuguese, Novel'
-  await page.goto('/vue.html')
+  await page.goto('/')
   const add = page.getByRole('button', { name: 'Add work', exact: true })
   const editor = page.getByRole('dialog', { name: 'Add work' })
   const input = editor.getByRole('textbox', { name: 'Works' })
@@ -240,7 +240,7 @@ test('Vue reviews invalid lines and duplicate choices in batch entry', async ({ 
 })
 
 test('Vue recovers a batch draft after reload and clears it on discard', async ({ page }) => {
-  await page.goto('/vue.html')
+  await page.goto('/')
   await page.getByRole('button', { name: 'Add work', exact: true }).click()
   const editor = page.getByRole('dialog', { name: 'Add work' })
   await editor.getByRole('button', { name: 'Batch add', exact: true }).click()
@@ -262,7 +262,7 @@ test('Vue recovers a batch draft after reload and clears it on discard', async (
 test('Vue reconciles a conflicted edit and requires explicit review before saving', async ({ page, request }) => {
   const title = 'Vue Draft Conflict'
   await seedWorks(request, [{ ...base, title, year: '1900', category: 'Stories' }])
-  await page.goto('/vue.html')
+  await page.goto('/')
   await page.getByLabel('Search collection').fill(title)
   await page.getByRole('button', { name: 'Edit ' + title, exact: true }).click()
   const editor = page.getByRole('dialog', { name: 'Edit work' })
@@ -295,32 +295,32 @@ test('Vue reconciles a conflicted edit and requires explicit review before savin
   })
 })
 
-test('React and Vue round-trip drafts with confirmed and pending tags kept separate', async ({ page, request }) => {
-  const title = 'Draft from React with tags'
+test('Vue round-trips drafts with confirmed and pending tags kept separate', async ({ page, request }) => {
+  const title = 'Draft from Vue first work with tags'
   await page.goto('/')
   await page.getByRole('button', { name: 'Add work', exact: true }).click()
-  const reactEditor = page.getByRole('dialog', { name: 'Add work' })
-  await reactEditor.getByLabel(/^Title/).fill(title)
-  await reactEditor.getByLabel(/^Author/).fill('Example Author')
-  await reactEditor.getByLabel(/^Publication year/).fill('1900')
-  await reactEditor.getByLabel(/^Country/).fill('Brazil')
-  const reactTags = reactEditor.getByLabel('Tags', { exact: true })
-  await reactTags.fill('Committed!')
-  await reactEditor.getByRole('button', { name: 'Add', exact: true }).click()
-  await reactTags.fill('pending tag')
-  await page.goto('/vue.html')
-  const vueEditor = page.getByRole('dialog', { name: 'Add work' })
-  await expect(vueEditor.getByText('Draft recovered from this tab.')).toBeVisible()
-  await expect(vueEditor.getByLabel('Title', { exact: true })).toHaveValue(title)
-  await expect(vueEditor.getByLabel('Author', { exact: true })).toHaveValue('Example Author')
-  await expect(vueEditor.getByLabel('Tags', { exact: true })).toHaveValue('pending tag')
-  await expect(vueEditor.getByRole('button', { name: 'Remove tag committed' })).toBeVisible()
-  await vueEditor.getByRole('button', { name: 'Save work', exact: true }).click()
-  await expect(vueEditor).toBeHidden()
+  const editor = page.getByRole('dialog', { name: 'Add work' })
+  await editor.getByLabel(/^Title/).fill(title)
+  await editor.getByLabel(/^Author/).fill('Example Author')
+  await editor.getByLabel(/^Publication year/).fill('1900')
+  await editor.getByLabel(/^Country/).fill('Brazil')
+  const tags = editor.getByLabel('Tags', { exact: true })
+  await tags.fill('Committed!')
+  await editor.getByRole('button', { name: 'Add', exact: true }).click()
+  await tags.fill('pending tag')
+  await page.reload()
+  const recoveredEditor = page.getByRole('dialog', { name: 'Add work' })
+  await expect(recoveredEditor.getByText('Draft recovered from this tab.')).toBeVisible()
+  await expect(recoveredEditor.getByLabel('Title', { exact: true })).toHaveValue(title)
+  await expect(recoveredEditor.getByLabel('Author', { exact: true })).toHaveValue('Example Author')
+  await expect(recoveredEditor.getByLabel('Tags', { exact: true })).toHaveValue('pending tag')
+  await expect(recoveredEditor.getByRole('button', { name: 'Remove tag committed' })).toBeVisible()
+  await recoveredEditor.getByRole('button', { name: 'Save work', exact: true }).click()
+  await expect(recoveredEditor).toBeHidden()
   const { books } = await (await request.get('/api/books')).json()
   expect(books.find(book => book.title === title)).toMatchObject({ tags: ['committed'] })
 
-  const vueTitle = 'Draft from Vue with tags'
+  const vueTitle = 'Draft from Vue second work with tags'
   await page.getByRole('button', { name: 'Add work', exact: true }).click()
   const nextVueEditor = page.getByRole('dialog', { name: 'Add work' })
   await nextVueEditor.getByLabel('Title', { exact: true }).fill(vueTitle)
@@ -332,14 +332,14 @@ test('React and Vue round-trip drafts with confirmed and pending tags kept separ
   await nextVueEditor.getByRole('button', { name: 'Add', exact: true }).click()
   await nextVueTags.fill('pending from Vue')
 
-  await page.goto('/')
-  const reactRecoveredEditor = page.getByRole('dialog', { name: 'Add work' })
-  await expect(reactRecoveredEditor.getByText('Draft recovered from this tab.')).toBeVisible()
-  await expect(reactRecoveredEditor.getByLabel('Title', { exact: true })).toHaveValue(vueTitle)
-  await expect(reactRecoveredEditor.getByLabel('Tags', { exact: true })).toHaveValue('pending from Vue')
-  await expect(reactRecoveredEditor.getByRole('button', { name: 'Remove tag vue-committed' })).toBeVisible()
-  await reactRecoveredEditor.getByRole('button', { name: 'Save work', exact: true }).click()
-  await expect(reactRecoveredEditor).toBeHidden()
+  await page.reload()
+  const recoveredAgain = page.getByRole('dialog', { name: 'Add work' })
+  await expect(recoveredAgain.getByText('Draft recovered from this tab.')).toBeVisible()
+  await expect(recoveredAgain.getByLabel('Title', { exact: true })).toHaveValue(vueTitle)
+  await expect(recoveredAgain.getByLabel('Tags', { exact: true })).toHaveValue('pending from Vue')
+  await expect(recoveredAgain.getByRole('button', { name: 'Remove tag vue-committed' })).toBeVisible()
+  await recoveredAgain.getByRole('button', { name: 'Save work', exact: true }).click()
+  await expect(recoveredAgain).toBeHidden()
   const final = await (await request.get('/api/books')).json()
   expect(final.books.find(book => book.title === vueTitle)).toMatchObject({ tags: ['vue-committed'] })
 })
@@ -353,7 +353,7 @@ test('Vue exports filtered works and statistics, and reviews a selective CSV upd
   ])
   const before = await (await request.get('/api/books')).json()
   const book = before.books.find(work => work.title === title)
-  await page.goto('/vue.html')
+  await page.goto('/')
   await page.getByLabel('Search collection').fill('Vue Export Zefiro')
   const button = name => page.getByRole('button', { name, exact: true })
   async function download(menu, action) {
@@ -413,7 +413,7 @@ test('Vue keeps Collection controls and menus within the viewport in both themes
   for (const theme of ['light', 'dark']) {
     for (const [width, height] of [[1366, 768], [820, 680], [375, 812]]) {
       await page.setViewportSize({ width, height })
-      await page.goto('/vue.html')
+      await page.goto('/')
       await page.evaluate(theme => localStorage.setItem('books_library_theme', theme), theme)
       await page.reload()
       const add = page.getByRole('button', { name: 'Add work', exact: true })
@@ -452,7 +452,7 @@ test('Vue keeps Collection controls and menus within the viewport in both themes
 test('Vue navigates between Collection, Overview and Atlas and opens their selections', async ({ page, request }) => {
   const title = 'Vue Tab Navigation'
   await seedWorks(request, [{ ...base, title, author: 'Vue Tab Author', year: '1900', category: 'Stories' }])
-  await page.goto('/vue.html')
+  await page.goto('/')
   const nav = page.getByRole('navigation', { name: 'Main' })
   const tab = name => nav.getByRole('button', { name, exact: true })
   await expect(tab('Collection')).toHaveAttribute('aria-current', 'page')

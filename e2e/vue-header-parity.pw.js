@@ -25,26 +25,24 @@ async function chromeHeights(page) {
   return { header: header.height, navigation: navigation.height }
 }
 
-test('Collection to Atlas keeps the header and navigation height in React and Vue', async ({ page, request }, testInfo) => {
+test('Vue keeps the header and navigation height when switching from Collection to Atlas', async ({ page, request }, testInfo) => {
   await seedWork(request)
 
   for (const [width, height] of [[1366, 768], [820, 680]]) {
     await page.setViewportSize({ width, height })
-    for (const [app, route] of [['React', '/'], ['Vue', '/vue.html']]) {
-      await page.goto(route)
-      await expect(page.getByLabel('Search collection')).toBeVisible()
-      const collectionHeights = await chromeHeights(page)
-      await page.screenshot({ path: testInfo.outputPath(`${app.toLowerCase()}-collection-${width}.png`) })
+    await page.goto('/')
+    await expect(page.getByLabel('Search collection')).toBeVisible()
+    const collectionHeights = await chromeHeights(page)
+    await page.screenshot({ path: testInfo.outputPath(`vue-collection-${width}.png`) })
 
-      await page.getByRole('button', { name: 'Atlas', exact: true }).click()
-      await expect(page.getByLabel('Atlas country')).toBeVisible()
-      const atlasHeights = await chromeHeights(page)
-      await page.screenshot({ path: testInfo.outputPath(`${app.toLowerCase()}-atlas-${width}.png`) })
+    await page.getByRole('button', { name: 'Atlas', exact: true }).click()
+    await expect(page.getByLabel('Atlas country')).toBeVisible()
+    const atlasHeights = await chromeHeights(page)
+    await page.screenshot({ path: testInfo.outputPath(`vue-atlas-${width}.png`) })
 
-      expect(Math.abs(atlasHeights.header - collectionHeights.header), `${app} masthead at ${width}px`)
-        .toBeLessThanOrEqual(1)
-      expect(Math.abs(atlasHeights.navigation - collectionHeights.navigation), `${app} navigation at ${width}px`)
-        .toBeLessThanOrEqual(1)
-    }
+    expect(Math.abs(atlasHeights.header - collectionHeights.header), `masthead at ${width}px`)
+      .toBeLessThanOrEqual(1)
+    expect(Math.abs(atlasHeights.navigation - collectionHeights.navigation), `navigation at ${width}px`)
+      .toBeLessThanOrEqual(1)
   }
 })

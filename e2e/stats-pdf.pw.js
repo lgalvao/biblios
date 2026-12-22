@@ -28,7 +28,7 @@ test('exports a paginated statistics report with the selected scope and counts',
   await editor.getByRole('button', { name: 'Add Batch' }).click()
   await expect(editor).toBeHidden()
   await page.getByRole('textbox', { name: 'Search collection' }).fill('PDF Study')
-  await page.getByRole('button', { name: 'Export', exact: true }).click()
+  await page.getByLabel('Export', { exact: true }).click()
   const [download] = await Promise.all([
     page.waitForEvent('download'),
     page.getByRole('button', { name: 'Statistics as PDF', exact: true }).click(),

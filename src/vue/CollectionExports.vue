@@ -60,7 +60,7 @@ async function run(format) {
 <template>
   <details v-if="books.length" ref="menu" class="catalog-tools vue-collection-export" @keydown.esc.prevent="close"
            @blur="event => { if (!event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false }">
-    <summary ref="summary" class="btn btn-sm btn-outline-secondary d-flex align-items-center gap-1" title="Export">
+    <summary ref="summary" aria-label="Export" class="btn btn-sm btn-outline-secondary d-flex align-items-center gap-1" title="Export">
       <Download :size="14" aria-hidden="true" />Export
     </summary>
     <div class="tools-panel shadow">

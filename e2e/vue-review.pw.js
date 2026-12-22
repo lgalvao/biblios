@@ -22,41 +22,39 @@ async function seedAuditWorks(request, prefix, count = 52) {
   expect(response.ok()).toBe(true)
 }
 
-test('Collection automatically loads every page without a Show more button', async ({ page, request }, info) => {
+test('Vue automatically loads every page without a Show more button', async ({ page, request }, info) => {
   const prefix = 'Scroll audit'
   await seedAuditWorks(request, prefix, 152)
   const width = 1366
   const height = 768
   await page.setViewportSize({ width, height })
 
-  for (const [app, route] of [['React', '/'], ['Vue', '/vue.html']]) {
-    await page.goto(route)
-    const search = page.getByLabel('Search collection')
-    await search.fill(prefix)
-    const title = name => page.getByRole('button', { name, exact: true })
-    await expect(title(prefix + ' 049')).toBeVisible()
-    const table = page.getByTestId('collection-table-scroll')
-    const showMore = page.getByRole('button', { name: 'Show more', exact: true })
+  await page.goto('/')
+  const search = page.getByLabel('Search collection')
+  await search.fill(prefix)
+  const title = name => page.getByRole('button', { name, exact: true })
+  await expect(title(prefix + ' 049')).toBeVisible()
+  const table = page.getByTestId('collection-table-scroll')
+  const showMore = page.getByRole('button', { name: 'Show more', exact: true })
+  await expect(showMore).toHaveCount(0)
+  const bounds = await table.boundingBox()
+  expect(bounds).not.toBeNull()
+  const x = Math.min(bounds.x + bounds.width / 2, width - 10)
+  const y = Math.min(bounds.y + 100, height - 10)
+  await page.mouse.move(x, y)
+  for (const lastLoaded of [50, 100, 150]) {
+    await page.mouse.wheel(0, 5000)
+    await expect(title(prefix + ' ' + String(lastLoaded).padStart(3, '0')), `Vue at ${width}px`).toBeVisible()
     await expect(showMore).toHaveCount(0)
-    const bounds = await table.boundingBox()
-    expect(bounds).not.toBeNull()
-    const x = Math.min(bounds.x + bounds.width / 2, width - 10)
-    const y = Math.min(bounds.y + 100, height - 10)
-    await page.mouse.move(x, y)
-    for (const lastLoaded of [50, 100, 150]) {
-      await page.mouse.wheel(0, 5000)
-      await expect(title(prefix + ' ' + String(lastLoaded).padStart(3, '0')), `${app} at ${width}px`).toBeVisible()
-      await expect(showMore).toHaveCount(0)
-    }
-    await page.screenshot({ path: info.outputPath(app + '-scroll-' + width + '.png') })
   }
+  await page.screenshot({ path: info.outputPath('vue-scroll-' + width + '.png') })
 })
 
 test('Vue automatically loads more works when the phone Collection is scrolled', async ({ page, request }) => {
   const prefix = 'Mobile scroll audit'
   await seedAuditWorks(request, prefix, 152)
   await page.setViewportSize({ width: 375, height: 812 })
-  await page.goto('/vue.html')
+  await page.goto('/')
   await page.getByLabel('Search collection').fill(prefix)
 
   const title = name => page.getByRole('button', { name, exact: true })
@@ -73,7 +71,7 @@ test('Vue automatically loads more works when the phone Collection is scrolled',
   }
 })
 
-test('Collection row filters retain search and the current category scope', async ({ page, request }, info) => {
+test('Vue row filters retain search and the current category scope', async ({ page, request }, info) => {
   const prefix = 'Filter audit'
   await seedAuditWorks(request, prefix)
   const outsideTitle = 'AAA Outside item two'
@@ -85,18 +83,16 @@ test('Collection row filters retain search and the current category scope', asyn
     ['language', 'Portuguese'],
   ]
 
-  for (const [app, route] of [['React', '/'], ['Vue', '/vue.html']]) {
-    await page.goto(route)
-    const search = page.getByLabel('Search collection')
-    await search.fill(prefix)
-    const title = name => page.getByRole('button', { name, exact: true })
-    await expect(title(prefix + ' 049')).toBeVisible()
+  await page.goto('/')
+  const search = page.getByLabel('Search collection')
+  await search.fill(prefix)
+  const title = name => page.getByRole('button', { name, exact: true })
+  await expect(title(prefix + ' 049')).toBeVisible()
 
-    for (const [field, value] of rowFilters) {
-      await page.getByRole('button', { name: `Filter current results by ${field}: ${value}`, exact: true }).first().click()
-      await expect(search).toHaveValue(prefix)
-      await expect(title(outsideTitle)).toBeHidden()
-    }
-    await page.screenshot({ path: info.outputPath(app + '-row-filters.png') })
+  for (const [field, value] of rowFilters) {
+    await page.getByRole('button', { name: `Filter current results by ${field}: ${value}`, exact: true }).first().click()
+    await expect(search).toHaveValue(prefix)
+    await expect(title(outsideTitle)).toBeHidden()
   }
+  await page.screenshot({ path: info.outputPath('vue-row-filters.png') })
 })

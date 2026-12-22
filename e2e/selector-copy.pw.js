@@ -17,29 +17,27 @@ async function seedWork(request) {
   expect(saved.ok()).toBe(true)
 }
 
-test('category and Atlas country selectors use concise labels in React and Vue', async ({ page, request }) => {
+test('category and Atlas country selectors use concise labels', async ({ page, request }) => {
   await seedWork(request)
 
   for (const [width, height] of [[1366, 768], [375, 812]]) {
     await page.setViewportSize({ width, height })
-    for (const route of ['/', '/vue.html']) {
-      await page.goto(route)
-      const navigation = page.getByRole('navigation', { name: 'Main' })
-      const category = navigation.getByRole('combobox', { name: 'Category' })
-      await expect(category).toBeVisible()
-      await expect(navigation.getByText('Category:', { exact: true })).toHaveCount(0)
-      await category.selectOption('Stories')
-      await expect(category).toHaveValue('Stories')
+    await page.goto('/')
+    const navigation = page.getByRole('navigation', { name: 'Main' })
+    const category = navigation.getByRole('combobox', { name: 'Category' })
+    await expect(category).toBeVisible()
+    await expect(navigation.getByText('Category:', { exact: true })).toHaveCount(0)
+    await category.selectOption('Stories')
+    await expect(category).toHaveValue('Stories')
 
-      await navigation.getByRole('button', { name: 'Atlas', exact: true }).click()
-      const country = page.getByRole('combobox', { name: 'Atlas country' })
-      await expect(country).toBeVisible()
-      await expect(country.getByRole('option', { name: 'All countries', exact: true })).toHaveCount(1)
-      await expect(page.getByText(/^\d+ (?:country|countries)$/)).toBeVisible()
-      await country.selectOption('Brazil')
-      await expect(page.getByRole('dialog', { name: 'Brazil' })).toBeVisible()
-      await country.selectOption('')
-      await expect(page.getByRole('dialog')).toHaveCount(0)
-    }
+    await navigation.getByRole('button', { name: 'Atlas', exact: true }).click()
+    const country = page.getByRole('combobox', { name: 'Atlas country' })
+    await expect(country).toBeVisible()
+    await expect(country.getByRole('option', { name: 'All countries', exact: true })).toHaveCount(1)
+    await expect(page.getByText(/^\d+ (?:country|countries)$/)).toBeVisible()
+    await country.selectOption('Brazil')
+    await expect(page.getByRole('dialog', { name: 'Brazil' })).toBeVisible()
+    await country.selectOption('')
+    await expect(page.getByRole('dialog')).toHaveCount(0)
   }
 })

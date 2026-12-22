@@ -48,7 +48,7 @@ async function fieldValues(editor) {
   }
 }
 
-test('React and Vue align add, edit, batch duplicate review and CSV preview states', async ({ page, request }, testInfo) => {
+test('Vue supports add, edit, batch duplicate review and CSV preview states', async ({ page, request }, testInfo) => {
   test.setTimeout(60000)
   const title = `Form Parity Fixture ${testInfo.workerIndex}-${Date.now()}`
   const existing = await seedFixture(request, title)
@@ -56,8 +56,7 @@ test('React and Vue align add, edit, batch duplicate review and CSV preview stat
 
   const parity = {}
   for (const app of [
-    { name: 'React', route: '/' },
-    { name: 'Vue', route: '/vue.html' },
+    { name: 'Vue', route: '/' },
   ]) {
     await page.addInitScript(theme => localStorage.setItem('books_library_theme', theme), 'light')
     await page.goto(app.route)
@@ -169,21 +168,17 @@ test('React and Vue align add, edit, batch duplicate review and CSV preview stat
     parity[app.name] = { addValues, fieldBoxes, duplicateText, csvText }
   }
 
-  expect(parity.React.addValues).toEqual(parity.Vue.addValues)
-  expect(parity.React.duplicateText).toBe(parity.Vue.duplicateText)
-  expect(parity.React.csvText).toBe(parity.Vue.csvText)
-  for (const field of Object.keys(parity.React.fieldBoxes)) {
-    for (const dimension of ['x', 'y', 'width', 'height']) {
-      const tolerance = dimension === 'y' ? 10 : 2
-      expect(Math.abs(parity.React.fieldBoxes[field][dimension] - parity.Vue.fieldBoxes[field][dimension]), `${field} ${dimension}`).toBeLessThanOrEqual(tolerance)
-    }
-  }
+  expect(parity.Vue.addValues).toMatchObject({
+    title: `Form Parity New ${testInfo.workerIndex}`, author: 'Form Entry Author', year: '2001',
+    pages: '240', category: 'Stories', language: 'English', country: 'Canada',
+  })
+  expect(parity.Vue.duplicateText).toContain('possible duplicate book(s)')
+  expect(parity.Vue.csvText).toContain('Proposed: 500')
 })
 
-test('React and Vue preserve editor focus for touch and keyboard at phone, tablet and desktop sizes', async ({ page }, testInfo) => {
+test('Vue preserves editor focus for touch and keyboard at phone, tablet and desktop sizes', async ({ page }, testInfo) => {
   for (const app of [
-    { name: 'React', route: '/' },
-    { name: 'Vue', route: '/vue.html' },
+    { name: 'Vue', route: '/' },
   ]) {
     for (const [width, height] of [[1366, 768], [820, 680], [375, 812]]) {
       for (const theme of ['light', 'dark']) {

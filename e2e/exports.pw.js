@@ -34,7 +34,7 @@ test('exports work lists, statistics and catalog data from their respective scop
   let exportedMarkdown
   await test.step('Collection exports only the matching works', async () => {
     await page.getByRole('textbox', { name: 'Search collection' }).fill('Export')
-    const action = page.getByRole('button', { name: 'Export', exact: true })
+    const action = page.getByTestId('collection-scroll').getByLabel('Export', { exact: true })
     const exportFromMenu = async (name, encoding) => {
       await action.click()
       return download(page, page.getByRole('button', { name, exact: true }), encoding)
@@ -42,7 +42,7 @@ test('exports work lists, statistics and catalog data from their respective scop
 
     await action.click()
     const csvButton = page.getByRole('button', { name: 'CSV', exact: true })
-    const details = page.locator('#works-csv-fields')
+    const details = page.locator('#vue-works-csv-fields')
     const menuDescription = await details.innerText()
     const csv = await download(page, csvButton)
     const header = csv.content.split('\r\n')[0]
@@ -134,7 +134,7 @@ test('exports work lists, statistics and catalog data from their respective scop
         }
         await expect(html).toHaveAttribute('data-bs-theme', theme)
         await page.getByRole('button', { name: 'Collection', exact: true }).tap()
-        await page.getByRole('button', { name: 'Export', exact: true }).tap()
+        await page.getByTestId('collection-scroll').getByLabel('Export', { exact: true }).tap()
         await expect(page.getByRole('button', { name: 'CSV', exact: true })).toBeVisible()
         await page.keyboard.press('Escape')
         await expect(page.getByRole('button', { name: 'CSV', exact: true })).toBeHidden()
@@ -154,6 +154,7 @@ test('exports work lists, statistics and catalog data from their respective scop
         await expect(map).toHaveAttribute('viewBox', initial)
         await page.getByLabel('Atlas country').selectOption('Brazil')
         await expect(page.getByRole('button', { name: 'Export matching works' })).toBeVisible()
+        await page.getByRole('button', { name: 'Close country panel' }).tap()
       }
     }
   })
@@ -168,7 +169,7 @@ test('exports work lists, statistics and catalog data from their respective scop
     await dialog.getByRole('button', { name: 'Add All Anyway (2)' }).click()
     await expect(dialog).toBeHidden()
 
-    await page.getByRole('button', { name: 'Export', exact: true }).click()
+    await page.getByTestId('collection-scroll').getByLabel('Export', { exact: true }).click()
     const csv = await download(page, page.getByRole('button', { name: 'CSV', exact: true }))
     const rows = csv.content.split('\r\n').slice(1)
     expect(rows.filter(row => row === 'Export Zéfiro,Audit Author,1900,Brazil,Portuguese,123,Novel')).toHaveLength(2)
@@ -227,7 +228,7 @@ ${first},123`)
     await other.getByRole('checkbox', { name: 'Mark Separate Work as read' }).click()
     await expect(other.getByRole('checkbox', { name: 'Mark Separate Work as read' })).toBeChecked()
     await apply.click()
-    await expect(page.getByText(/Another tab changed/)).toBeVisible()
+    await expect(review.getByRole('alert')).toContainText('Could not apply this CSV')
     await other.close()
   })
 })

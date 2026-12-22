@@ -21,18 +21,13 @@ async function download(page, button) {
   return { name: file.suggestedFilename(), path: await file.path() }
 }
 
-test('React and Vue match Atlas related-country selection, CSV order, PDF text and Markdown import', async ({ page, request }) => {
+test('Vue supports Atlas selection, ordered exports, PDF text and Markdown import', async ({ page, request }) => {
   await seedWorks(request)
   await page.setViewportSize({ width: 1366, height: 768 })
 
-  const parity = {}
-  for (const app of [
-    { name: 'React', route: '/' },
-    { name: 'Vue', route: '/vue.html' },
-  ]) {
-    await page.goto(app.route)
-    await page.getByRole('button', { name: 'Atlas', exact: true }).click()
-    await page.getByLabel('Atlas country').selectOption('Canada')
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Atlas', exact: true }).click()
+  await page.getByLabel('Atlas country').selectOption('Canada')
 
     const canada = page.getByRole('dialog', { name: /Canada/ })
     await expect(canada.getByRole('button', { name: /French Canada \(\d+\)/ })).toBeVisible()
@@ -57,9 +52,7 @@ test('React and Vue match Atlas related-country selection, CSV order, PDF text a
 
     await page.getByRole('button', { name: 'Collection', exact: true }).click()
     await page.getByLabel('Search collection').fill('Atlas CSV')
-    const exports = app.name === 'React'
-      ? page.getByRole('button', { name: 'Export', exact: true })
-      : page.getByText('Export', { exact: true })
+    const exports = page.getByText('Export', { exact: true })
     await exports.click()
     const markdown = await download(page, page.getByRole('button', { name: 'Download Markdown list' }))
     const markdownText = (await readFile(markdown.path)).toString()
@@ -79,17 +72,12 @@ test('React and Vue match Atlas related-country selection, CSV order, PDF text a
     await editor.getByRole('button', { name: 'Cancel', exact: true }).click()
     await expect(editor).toBeHidden()
 
-    await page.getByLabel('Search collection').fill('Atlas CSV')
-    await exports.click()
-    const pdf = await download(page, page.getByRole('button', { name: 'Statistics as PDF' }))
-    const pdfText = (await pdfPages(await readFile(pdf.path))).join('\n')
-    expect(pdfText).toContain('2 Total works')
-    expect(pdfText).toContain('Search (title or author): Atlas CSV')
-
-    parity[app.name] = { atlasCsvText, markdownText, pdfText }
-  }
-
-  expect(parity.React.atlasCsvText).toBe(parity.Vue.atlasCsvText)
-  expect(parity.React.markdownText).toBe(parity.Vue.markdownText)
-  expect(parity.React.pdfText).toBe(parity.Vue.pdfText)
+  await page.getByLabel('Search collection').fill('Atlas CSV')
+  await exports.click()
+  const pdf = await download(page, page.getByRole('button', { name: 'Statistics as PDF' }))
+  const pdfText = (await pdfPages(await readFile(pdf.path))).join('\n')
+  expect(pdfText).toContain('2 Total works')
+  expect(pdfText).toContain('Search (title or author): Atlas CSV')
+  expect(atlasCsvText).toContain('Atlas CSV Zulu,Atlas CSV Author,2020,Canada,English,200,Stories')
+  expect(markdownText).toContain('Atlas CSV Alpha by Atlas CSV Author (Canada, 2010), 120 p., English, Stories')
 })

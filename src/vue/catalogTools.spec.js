@@ -76,6 +76,10 @@ it('reviews and applies only populated CSV fields and exports the full catalog',
   expect(await review().findByRole('alert')).toHaveTextContent('Could not read this CSV.')
   await fireEvent.click(review().getByRole('button', { name: 'Cancel' }))
 
+  await upload(async () => 'Title,Author\nExample export,Writer')
+  expect(await review().findByRole('alert')).toHaveTextContent('Missing ID.')
+  await fireEvent.click(review().getByRole('button', { name: 'Cancel' }))
+
   await upload(async () => 'ID,Pages,Author\n5,150,')
   expect(await review().findByText('150', { exact: true })).toBeVisible()
   request.mockResolvedValueOnce({ ok: true, json: async () => ({ revision: 'after' }) })

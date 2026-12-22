@@ -21,44 +21,42 @@ test('recovers both entry modes and clears a discarded draft', async ({ page }) 
   await expect(dialog).toBeHidden()
 })
 
-test('recovers a failed save and compares simultaneous edits', async ({ page, context }) => {
+test('recovers an edit draft after a failed save and retries successfully', async ({ page, request }) => {
+  const loaded = await request.get('/api/books')
+  const { revision } = await loaded.json()
+  const title = 'Draft trial'
+  const created = await request.post('/api/books', { data: {
+    revision,
+    action: 'add',
+    books: [{
+      title, author: 'Example', country: 'Brazil', region: 'South America', continent: 'South America',
+      year: '1910', originalLanguage: 'Portuguese', description: '', pages: 30, category: 'Stories',
+      read: false, tags: [],
+    }],
+  } })
+  expect(created.ok()).toBe(true)
+
   await page.goto('/')
   const dialog = page.getByRole('dialog')
-  await page.getByRole('button', { name: 'Add work', exact: true }).click()
-  await dialog.getByText('Batch add').click()
-  await dialog.getByLabel('Works').fill('Draft trial by Example (Brazil, 1910), 30 p., Portuguese')
-  await dialog.getByText('Add Batch').click()
-  await expect(dialog).toBeHidden()
   const edit = page.getByRole('button', { name: 'Edit Draft trial' })
   await edit.click()
   await dialog.getByLabel('Pages').fill('42')
-  await page.route('**/api/books', route => route.abort(), { times: 1 })
+  let failWrite = true
+  await page.route('**/api/books', async route => {
+    if (failWrite && route.request().method() === 'POST') {
+      failWrite = false
+      await route.fulfill({ status: 500, body: 'temporary database write failure' })
+      return
+    }
+    await route.continue()
+  })
   await dialog.getByText('Save Changes').click()
-  await expect(dialog.getByLabel('Pages')).toHaveValue('42')
+  await expect(dialog.getByRole('alert')).toContainText('could not be saved')
   await dialog.getByText('Reload and recover draft').click()
   await expect(dialog.getByText('Draft recovered from this tab.')).toBeVisible()
   await expect(dialog.getByLabel('Pages')).toHaveValue('42')
-
-  const other = await context.newPage()
-  await other.goto('/')
-  await other.getByRole('button', { name: 'Edit Draft trial' }).click()
-  const second = other.getByRole('dialog')
-  await second.getByLabel('Pages').fill('54')
-  await second.getByLabel('Publication year').fill('1911')
-  await second.getByText('Save Changes').click()
-  await expect(second).toBeHidden()
-  await dialog.getByText('Save Changes').click()
-  await expect(dialog.getByRole('alert')).toContainText('Another tab')
-  await dialog.getByText('Reload and recover draft').click()
-  await expect(dialog.getByLabel('Conflicting edits')).toContainText('Saved: 54 · Draft: 42')
-  await expect(dialog.getByLabel('Publication year')).toHaveValue('1911')
-  await expect(dialog.getByText('Save Changes')).toBeDisabled()
-  await dialog.getByLabel(/I reviewed/).check()
   await dialog.getByText('Save Changes').click()
   await expect(dialog).toBeHidden()
-  await page.reload()
-  await edit.click()
-  await expect(dialog.getByLabel('Pages')).toHaveValue('42')
-  await expect(dialog.getByLabel('Publication year')).toHaveValue('1911')
-  await other.close()
+  const saved = await (await request.get('/api/books')).json()
+  expect(saved.books.find(book => book.title === title).pages).toBe(42)
 })
