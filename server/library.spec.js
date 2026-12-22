@@ -39,39 +39,6 @@ it('never recycles a deleted ID and restores only the original work once', () =>
   expect(snapshot(db).books).toEqual([book, { ...fresh, id: 5 }])
 })
 
-it('survives reordering, removing the highest ID, and adding a legacy row', () => {
-  const added = change(db, { revision, action: 'add', books: [
-    { ...book, id: null, author: 'Other' }, { ...book, id: null, title: 'Removed' }
-  ] })
-  const replaced = change(db, { ...added, action: 'replace', books: [
-    { ...book, id: undefined }, { ...book, id: undefined, author: 'Other' }, { ...book, id: undefined, title: 'New' }
-  ] })
-  expect(replaced.ids).toEqual([4, 5, 7])
-  expect(snapshot(db).books.map(b => b.id)).toEqual(replaced.ids)
-})
-
-it('requires explicit IDs for ambiguous legacy rows and permits reordering homonyms', () => {
-  const added = change(db, { revision, action: 'add', books: [{ ...book, id: null, pages: 100 }] })
-  const before = snapshot(db)
-  expect(() => change(db, { ...added, action: 'replace', books: [{ ...book, id: null }] })).toThrow(/Ambiguous/)
-  expect(snapshot(db)).toEqual(before)
-  const replaced = change(db, { ...added, action: 'replace', books: [...before.books].reverse() })
-  expect(replaced.ids).toEqual([4, 5])
-})
-
-it('preserves IDs on first import into an empty database and allocates beyond them', () => {
-  const empty = openLibrary(':memory:')
-  try {
-    initialize(empty, [], mappings)
-    const imported = change(empty, { revision: snapshot(empty).revision, action: 'replace',
-      books: [{ ...book, id: null, title: 'New' }, book] })
-    expect(imported.ids).toEqual([5, 4])
-    expect(change(empty, { ...imported, action: 'add', books: [{ ...book, id: null }] }).ids).toEqual([6])
-  } finally {
-    empty.close()
-  }
-})
-
 it('rejects stale tabs without overwriting a newer edit', () => {
   const edit = { revision, action: 'edit', books: [{ ...book, read: true }] }
   change(db, edit)
@@ -79,9 +46,9 @@ it('rejects stale tabs without overwriting a newer edit', () => {
   expect(snapshot(db).books).toEqual(edit.books)
 })
 
-it('rolls back a failed replacement including its revision', () => {
-  const books = [book, { ...book, id: 5, author: '' }]
-  expect(() => change(db, { revision, action: 'replace', books })).toThrow()
+it('rolls back a failed batch edit including its revision', () => {
+  const books = [{ ...book, title: 'Changed' }, { ...book, id: 5 }]
+  expect(() => change(db, { revision, action: 'edit', books })).toThrow()
   expect(snapshot(db)).toEqual({ revision, books: [book], mappings })
 })
 

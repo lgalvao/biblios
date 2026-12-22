@@ -1,6 +1,5 @@
 import { bookError } from '../src/utils/bookValidation.js'
 import { DatabaseSync } from 'node:sqlite'
-import { reconcileIds } from '../src/utils/bookIdentity.js'
 import { createHash, randomUUID } from 'node:crypto'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
@@ -96,7 +95,7 @@ export function snapshot(db) {
 function validateRequest(request) {
   check(request && typeof request === 'object')
   const { revision, action, books, mappings } = request
-  check(['add', 'edit', 'delete', 'restore', 'replace'].includes(action))
+  check(['add', 'edit', 'delete', 'restore'].includes(action))
   check(typeof revision === 'string' && revision.length > 0)
   check(Array.isArray(books) && (books.length || mappings))
   check(books.every(book => book && typeof book === 'object' && !Array.isArray(book)))
@@ -106,18 +105,9 @@ function validateRequest(request) {
   if (mappings !== undefined) check(action === 'edit' && validMappings(mappings))
 }
 
-function prepareInsert(db, action, books) {
+function prepareInsert(db, books) {
   let { lastId } = db.prepare('SELECT lastId FROM library').get()
-  if (action === 'replace') {
-    const existing = db.prepare('SELECT id, title, author, year FROM books').all()
-    try {
-      books = reconcileIds(books, existing, lastId === 0)
-    } catch (error) {
-      throw Object.assign(error, { status: 400 })
-    }
-    for (const book of books) lastId = Math.max(lastId, book.id ?? 0)
-  }
-  const records = books.map(book => ({ ...book, id: book.id ?? ++lastId }))
+  const records = books.map(book => ({ ...book, id: ++lastId }))
   records.forEach(values)
   return { records, lastId }
 }
@@ -145,11 +135,8 @@ export function change(db, request) {
       throw Object.assign(new Error('Library changed'), { status: 409 })
     }
     let ids
-    if (action === 'replace' || action === 'add') {
-      const { records, lastId } = prepareInsert(db, action, books)
-      if (action === 'replace') {
-        db.exec('DELETE FROM books; UPDATE library SET deletedFingerprint=NULL')
-      }
+    if (action === 'add') {
+      const { records, lastId } = prepareInsert(db, books)
       db.prepare('UPDATE library SET lastId=?').run(lastId)
       insert(db, records)
       ids = records.map(book => book.id)

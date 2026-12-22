@@ -64,6 +64,7 @@ it('rejects malformed request data and reports a stale revision', async () => {
   expect((await request('/api/books', { method: 'POST' })).status).toBe(403)
   expect((await request('/api/books', { method: 'POST', headers, body: '{' })).status).toBe(400)
   const write = body => request('/api/books', { method: 'POST', headers, body: JSON.stringify(body) })
+  expect((await write({ action: 'replace', books: [{ title: 'Replacement' }], revision })).status).toBe(400)
   const saved = await write({ action: 'edit', books: [], mappings, revision })
   expect(saved).toMatchObject({ status: 200, data: { revision: expect.any(String) } })
   expect((await write({ action: 'edit', books: [], mappings, revision: 'stale' })).status).toBe(409)
