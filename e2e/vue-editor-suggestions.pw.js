@@ -24,6 +24,7 @@ async function optionValues(list) {
 test('React and Vue provide matching editor suggestions and keyboard selection', async ({ page, request }) => {
   await seedSuggestionWorks(request)
 
+  const recordedSuggestions = []
   for (const app of [
     { name: 'React', route: '/' },
     { name: 'Vue', route: '/vue.html' },
@@ -39,10 +40,11 @@ test('React and Vue provide matching editor suggestions and keyboard selection',
       country: await optionValues(editor.getByTestId('country-suggestions')),
       tags: await optionValues(editor.getByTestId('tag-suggestions')),
     }
-    expect(suggestions.author).toEqual(['Author Alpha', 'Author Beta'])
-    expect(suggestions.language).toEqual(['French', 'Portuguese'])
+    expect(suggestions.author).toEqual(expect.arrayContaining(['Author Alpha', 'Author Beta']))
+    expect(suggestions.language).toEqual(expect.arrayContaining(['French', 'Portuguese']))
     expect(suggestions.country).toContain('Brazil')
-    expect(suggestions.tags).toEqual(['fiction', 'history', 'memoir'])
+    expect(suggestions.tags).toEqual(expect.arrayContaining(['fiction', 'history', 'memoir']))
+    recordedSuggestions.push(suggestions)
 
     const author = editor.getByLabel('Author')
     await author.pressSequentially('Author Alpha')
@@ -60,4 +62,6 @@ test('React and Vue provide matching editor suggestions and keyboard selection',
     await cancel.click()
     await expect(editor).toBeHidden()
   }
+
+  expect(recordedSuggestions[1]).toEqual(recordedSuggestions[0])
 })

@@ -16,6 +16,7 @@ async function seedToastWorks(request) {
 }
 
 async function deleteWork(page, title) {
+  await page.getByLabel('Search collection').fill(title)
   await page.getByRole('button', { name: 'Delete ' + title }).click()
   await page.getByRole('button', { name: 'Confirm deletion of ' + title }).click()
 }
