@@ -1,11 +1,16 @@
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { Check, ChevronRight, Edit2, Globe2, Plus, RefreshCw, Save, Search, Trash2, X } from '@lucide/vue'
 import originalGeoscheme from '../../un-geoscheme-subregions-countries.json' with { type: 'json' }
 import { defaultAliases, continentMap } from '../utils/atlasDefaults.js'
 import { getCountryFlag } from '../utils/dataUtils.js'
 import { useLibraryStore } from './libraryStore.js'
 
+const props = defineProps({
+  requiresReview: Boolean,
+  reviewVersion: { type: Number, default: 0 },
+  savedMappings: { type: Object, default: null },
+})
 const emit = defineEmits(['sync-success', 'sync-error'])
 const library = useLibraryStore()
 const geoscheme = ref({})
@@ -21,6 +26,10 @@ const editingRegion = ref(null)
 const editingCountry = ref(null)
 const isSaving = ref(false)
 const isLoading = ref(true)
+const reviewedConflict = ref(false)
+
+watch(() => props.reviewVersion, () => { reviewedConflict.value = false })
+watch(() => props.requiresReview, required => { if (!required) reviewedConflict.value = false })
 
 const activeContinentRegions = computed(() => geoscheme.value[activeContinent.value] || [])
 const activeRegionObj = computed(() => activeContinentRegions.value.find(region => Object.keys(region)[0] === activeRegion.value))
@@ -221,12 +230,25 @@ function reset() {
         <button type="button" class="btn btn-outline-danger btn-sm d-flex align-items-center gap-2" :disabled="isSaving || isLoading" @click="reset">
           <RefreshCw :size="14" />Reset Defaults
         </button>
-        <button type="button" class="btn btn-primary btn-sm d-flex align-items-center gap-2 px-3 fw-bold" :disabled="isSaving || isLoading" @click="save">
+        <button type="button" class="btn btn-primary btn-sm d-flex align-items-center gap-2 px-3 fw-bold"
+                :disabled="isSaving || isLoading || library.syncStatus !== 'synced' || (props.requiresReview && !reviewedConflict)" @click="save">
           <span v-if="isSaving" class="spinner-border spinner-border-sm" role="status" aria-hidden="true" />
           <Save v-else :size="14" />{{ isSaving ? 'Saving...' : 'Save Mappings' }}
         </button>
       </div>
     </header>
+
+    <div v-if="props.requiresReview" class="alert alert-warning" role="alert">
+      <p class="mb-2">The latest saved mappings were reloaded. Your unsaved changes are still here; review the saved snapshot before applying them again.</p>
+      <details v-if="props.savedMappings" class="mb-2">
+        <summary>Latest saved mapping snapshot</summary>
+        <pre data-testid="saved-mapping-snapshot" class="small border rounded p-2 mt-2 overflow-auto" style="max-height: 16rem">{{ JSON.stringify(props.savedMappings, null, 2) }}</pre>
+      </details>
+      <label class="d-flex align-items-start gap-2">
+        <input v-model="reviewedConflict" type="checkbox">
+        <span>I reviewed the saved snapshot and want to keep these pending changes.</span>
+      </label>
+    </div>
 
     <div v-if="isLoading" class="p-5 text-center text-body-secondary" role="status">Loading Mappings...</div>
     <div v-else class="row g-4">

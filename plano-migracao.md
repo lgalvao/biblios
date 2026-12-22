@@ -79,10 +79,19 @@ Em 22/12/2026, corrigi os dois casos em `CollectionView.vue`. `e2e/vue-review.pw
 
 Os testes unitários também confirmam a observação do fim da lista.
 
-### P1 — Riscos encontrados na leitura do código
+### P1 — Riscos identificados e correções
 
-- [ ] **Falha ao gravar.** App.vue substitui a área principal pelo alerta de carga também em erro ou conflito de gravação. O editor de mapeamentos fica dentro dessa área e pode perder edições locais. Simular falha e revisão obsoleta em duas abas para mapeamentos, leitura e CSV. Distinguir erro de carga e de gravação, manter o contexto e impedir sobrescrita sem revisão. Comparar o catálogo e os aliases após recarregar.
+- [x] **Falha ao gravar.** A tela permanece montada quando uma gravação falha e oferece recarga explícita. Após recarregar, o CSV é recalculado contra os dados e a revisão atuais. O editor de mapeamentos conserva alterações locais, mostra o snapshot salvo mais recente e exige confirmação antes de tentar gravar novamente. Os testes Playwright simulam erro de escrita, conflito real entre abas, recarga e nova gravação; também verificam os dados persistidos no SQLite.
 - [x] **Tags e rascunhos.** `WorkEditor.vue` agora mantém `tagInput` separado das tags confirmadas, normaliza novas tags e impede duplicatas. O teste unitário cobre confirmação por botão e teclado, remoção e duplicatas. O Playwright percorre React → Vue e Vue → React, recupera tags confirmadas e texto pendente e confirma no SQLite que só as tags confirmadas foram salvas.
+
+### Verificação da recuperação de gravações em 22/12/2026
+
+| Comando | Resultado |
+| --- | --- |
+| `npm run lint` | Passou. |
+| `npm run build` | Passou com as entradas React e Vue. |
+| `npm run test:coverage` | 368 testes passaram; cobertura global de linhas 95,29%. |
+| `npm run test:e2e -- e2e/vue-save-recovery.pw.js` | 3 cenários passaram: falha de gravação, conflito de mapeamentos e conflito de CSV. |
 
 ### P2 — Diferenças no código e nas capturas anteriores
 

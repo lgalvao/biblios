@@ -17,7 +17,7 @@ const saveMappings = vi.fn()
 
 beforeEach(() => {
   saveMappings.mockReset().mockResolvedValue(true)
-  useLibraryStore.mockReturnValue({ saveMappings })
+  useLibraryStore.mockReturnValue({ saveMappings, syncStatus: 'synced' })
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => structuredClone(mappingData) }))
   vi.spyOn(window, 'alert').mockImplementation(() => {})
   vi.spyOn(window, 'confirm').mockReturnValue(true)
@@ -41,6 +41,23 @@ it('loads regions and aliases and selects the first region of the active contine
   expect(screen.getByText('Sweden')).toBeVisible()
   expect(screen.getByText('Norway')).toBeVisible()
   expect(screen.getByText('"se"')).toBeVisible()
+})
+
+it('shows the latest saved mapping snapshot and requires review before retrying', async () => {
+  render(MappingsEditor, { props: {
+    requiresReview: true, reviewVersion: 1, savedMappings: mappingData,
+  } })
+  await screen.findByRole('button', { name: 'EU' })
+  const save = screen.getByRole('button', { name: 'Save Mappings' })
+  expect(save).toBeDisabled()
+  await fireEvent.click(screen.getByText('Latest saved mapping snapshot'))
+  expect(screen.getByTestId('saved-mapping-snapshot')).toHaveTextContent('"se": "Sweden"')
+  await fireEvent.click(screen.getByRole('checkbox', {
+    name: 'I reviewed the saved snapshot and want to keep these pending changes.',
+  }))
+  expect(save).toBeEnabled()
+  await fireEvent.click(save)
+  expect(saveMappings).toHaveBeenCalledWith({ geoscheme: mappingData.geoscheme, aliases: mappingData.aliases })
 })
 
 it('adds and renames regions and countries, including alias targets', async () => {

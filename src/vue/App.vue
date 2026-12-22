@@ -66,6 +66,8 @@ const notificationType = ref('primary')
 const lastDeletedWork = ref(null)
 const restoreFocusId = ref(null)
 const undoButton = ref(null)
+const mappingReviewRequired = ref(false)
+const mappingReviewVersion = ref(0)
 
 function showNotification(message, type = 'primary') {
   notification.value = message
@@ -78,9 +80,10 @@ function openMappings() {
 }
 
 function mappingSaved(success) {
+  if (success) mappingReviewRequired.value = false
   showNotification(success
     ? 'Region mappings saved and synced successfully!'
-    : 'Failed to save region mappings to disk.')
+    : 'Could not save region mappings. Your pending changes are still here.')
 }
 
 async function deleteWork(book) {
@@ -133,8 +136,9 @@ async function reviewCsv(event) {
   preview.value = pending
   const current = preview.value
   try {
-    const result = previewUpdates(await file.text(), library.books)
-    if (preview.value === current) preview.value = { name: file.name, ...result }
+    const csvText = await file.text()
+    const result = previewUpdates(csvText, library.books)
+    if (preview.value === current) preview.value = { name: file.name, csvText, ...result }
   } catch {
     if (preview.value === current) preview.value = { ...pending, loading: false, errors: ['Could not read this CSV.'] }
   }
@@ -173,13 +177,32 @@ async function closeEditor() {
 }
 
 let controller
+const isReloading = ref(false)
 
 async function load() {
   controller?.abort()
   controller = new AbortController()
   const signal = controller.signal
-  await library.load(signal)
-  if (signal.aborted || checkedDraft || library.syncStatus !== 'synced') return
+  const reviewMappingsAfterReload = library.loaded && ['error', 'conflict'].includes(library.syncStatus) && activeTab.value === 'Mappings'
+  isReloading.value = true
+  try {
+    await library.load(signal)
+  } finally {
+    if (!signal.aborted) isReloading.value = false
+  }
+  if (signal.aborted) return
+  if (library.syncStatus === 'synced') {
+    csvError.value = false
+    if (preview.value?.csvText) {
+      const { name, csvText } = preview.value
+      preview.value = { name, csvText, ...previewUpdates(csvText, library.books) }
+    }
+    if (reviewMappingsAfterReload) {
+      mappingReviewRequired.value = true
+      mappingReviewVersion.value += 1
+    }
+  }
+  if (checkedDraft || library.syncStatus !== 'synced') return
   checkedDraft = true
   draft.value = readDraft()
   if (draft.value) {
@@ -196,10 +219,12 @@ onBeforeUnmount(() => controller?.abort())
   <div class="app-container container-fluid px-md-4 py-2 py-md-3 vue-biblios"
        :class="{ 'atlas-page': activeTab === 'Atlas', 'browse-page': !['Atlas', 'Mappings'].includes(activeTab) }"
        :aria-busy="library.syncStatus === 'saving'" :inert="library.syncStatus === 'saving'">
-    <p v-if="library.syncStatus === 'loading'" role="status">Loading collection…</p>
-    <div v-else-if="['error', 'conflict'].includes(library.syncStatus)" role="alert" class="alert alert-danger">
+    <p v-if="!library.loaded && library.syncStatus === 'loading'" role="status">Loading collection…</p>
+    <div v-else-if="!library.loaded && ['error', 'conflict'].includes(library.syncStatus)" role="alert" class="alert alert-danger">
       {{ library.syncStatus === 'conflict' ? 'The collection changed in another tab.' : 'Could not load the collection.' }}
-      <button type="button" class="btn btn-outline-danger ms-2" @click="load">Retry</button>
+      <button type="button" class="btn btn-outline-danger ms-2" :disabled="isReloading" @click="load">
+        {{ isReloading ? 'Retrying…' : 'Retry' }}
+      </button>
     </div>
     <template v-else>
       <header class="canon-header">
@@ -261,6 +286,15 @@ onBeforeUnmount(() => controller?.abort())
           </select>
         </label>
       </nav>
+      <div v-if="library.loaded && ['error', 'conflict'].includes(library.syncStatus) && !editorOpen && !preview"
+           role="alert" class="alert alert-danger d-flex flex-wrap align-items-center justify-content-between gap-2 mt-3">
+        <span>{{ library.syncStatus === 'conflict'
+          ? 'The collection changed in another tab. Your edits are still available; reload before saving again.'
+          : 'Could not confirm the database operation. Your current view is still available; reload to verify the saved data.' }}</span>
+        <button type="button" class="btn btn-outline-danger btn-sm" :disabled="isReloading" @click="load">
+          {{ isReloading ? 'Reloading…' : 'Reload collection' }}
+        </button>
+      </div>
       <input ref="csvFile" type="file" hidden accept=".csv" aria-label="Choose CSV updates" @change="reviewCsv">
       <div v-if="notification" class="toast-notification alert shadow border-0 d-flex align-items-center justify-content-between p-3 rounded-3"
            :class="'alert-' + notificationType">
@@ -290,14 +324,16 @@ onBeforeUnmount(() => controller?.abort())
                           :category="selectedCategory" @update:category="selectedCategory = $event" @select="openSelection" />
             <AtlasView v-if="visited.has('Atlas')" v-show="activeTab === 'Atlas'"
                        :category="selectedCategory" @select="openSelection" />
-            <MappingsEditor v-if="activeTab === 'Mappings'" @sync-success="mappingSaved(true)"
+            <MappingsEditor v-if="activeTab === 'Mappings'" :requires-review="mappingReviewRequired"
+                            :review-version="mappingReviewVersion" :saved-mappings="library.mappings"
+                            @sync-success="mappingSaved(true)"
                             @sync-error="mappingSaved(false)" />
           </div>
         </template>
       </main>
     </template>
-    <CsvReview v-if="preview" :preview="preview" :busy="library.syncStatus === 'saving'"
-               :save-error="csvError" @close="closePreview" @apply="applyCsv" />
+    <CsvReview v-if="preview" :preview="preview" :busy="library.syncStatus === 'saving' || isReloading"
+               :save-error="csvError" @close="closePreview" @apply="applyCsv" @reload="load" />
     <WorkEditor v-if="editorOpen" :book="editing" :draft="draft" @close="closeEditor" />
   </div>
 </template>

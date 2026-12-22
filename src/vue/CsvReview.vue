@@ -6,7 +6,7 @@ defineProps({
   busy: Boolean,
   saveError: Boolean,
 })
-const emit = defineEmits(['close', 'apply'])
+const emit = defineEmits(['close', 'apply', 'reload'])
 const panel = ref(null)
 
 onMounted(() => {
@@ -28,6 +28,9 @@ function display(value) {
       <div v-if="preview.errors.length || saveError" class="alert alert-danger" role="alert">
         <div v-for="(error, index) in preview.errors" :key="index">{{ error }}</div>
         <div v-if="saveError">Could not apply this CSV. Reload the collection and review the changes again.</div>
+        <button v-if="saveError" type="button" class="btn btn-outline-danger btn-sm mt-2" :disabled="busy" @click="emit('reload')">
+          {{ busy ? 'Reloading…' : 'Reload collection' }}
+        </button>
       </div>
       <p v-if="preview.loading" role="status">Reading CSV…</p>
       <p v-else-if="!preview.errors.length && !preview.updates.length">No changes to apply.</p>

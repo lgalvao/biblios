@@ -1,6 +1,6 @@
 import { getGeoInfo, updateGeoschemeData } from './utils/dataUtils'
 
-export const initialLibraryState = { books: [], syncStatus: 'loading', pristine: false }
+export const initialLibraryState = { books: [], mappings: null, syncStatus: 'loading', pristine: false, loaded: false }
 
 export function createLibrarySession(publish, request = fetch) {
   let state = initialLibraryState
@@ -23,8 +23,10 @@ export function createLibrarySession(publish, request = fetch) {
       revision = data.revision
       update({
         books: data.books,
+        mappings: data.mappings,
         pristine: data.pristine ?? !data.books.length,
         syncStatus: 'synced',
+        loaded: true,
       })
     } catch {
       if (!signal?.aborted) update({ syncStatus: 'error' })
@@ -61,7 +63,7 @@ export function createLibrarySession(publish, request = fetch) {
       if (action === 'delete') books = books.filter(book => !byId.has(book.id))
       revision = result.revision
       if (mappings) regions = mappings
-      update({ books, pristine, syncStatus: 'synced' })
+      update({ books, mappings: mappings ?? state.mappings, pristine, syncStatus: 'synced' })
       return true
     } catch {
       update({ syncStatus: 'error' })

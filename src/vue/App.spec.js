@@ -350,9 +350,101 @@ it('retries a failed catalog load and shows the empty collection state', async (
   vi.stubGlobal('fetch', request)
   render(App, { global: { plugins: [createPinia()] } })
   expect(await screen.findByRole('alert')).toHaveTextContent('Could not load the collection.')
-  await fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+  const retry = await screen.findByRole('button', { name: 'Retry' })
+  await waitFor(() => expect(retry).toBeEnabled())
+  await fireEvent.click(retry)
   expect(await screen.findByText('Collection is empty')).toBeVisible()
   expect(request).toHaveBeenCalledTimes(2)
+})
+
+it('keeps Collection visible after a write error and reloads the saved read status', async () => {
+  const book = { id: 1, title: 'Read Recovery', author: 'Writer', year: '1900', country: 'Brazil',
+    region: 'South America', continent: 'South America', read: false, tags: [] }
+  const catalog = { books: [book], revision: 'initial', mappings: { geoscheme: {}, aliases: {} } }
+  const request = vi.fn()
+    .mockResolvedValueOnce({ ok: true, json: async () => catalog })
+    .mockResolvedValueOnce({ ok: false, status: 500 })
+    .mockResolvedValueOnce({ ok: true, json: async () => ({ ...catalog, revision: 'latest' }) })
+  vi.stubGlobal('fetch', request)
+  render(App, { global: { plugins: [createPinia()] } })
+  const read = await screen.findByRole('checkbox', { name: 'Mark Read Recovery as read' })
+  await fireEvent.click(read)
+  const failure = await screen.findByRole('alert')
+  expect(failure).toHaveTextContent('Could not confirm the database operation')
+  expect(screen.getByRole('heading', { name: 'Collection' })).toBeVisible()
+  expect(read).not.toBeChecked()
+
+  await fireEvent.click(within(failure).getByRole('button', { name: 'Reload collection' }))
+  await waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
+  expect(screen.getByRole('checkbox', { name: 'Mark Read Recovery as read' })).not.toBeChecked()
+  expect(request).toHaveBeenCalledTimes(3)
+})
+
+it('recomputes a CSV preview against the latest catalog after a revision conflict', async () => {
+  const book = { id: 5, title: 'CSV Recovery', author: 'Writer', year: '1900', country: 'Brazil',
+    region: 'South America', continent: 'South America', pages: 120, tags: [], read: false }
+  const mappings = { geoscheme: {}, aliases: {} }
+  const request = vi.fn()
+    .mockResolvedValueOnce({ ok: true, json: async () => ({ books: [book], revision: 'initial', mappings }) })
+    .mockResolvedValueOnce({ ok: false, status: 409 })
+    .mockResolvedValueOnce({ ok: true, json: async () => ({ books: [{ ...book, pages: 140 }], revision: 'external', mappings }) })
+    .mockResolvedValueOnce({ ok: true, json: async () => ({ revision: 'saved' }) })
+  vi.stubGlobal('fetch', request)
+  render(App, { global: { plugins: [createPinia()] } })
+  await screen.findByRole('button', { name: 'CSV' })
+  const csv = new File(['ID,Pages\n5,160'], 'updates.csv', { type: 'text/csv' })
+  Object.defineProperty(csv, 'text', { value: async () => 'ID,Pages\n5,160' })
+  await fireEvent.change(screen.getByLabelText('Choose CSV updates'), { target: { files: [csv] } })
+  const review = await screen.findByRole('dialog', { name: 'Review CSV updates' })
+  await fireEvent.click(within(review).getByRole('button', { name: 'Apply updates' }))
+  expect(await within(review).findByRole('alert')).toHaveTextContent('Could not apply this CSV')
+
+  await fireEvent.click(within(review).getByRole('button', { name: 'Reload collection' }))
+  await waitFor(() => expect(within(review).getByText('Current: 140')).toBeVisible())
+  expect(review).toHaveTextContent('Proposed: 160')
+  await fireEvent.click(within(review).getByRole('button', { name: 'Apply updates' }))
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  expect(JSON.parse(request.mock.calls[3][1].body)).toMatchObject({ action: 'csvEdit', books: [{ id: 5, pages: 160 }] })
+})
+
+it('shows the saved mapping snapshot and requires review after a conflict', async () => {
+  const original = { geoscheme: {}, aliases: { existing: 'Brazil' } }
+  const latest = { geoscheme: {}, aliases: { existing: 'Brazil', 'other-tab': 'France' } }
+  const request = vi.fn()
+    .mockResolvedValueOnce({ ok: true, json: async () => ({ books: [], revision: 'initial', mappings: original }) })
+    .mockResolvedValueOnce({ ok: true, json: async () => original })
+    .mockResolvedValueOnce({ ok: false, status: 409 })
+    .mockResolvedValueOnce({ ok: true, json: async () => ({ books: [], revision: 'external', mappings: latest }) })
+    .mockResolvedValueOnce({ ok: true, json: async () => ({ revision: 'saved' }) })
+  vi.stubGlobal('fetch', request)
+  render(App, { global: { plugins: [createPinia()] } })
+  await fireEvent.click(await screen.findByLabelText('Settings'))
+  await fireEvent.click(screen.getByRole('button', { name: 'Atlas Editor' }))
+  const editor = await screen.findByRole('region', { name: 'Atlas Mapping Editor' })
+  await within(editor).findByRole('button', { name: 'EU' })
+  await fireEvent.update(within(editor).getByRole('textbox', { name: 'Alias' }), 'local-alias')
+  await fireEvent.update(within(editor).getByRole('combobox', { name: 'Official country' }), 'Brazil')
+  await fireEvent.click(within(editor).getByRole('button', { name: 'Add alias' }))
+  await fireEvent.click(within(editor).getByRole('button', { name: 'Save Mappings' }))
+  expect(await screen.findByRole('alert')).toHaveTextContent('changed in another tab')
+
+  await fireEvent.click(screen.getByRole('button', { name: 'Reload collection' }))
+  const review = await within(editor).findByRole('alert')
+  await fireEvent.click(within(review).getByText('Latest saved mapping snapshot'))
+  expect(within(review).getByTestId('saved-mapping-snapshot')).toHaveTextContent('"other-tab": "France"')
+  const save = within(editor).getByRole('button', { name: 'Save Mappings' })
+  expect(save).toBeDisabled()
+  await fireEvent.update(within(editor).getByRole('textbox', { name: 'Alias' }), 'other-tab')
+  await fireEvent.update(within(editor).getByRole('combobox', { name: 'Official country' }), 'France')
+  await fireEvent.click(within(editor).getByRole('button', { name: 'Add alias' }))
+  await fireEvent.click(within(review).getByRole('checkbox', {
+    name: 'I reviewed the saved snapshot and want to keep these pending changes.',
+  }))
+  await fireEvent.click(save)
+  await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Region mappings saved'))
+  expect(JSON.parse(request.mock.calls[4][1].body).mappings.aliases).toEqual({
+    ...latest.aliases, 'local-alias': 'Brazil',
+  })
 })
 
 it('opens the Atlas Mapping Editor and reports a successful save', async () => {
