@@ -462,7 +462,7 @@ export default function BookTable({
                 </ul>
               )}
             </div>
-            <span role="status" className="text-muted text-nowrap" style={{ fontSize: '0.75rem', fontWeight: 600 }}>
+            <span role="status" data-testid="collection-result-count" className="text-muted text-nowrap" style={{ fontSize: '0.75rem', fontWeight: 600 }}>
               {filteredBooks.length} {filteredBooks.length === 1 ? 'work' : 'works'}
             </span>
           </div>
@@ -686,6 +686,9 @@ export default function BookTable({
               <React.Fragment key={b.id}>
                 <tr 
                   data-testid="collection-work-row"
+                  data-work-id={b.id}
+                  data-work-title={b.title}
+                  data-work-author={b.author}
                   className={expandedBookId === b.id ? 'table-active' : ''}
                   style={{ cursor: 'pointer' }}
                   onClick={() => {

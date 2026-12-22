@@ -50,7 +50,7 @@ it('passes the current collection scope to each download and reports clipboard o
   await action('Statistics as Markdown')
   expect(downloadText).toHaveBeenCalledWith(expect.stringContaining('Current results'), 'collection_statistics_report.md', expect.any(String))
   await action('Statistics as PDF')
-  expect(exportStatsPDF).toHaveBeenCalledWith([book], null, 'Current results', ['Search: Example'])
+  expect(exportStatsPDF).toHaveBeenCalledWith([book], null, 'Current results', ['Search (title or author): Example'])
 
   const copy = vi.fn().mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error())
   vi.stubGlobal('navigator', { clipboard: { writeText: copy } })

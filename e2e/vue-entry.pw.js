@@ -168,7 +168,8 @@ test('Vue creates and edits a work with the same ID', async ({ page, request }) 
   await editor.getByLabel('Author', { exact: true }).fill('Example Author')
   await editor.getByLabel('Publication year').fill('c. 1900')
   await editor.getByLabel('Country', { exact: true }).fill('Brazil')
-  await expect(editor.getByLabel('Continent')).toHaveValue('South America')
+  await expect(editor.getByLabel('Continent')).toHaveCount(0)
+  await expect(editor.getByText(/Auto-detected: South America • South America/)).toBeVisible()
   await editor.getByLabel('Category').selectOption('Stories')
   await editor.getByLabel('Pages').fill('120')
   await editor.getByRole('button', { name: 'Save work' }).click()
@@ -176,7 +177,10 @@ test('Vue creates and edits a work with the same ID', async ({ page, request }) 
   await expect(add).toBeFocused()
   const before = await (await request.get('/api/books')).json()
   const created = before.books.find(book => book.title === title)
-  expect(created).toMatchObject({ title, year: '1900', category: 'Stories', pages: 120 })
+  expect(created).toMatchObject({
+    title, year: '1900', category: 'Stories', pages: 120,
+    country: 'Brazil', region: 'South America', continent: 'South America',
+  })
 
   await page.getByLabel('Search collection').fill(title)
   await page.getByRole('button', { name: 'Edit ' + title, exact: true }).click()
@@ -370,7 +374,7 @@ test('Vue exports filtered works and statistics, and reviews a selective CSV upd
   expect((await download('Export', 'Statistics as Markdown')).toString()).toContain('Total Works**: 1')
   const pdf = (await pdfPages(await download('Export', 'Statistics as PDF'))).join(' ')
   expect(pdf).toContain('1 Total works')
-  expect(pdf).toContain('Search: Vue Export Zefiro')
+  expect(pdf).toContain('Search (title or author): Vue Export Zefiro')
   expect((await download('Settings', 'Export full catalog CSV')).toString()).toContain('Vue Export Outside')
 
   const file = page.getByLabel('Choose CSV updates')

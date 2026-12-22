@@ -65,7 +65,7 @@ const index = computed(() => indexCollection(library.books, extended.value))
 const matchingWorks = computed(() => searchCollection(index.value, query.value))
 const results = computed(() => sortBooks(filterCollection(matchingWorks.value, { ...filters, ...importedScope.value }), sort.column, sort.direction))
 const exportDetails = computed(() => [
-  query.value.trim() && 'Search: ' + query.value.trim(),
+  query.value.trim() && `Search (${extended.value ? 'all fields' : 'title or author'}): ${query.value.trim()}`,
   ...Object.entries({
     Category: filters.selectedCategory, Author: filters.selectedAuthor, Country: filters.selectedCountry,
     Language: filters.selectedLanguage, Reading: filters.filterRead, Continent: filters.filterContinent,
@@ -278,7 +278,7 @@ async function toggleRead(event, book) {
           <button ref="filtersButton" type="button" class="btn btn-sm btn-outline-secondary" aria-controls="library-filters"
                   :aria-expanded="filtersOpen" @click="toggleFilters">Filters <ChevronDown v-if="!filtersOpen" :size="14" /><ChevronUp v-else :size="14" /></button>
           <CollectionExports :books="results" scope="Current results" :scope-details="exportDetails" />
-          <span class="small text-body-secondary text-nowrap" role="status">{{ results.length.toLocaleString('en-US') }} {{ results.length === 1 ? 'work' : 'works' }}</span>
+          <span class="small text-body-secondary text-nowrap" role="status" data-testid="collection-result-count">{{ results.length.toLocaleString('en-US') }} {{ results.length === 1 ? 'work' : 'works' }}</span>
         </div>
       </div>
 
@@ -373,7 +373,7 @@ async function toggleRead(event, book) {
         </thead>
         <tbody>
           <template v-for="book in results.slice(0, visibleCount)" :key="book.id">
-          <tr data-testid="collection-work-row" :class="{ 'table-active': expandedId === book.id }" style="cursor: pointer" @click="toggleDetails(book.id)">
+          <tr data-testid="collection-work-row" :data-work-id="book.id" :data-work-title="book.title" :data-work-author="book.author" :class="{ 'table-active': expandedId === book.id }" style="cursor: pointer" @click="toggleDetails(book.id)">
             <td class="ps-3" style="cursor: default" @click.stop>
               <input class="form-check-input" type="checkbox" :checked="book.read" :disabled="library.syncStatus !== 'synced'"
                      :aria-label="'Mark ' + book.title + ' as read'" @change="toggleRead($event, book)">
