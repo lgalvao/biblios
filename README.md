@@ -1,6 +1,6 @@
 # Biblios — World Literary Canon
 
-[Plano de melhorias e retomada](./plano-melhorias.md)
+[Auditoria e plano de melhorias](./plano-melhorias.md) · [Histórico da migração](./plano-migracao.md)
 
 Catálogo de literatura mundial em Vue 3 e SQLite. **Collection** permite explorar e
 editar obras. **Overview** apresenta a composição do acervo e inclui o histórico
@@ -28,6 +28,15 @@ Use Node 24.12 ou posterior com o módulo nativo
   executar os comandos, preferencialmente fora do diretório servido pelo Vite.
 - Rode `npm run test:coverage`, `npm run lint` e `npm run build` para verificar o projeto.
 - Para os testes de interface, instale o Chromium com `npx playwright install chromium` e rode `npm run test:e2e`. A suíte usa um banco SQLite temporário.
+- Para conferir a entrada de produção, rode `npm run test:e2e:preview`. O comando gera o build e inicia um preview com SQLite temporário na porta 3181.
+
+## Organização do código
+
+A entrada `src/vue/main.js` monta Vue e Pinia. `App.vue` coordena as abas, os diálogos e o retorno à seleção anterior. Os componentes usam as regras de busca, cadastro, geografia e exportação de `src/utils/`.
+
+A store `src/vue/libraryStore.js` publica o estado de `src/librarySession.js`. A sessão envia a revisão do catálogo junto com as alterações para `/api/books`. Tanto o servidor de desenvolvimento quanto o preview instalam `server/api.js`. A gravação passa por `server/backups.js` e pela transação em `server/library.js`.
+
+O mapa é local. A interface pode solicitar a fonte Inter ao Google Fonts e bandeiras ao FlagCDN. Se esses recursos falharem, o navegador usa uma fonte alternativa e o componente de país usa um emoji.
 
 ## Dados e recuperação
 
@@ -86,7 +95,7 @@ Incluem título, autor, ano, país, idioma original, páginas e categoria.
 ## Explorar a coleção
 
 Combine palavras de campos diferentes, como `Borges Argentina`. Use aspas para
-buscar uma frase em um só campo, como `"The Door"`. **All fields** também pesquisa
+buscar uma frase em um só campo, como `"The Door"`. A busca padrão inclui título, autor, país, idioma original, categoria e tags. **Include more fields** também pesquisa
 descrições, anos, páginas, regiões e continentes. **Filters** permite combinar
 autor, país, século, idioma, extensão e outros critérios.
 

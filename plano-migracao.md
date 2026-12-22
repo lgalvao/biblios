@@ -32,7 +32,7 @@ O trabalho fica restrito ao cliente e às ferramentas de desenvolvimento. Manter
 
 O Vue 3 com Pinia é a única aplicação em `/`. `index.html` carrega `src/vue/main.js`; o build produz apenas a entrada Vue.
 
-### Inventário de recursos em revisão
+### Inventário de recursos revisados
 
 - Collection com busca, filtros, ordenação, descrição expansível, leitura, exclusão e desfazer, edição, exportação, exploração e retorno preservando consulta, filtros, foco e rolagem.
 - Cadastro individual e em lote, validação, detecção de duplicatas, rascunhos, recuperação de conflitos e consulta de metadados com opção de desfazer sugestões.
@@ -58,7 +58,7 @@ O usuário validou a versão Vue. Os testes de tablet e celular confirmam cabeç
 
 ## Auditoria de paridade em 5c9db6d
 
-A migração continua aberta. A medição anterior reúne React, Vue e código compartilhado. A cobertura de linhas em src/vue foi 94,33%, com 88,99% em CollectionView.vue. Dos 35 cenários anteriores, 16 eram da referência React, 15 dos arquivos Vue (um deles recupera rascunho do React) e quatro de vue-parity. A suíte completa não foi reexecutada nesta auditoria.
+Na época desta auditoria, a migração ainda estava aberta. A medição anterior reúne React, Vue e código compartilhado. A cobertura de linhas em src/vue foi 94,33%, com 88,99% em CollectionView.vue. Dos 35 cenários anteriores, 16 eram da referência React, 15 dos arquivos Vue (um deles recupera rascunho do React) e quatro de vue-parity. A suíte completa não foi reexecutada nesta auditoria.
 
 ### P1 — Divergências reproduzidas com Playwright
 
@@ -97,7 +97,7 @@ Os testes unitários também confirmam a observação do fim da lista.
 
 - [x] **Overview e navegação.** Vue agora mantém a Overview em seu próprio painel rolável e salva `scrollTop` ao abrir uma seleção. A navegação preserva foco, busca, categoria, ordem do índice e posição; a seleção também devolve o foco ao botão de retorno e zera a rolagem da tabela Collection. Clicar em Collection recolhe os detalhes expandidos. `e2e/vue-overview-parity.pw.js` compara esses fluxos com React e salva capturas antes e depois do retorno.
 - [x] **Editor.** Vue oferece sugestões de autores, idiomas e tags calculadas a partir do catálogo e de continentes e regiões do Atlas; mantém a lista de países. O Playwright compara as opções disponíveis em React e Vue e preenche o autor pelo teclado. Outro cenário compara sugestões de metadados e confirma que desfazer não apaga o título nem as páginas digitadas manualmente.
-- [x] **Avisos.** Vue agora encerra os avisos após 4,5 segundos, reinicia o prazo quando chega outro e limpa o timer ao desmontar. O Playwright usa relógio controlado para comparar exclusões consecutivas, desfazer e expiração. Diferença de foco registrada: Vue foca Undo e depois a obra restaurada; React deixa o foco no documento. O usuário validou o fluxo de foco da versão Vue.
+- [x] **Avisos.** Vue agora encerra os avisos após 4,5 segundos, reinicia o prazo quando chega outro e limpa o timer ao desmontar. O Playwright usa relógio controlado para comparar exclusões consecutivas, desfazer e expiração. Diferença de foco registrada: Vue foca Undo e depois a obra restaurada; React deixa o foco no documento. A versão final mantém o foco em Undo para facilitar o uso do teclado.
 - [x] **Tabela.** Em 820 px, Vue agora mantém o ano em uma linha, reserva nos cabeçalhos o mesmo espaço dos ícones de ordenação do React e usa imagens de bandeira de 20×15 px com fallback por emoji. As classes das colunas estão aplicadas ao cabeçalho e às células. Em 375 px, a tabela preserva os metadados na linha móvel sem transbordar a página. `e2e/vue-table-parity.pw.js` compara React/Vue, títulos longos, alturas e larguras das células, ano, bandeira e campos móveis a 820 e 375 px nos dois temas. A maior diferença medida entre células no tablet é 10 px na coluna de título; a quebra do título e a altura da linha permanecem iguais.
 
 ### Verificação da tabela em 22/12/2026
