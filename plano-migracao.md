@@ -2,9 +2,9 @@
 
 ## Objetivo e estratégia
 
-Migrar a interface do Biblios para Vue 3 mantendo o uso local, o visual, os dados e os fluxos existentes. A migração termina quando a versão Vue passa pelos mesmos cenários de uso e o projeto pode ser instalado, testado e executado sem React.
+Concluir a interface Vue 3 mantendo o uso local, os dados e os fluxos do Biblios. O React permanece disponível em `/` até o usuário validar a experiência Vue. A entrada Vue fica em `/vue.html` durante a revisão; só depois da validação ocorre a troca final.
 
-A proposta é desenvolver em uma branch dedicada, com uma entrada Vue temporária ao lado da entrada React. Cada página monta uma única aplicação. A versão React continua disponível para comparação até a troca final. Isso evita adaptar componentes de um framework para montar dentro do outro.
+A migração é feita em uma branch dedicada e mantém as duas entradas independentes. O React serve como referência para comparar telas e comportamentos. Não remover a entrada, os componentes ou as dependências React antes da validação do usuário.
 
 O trabalho fica restrito ao cliente e às ferramentas de desenvolvimento. Manter os endpoints, o esquema SQLite, a geração de backups, os contratos de revisão e os formatos de importação e exportação. Deixar mudanças de produto e curadoria para o plano de melhorias.
 
@@ -30,82 +30,41 @@ O trabalho fica restrito ao cliente e às ferramentas de desenvolvimento. Manter
 
 ## Progresso na branch `migracao/vue3`
 
-A entrada `/vue.html` já monta Vue 3 e Pinia, usa a sessão de acervo compartilhada e apresenta métricas, busca inicial e recuperação de falha na carga. A entrada `/` continua disponível para comparação. Vite gera as duas páginas, e ESLint, Vitest e Playwright já reconhecem a entrada Vue. O ambiente verificado usa Node 26.7.0 e npm 12.2.3.
+O Vue 3 com Pinia está disponível em `/vue.html`; React permanece em `/`. Node 26.7.0 e npm 12.2.3. Vite constrói as duas entradas e mantém seus pacotes separados.
 
-A Collection em Vue já exibe uma tabela com busca, filtros básicos e avançados, ordenação e carregamento progressivo. Os detalhes da obra incluem descrição expansível. A marcação de leitura grava pela sessão compartilhada, com confirmação antes de remover a data de conclusão. A exclusão em duas etapas e o desfazer também usam essa sessão e preservam o ID. A exploração por autor, país, idioma e século já preserva o histórico da Collection, com retorno aos filtros, à ordenação, à descrição expandida, ao foco e à rolagem. A entrada Vue reaproveita o cabeçalho, as métricas e as cores do Biblios. A Collection tem menus e filtros adaptados às três larguras de teste, com tabela compacta no celular. Collection, Overview e Atlas já estão disponíveis na navegação Vue. O Overview agora inclui categorias, totais por escopo, gráficos por continente e cronologia, índice pesquisável com ordenação e paginação, CSV de indicadores e histórico de leitura. Seleções do Overview aplicam a categoria e o agrupamento à Collection. O Atlas oferece mapa, filtros geográficos e seleção de obras; zoom, arraste e países relacionados ainda faltam. O retorno à tela de origem e o editor de mapeamentos também seguem pendentes. Os cenários específicos de Vue preparam obras pela API no SQLite temporário e interagem diretamente com a entrada Vue.
+### Implementado
 
-O cadastro individual e a edição já usam um diálogo Vue. O formulário reaproveita a normalização, a validação e a revisão de possíveis duplicatas. A edição conserva o ID. Em conflito, o diálogo conserva os valores enquanto estiver aberto. O cadastro em lote já aceita categoria geral, aponta linhas inválidas e permite salvar só os itens sem duplicatas ou incluir todos após revisão. Os rascunhos individuais e em lote são recuperados na mesma aba. Após conflito, o editor incorpora alterações externas aos campos que o usuário deixou intactos e exige revisão dos campos alterados nas duas versões. O editor consulta metadados, preserva campos preenchidos, indica valores sugeridos e permite desfazer sugestões. A Collection exporta CSV, listas Markdown e estatísticas em Markdown e PDF. Em Settings, a exportação completa conserva IDs, e a atualização seletiva por CSV mostra os valores atuais e propostos antes de salvar.
+- [x] Collection com busca, filtros, ordenação, descrição expansível, leitura, exclusão e desfazer, edição, exportação, exploração e retorno preservando consulta, filtros, foco e rolagem.
+- [x] Cadastro individual e em lote, validação, detecção de duplicatas, rascunhos, recuperação de conflitos e consulta de metadados com opção de desfazer sugestões.
+- [x] Overview com categorias, cronologia, pesquisa, paginação, histórico de leitura e exportações de indicadores e estatísticas.
+- [x] Atlas com mapa, zoom, seleção de país, filtros, retorno à Collection e editor de regiões e aliases.
+- [x] Exportações CSV, Markdown e PDF e atualização seletiva por CSV, com IDs e revisão dos campos alterados.
+- [x] Comparação Playwright React/Vue para Collection, Overview, Atlas, editor de mapeamentos, exportações, desfazer do último item e larguras de tablet e celular.
 
-## Ordem de execução
+### Verificações mais recentes
 
-Cada etapa deve deixar a branch executável. Fazer commits pequenos por mudança verificada. Os itens abaixo são pendências da migração.
-
-### 1. Registrar a referência em React
-
-- [ ] Criar a branch e registrar o commit de origem e as versões de Node e npm. Conferir a compatibilidade das dependências Vue com as versões instaladas de Vite e Vitest.
-- [ ] Executar lint, build, cobertura e Playwright. Registrar falhas intermitentes e os resultados por suíte. A última medição disponível foi de 304 testes Vitest e 95,38% de linhas. Há 16 cenários Playwright, com uma correção no cenário de exportação validada em execução parcial. Repetir a suíte completa antes de usar esses resultados como referência.
-- [ ] Registrar o comportamento das abas, dos filtros e do retorno à tela de origem. Incluir cenários Playwright para lacunas encontradas. Usar dados fictícios e o SQLite temporário da suíte.
-
-### 2. Preparar a entrada Vue e a sessão
-
-- [x] Configurar Vite para as duas entradas durante a transição. Manter React em `/` e montar Vue em `/vue.html` com `src/vue/main.js` e `App.vue`. Configurar o build para incluir as duas páginas e preservar a instalação da API local em desenvolvimento e preview.
-- [x] Adaptar ESLint e Vitest para arquivos Vue. Verificar que a cobertura inclui os novos arquivos `.vue`. Manter os testes de módulos JavaScript e do servidor em suas suítes atuais.
-- [ ] Centralizar a abertura da aplicação nos testes Playwright em um helper que selecione a entrada. Cobrir também as abas adicionais abertas nos cenários de conflito. Executar cada versão com banco temporário novo, evitando interferência entre execuções.
-- [ ] Implementar a store, cabeçalho, resumo, tema, abas, categoria global e estados de carga, acervo vazio, erro e conflito. Testar a store com uma instância Pinia nova por teste.
-
-**Critério de saída** — Vue carrega o catálogo, mostra as mesmas métricas e permite recuperar uma falha de carregamento. React segue passando na suíte de referência.
-
-### 3. Migrar a Collection e as ações básicas
-
-- [ ] Portar `CountryFlag`, `SortHeader`, `WorkDetails` e `BookTable`. Compor busca, filtros e ordenação com `collectionSearch.js`, `collectionFilters.js` e as funções existentes de ordenação.
-- [ ] Preservar busca por frase, filtros combinados, carregamento progressivo, expansão, histórico de exploração e retorno com foco e rolagem. Manter os identificadores `collection-scroll` e `collection-table-scroll`.
-- [ ] Portar a marcação de leitura, a confirmação para limpar a data de conclusão, a exclusão em dois passos e a ação de desfazer com o mesmo ID.
-
-**Critério de saída** — Para o mesmo catálogo e filtros, as duas interfaces apresentam os mesmos IDs na mesma ordem. A leitura e a restauração persistem após recarregar.
-
-### 4. Migrar cadastro, edição e recuperação
-
-- [ ] Portar `BookModal` com os módulos `workForm.js`, `batchReview.js`, `workDraft.js` e `workMetadata.js`. Preservar as sugestões por autor, a consulta de metadados, o cancelamento de consultas e a opção de desfazer sugestões.
-- [ ] Cobrir cadastro individual, edição com o mesmo ID, campos opcionais, tags, datas e validação de páginas. Conferir linhas inválidas, categoria geral e as duas opções de revisão de duplicatas no lote.
-- [ ] Verificar o diálogo por teclado e toque, foco inicial, alternância de modos, descarte, recuperação após falha e comparação de edições entre abas. Testar um rascunho criado no React e recuperado no Vue na mesma aba e origem.
-
-**Critério de saída** — As gravações enviam os mesmos campos e ações. Um conflito conserva os dados digitados e impede uma nova gravação com revisão obsoleta.
-
-### 5. Migrar relatórios e ferramentas do catálogo
-
-- [ ] Portar `ReportActions`, `CatalogTools` e `CsvReview`. Reutilizar os geradores existentes de CSV, Markdown e PDF.
-- [ ] Validar a lista filtrada de sete colunas, o Markdown reimportável em lote e o catálogo completo com IDs. Verificar a prévia de atualizações seletivas, campos em branco, `[CLEAR]`, cancelamento, backup e conflito entre abas.
-- [ ] Conferir o conteúdo dos arquivos baixados, incluindo escopo, contagens e grafia dos nomes no PDF. Comparar dados e texto, pois datas e metadados do arquivo podem variar.
-
-**Critério de saída** — Exportar, revisar e aplicar alterações conserva as obras fora da seleção e os campos omitidos.
-
-### 6. Migrar Overview e Atlas
-
-- [x] Portar `Dashboard`, `OverviewIndex` e `ReadingHistory` com `overview.js` e `reading.js`. Preservar pesquisa de indicadores, paginação, agrupamentos e escopos de exportação.
-- [ ] Portar `MapView` e `WorldMap` com `atlasSelection.js`, `worldMapData.js` e `atlasGeometry.js`. Conferir zoom, arraste, países relacionados, seleção geográfica e ordem do CSV.
-- [ ] Manter a Collection montada ao trocar de aba. Preservar a tela de origem enquanto o usuário explora uma seleção. Validar o retorno com categoria, consulta, ordenação, foco e rolagem, inclusive em `overview-scroll`.
-- [ ] Portar `MappingsEditor` por último. Verificar alterações em regiões e aliases, atualização das obras afetadas e recuperação dos mapeamentos anteriores em caso de conflito.
-
-**Critério de saída** — As duas entradas passam pelos mesmos cenários completos do Playwright. Os resultados da Collection correspondem à seleção de origem no Overview e no Atlas.
-
-### 7. Tornar Vue a entrada principal
-
-- [ ] Registrar o último commit verificado com as duas entradas. Mover a montagem Vue para `/`, remover a página temporária e simplificar a configuração de testes.
-- [ ] Remover os componentes, hooks, adaptadores de teste, pacotes e configurações exclusivos de React. Revisar também a divisão de pacotes no Vite, regras do ESLint, lockfile e documentação de execução.
-- [ ] Fazer uma instalação limpa com `npm ci`. Executar todos os comandos de validação, conferir o build em preview com SQLite temporário e verificar que o pacote final está livre de dependências React.
-- [ ] Atualizar o plano de melhorias e registrar os resultados da migração. Integrar a branch após a validação final.
-
-## Política de testes e conclusão
-
-| Verificação | Critério |
+| Comando | Resultado |
 | --- | --- |
-| `npm run lint` e `npm run build` | Ambos passam em cada etapa, incluindo o build final só com Vue. |
-| `npm run test:coverage` | Cobertura global de linhas acima de 95%, conforme a métrica adotada no projeto. Acompanhar também funções, instruções e ramificações. Manter os módulos migrados na medição. |
-| Testes de componentes | Portar os cenários de comportamento de cada componente antes de retirar os equivalentes React. Usar interações reais da Testing Library e aguardar atualizações reativas. |
-| `npm run test:e2e` | Executar os fluxos disponíveis a cada etapa e a suíte inteira na troca final. Incluir no projeto um teste Playwright para cada funcionalidade conferida, conforme `AGENTS.md`. |
-| Interface | Conferir os temas claro e escuro em 1366×768, 820×680 e 375×812, com teclado, foco, contraste e toque. Usar papéis, nomes acessíveis e identificadores estáveis para rolagem. |
-| Dados | Preservar o SQLite pessoal durante os testes. Conferir IDs, revisões, rascunhos e persistência após recarregar usando o banco temporário. |
+| `npm run lint` | Passou. |
+| `npm run build` | Passou com as entradas React e Vue. |
+| `npm run test:coverage` | 361 testes passaram; cobertura de linhas 95,09% (acima da meta de 95%). |
+| `npm run test:e2e` | 35 cenários passaram, incluindo comparações React/Vue e captura de telas. |
 
-## Reversão
+Os screenshots ficam em `test-results/` e incluem as telas React e Vue da Collection em 375 px e 820 px, além dos fluxos de Overview, Atlas, mapeamentos e exclusão. Os arquivos são artefatos locais ignorados pelo Git.
 
-Durante a coexistência, usar a entrada React para reproduzir regressões. Se a troca final falhar, reverter o commit de troca e os de remoção do React, reinstalar as dependências do lockfile correspondente e repetir a suíte de referência. O plano mantém o contrato de dados para permitir a reversão da interface sem restaurar uma cópia antiga do acervo.
+### Pontos para validação visual do usuário
+
+As capturas em 820 px mostram diferenças de largura e quebra de texto entre as colunas de ano, país, idioma e categoria. As bandeiras também diferem em alguns países: a tela React usa imagens e Vue usa emojis. Os testes confirmam alinhamento do contêiner, ausência de transbordamento horizontal da página e os fluxos funcionais; esses detalhes visuais ainda precisam da sua revisão.
+
+## Próximos passos
+
+1. [ ] Validar React em `/` e Vue em `/vue.html` com o mesmo catálogo, principalmente Collection em 820 px e 375 px. Indicar quais diferenças de tabela, bandeiras, foco ou espaçamento devem ser ajustadas.
+2. [ ] Corrigir as diferenças confirmadas e incluir um cenário Playwright para cada comportamento conferido. Repetir lint, build, cobertura e a suíte E2E completa. Manter a cobertura de linhas acima de 95%.
+3. [ ] Após a validação da interface, concluir a troca da entrada principal para Vue e remover React em uma etapa separada. Fazer instalação limpa e repetir todas as verificações antes de encerrar a migração.
+
+## Política de testes, commits e reversão
+
+- Criar e manter um teste Playwright em `e2e/` sempre que conferir uma funcionalidade. Usar o SQLite temporário da suíte para gravações.
+- Manter a cobertura global de linhas acima de 95% e fazer commits pequenos por alteração coerente e verificada.
+- Manter `/` como referência React até a validação visual do usuário. Durante esse período, reproduzir regressões em ambas as entradas e comparar capturas e resultados dos fluxos.
+- Se uma futura troca de entrada falhar, reverter somente os commits de troca e remoção. Preservar o contrato de dados e repetir os testes com o banco temporário.
