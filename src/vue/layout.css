@@ -59,6 +59,12 @@
   overflow-x: auto;
 }
 
+@media (max-width: 767px), (max-height: 600px) {
+  .vue-collection .table-responsive {
+    overflow: visible;
+  }
+}
+
 .vue-collection .collection-table td {
   vertical-align: middle;
 }
